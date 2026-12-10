@@ -1,0 +1,60 @@
+# Geode
+
+25 puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
+
+No ads, no purchases, no accounts, no tracking. The Android app has no internet permission at all, and the web version works offline after the first visit.
+
+<p>
+<img src="docs/hub.png" width="19%"> <img src="docs/play.png" width="19%"> <img src="docs/gems-game.png" width="19%"> <img src="docs/solitaire.png" width="19%"> <img src="docs/arrows.png" width="19%">
+</p>
+
+## The games
+
+| Shelf | Games |
+|---|---|
+| Match and merge | Mahjong, Gem Match, Block Fit, Bubble Pop, Gem Drop, Number Merge |
+| Sort and escape | Colour Pour, Hex Stack, Slide Out, Arrow Escape, Car Jam, Path Link |
+| Brain teasers | Sudoku, Crowns, Minefield, Picture Cross, Chess, Four in a Line |
+| Words | Word Guess, Word Wheel, Word Search, Word Groups |
+| Cards | Solitaire, Spider, Three Peaks |
+
+- **Kind by design.** No lives, no waiting, nothing to unlock. Hints are free wherever a game has them, and when you run out of moves you can have more.
+- **Today's three.** Three games a day, the same for everyone. Clearing any game keeps your day streak, and every seventh day earns a rest day.
+- **Reasons to play one more.** Crack open geodes, pick from three quests a day, and charge up power-ups by playing well, and go back for three stars on any level. One switch turns the extras off.
+- **One gem collection.** Eight gems, each growing its own crystal. Gems buy nothing.
+- **Easy on the eyes.** Seven backgrounds, large pieces, colour-blind marks, and gentle or no effects.
+- **Your progress is yours.** Save it to a file and load it on another device.
+
+Needs Android 8.0 or newer with an up-to-date WebView, or any current browser.
+
+## Building
+
+You need JDK 21, the Android SDK (platform 36) and Node 22 or newer. From the `web` folder:
+
+```
+npm ci
+npm run core      # compiles the mahjong rules from Kotlin to JavaScript
+npm run dev       # try it in a browser
+npm run build     # a ready-to-host site in web/dist
+npm test          # plays every game in a browser (first run: npx playwright install chromium)
+```
+
+For the Android app:
+
+```
+npm run android   # in web: packs the games into the app
+./gradlew :arcade:assembleDebug
+```
+
+| Folder | What it is |
+|---|---|
+| `web` | The app: hub, shared effects, and one folder per game in `web/src/games` |
+| `arcade` | The Android app, a thin shell around `web` |
+| `core` | Mahjong rules in Kotlin, used by `web` and `app` |
+| `app` | A separate, fully native Android app with only the mahjong game |
+
+Want to add a game? [How to make one](web/docs/MAKING-GAMES.md) explains it all; a game is one folder.
+
+## Licence and thanks
+
+[GPL-3.0](LICENSE). Built with [PixiJS](https://pixijs.com), [Preact](https://preactjs.com), [howler.js](https://howlerjs.com), [Planck.js](https://piqnt.com/planck.js), [js-chess-engine](https://github.com/josefjadrny/js-chess-engine), [Vite](https://vite.dev) and [Workbox](https://developer.chrome.com/docs/workbox) (MIT), and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause). Number Merge adapts the rules of [2048](https://github.com/gabrielecirulli/2048) by Gabriele Cirulli (MIT). Word lists come from [SCOWL](http://wordlist.aspell.net) and [Wordnik](https://github.com/wordnik/wordlist) (MIT); see `web/public/words/SOURCES.txt`. Fonts are Noto Serif TC and Figtree, under the [SIL Open Font License](licenses). Each game folder has a `CREDITS.md`.

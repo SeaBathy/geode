@@ -1,0 +1,13 @@
+Match two tiles, they crack open, and a gem comes out.
+
+Geode is mahjong solitaire with large, clear tiles and calm colours. There are no ads, purchases, accounts or tracking, and the app has no internet permission.
+
+* Endless levels, a daily board, and 20 shapes including the classic Turtle
+* Every board can be cleared
+* Undo, Hint and Shuffle are free and never run out
+* Chains that give more gems the longer they get, with no time limit if you prefer
+* Eight gems to collect, each growing its own crystal
+* Day streaks with rest days
+* Three sets of faces, six tile materials, seven backgrounds
+* Number faces, corner labels, colour-blind colours and TalkBack support
+* Save your progress to a file and move it to another phone

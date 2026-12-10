@@ -1,0 +1,3 @@
+- Rules: [chess.js](https://github.com/jhlywa/chess.js) by Jeff Hlywa, BSD-2-Clause. Used as a package, unchanged.
+- Opponent: [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) by Josef Jadrny, MIT. Used as a package, unchanged; `strength.ts` sets how far it looks.
+- The pieces in `pieces.ts` and everything else are original.

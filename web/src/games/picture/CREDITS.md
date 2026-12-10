@@ -1,0 +1,1 @@
+All original, pictures included.

@@ -1,0 +1,33 @@
+{
+  "name": "geode-web",
+  "private": true,
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "core": "cd .. && node -e \"require('child_process').execSync((process.platform==='win32'?'gradlew.bat':'sh gradlew')+' :core:jsBrowserProductionLibraryDistribution',{stdio:'inherit'})\"",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "android": "tsc --noEmit && vite build --mode android --outDir ../arcade/src/main/assets/site --emptyOutDir",
+    "preview": "vite preview --port 4173",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "chess.js": "^1.4.0",
+    "howler": "^2.2.4",
+    "js-chess-engine": "^2.4.6",
+    "pixi.js": "^8.23.0",
+    "planck": "^1.5.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/howler": "^2.2.13",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "wordlist-english": "^1.2.1"
+  }
+}

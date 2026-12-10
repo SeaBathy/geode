@@ -1,0 +1,50 @@
+// The front page: today's three, what you played last, and every game on its shelf.
+import { DIAMOND } from "../art";
+import { Core } from "../core";
+import * as m from "../model";
+import { Drawn, Gem, Icon, IconButton, num } from "../parts";
+import * as a from "./arcade";
+import { goals, questOf, reached, rock, swap } from "./goals";
+import { playDaily, playGame } from "./Play";
+import { drawRock, Filling, RockSheet } from "./Rock";
+import { useSignal } from "@preact/signals";
+import type { Category, Meta } from "./types";
+
+const shelves: [Category, string][] = [["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards"]];
+
+const open = (g: Meta) => (g.id === "mahjong" ? m.open("mahjong") : playGame(g.id));
+
+function line(g: Meta) {
+  if (g.id === "mahjong") return `Level ${m.profile.value.level}`;
+  const v = a.variantOf(g), key = a.runKey(g.id, v), r = a.runOf(key), mode = a.modeOf(g, v);
+  if (mode === "levels") return r.level > 1 || r.state ? `Level ${r.level}${r.level > 1 ? `  ★ ${num(a.starsOf(key).reduce((x, y) => x + y, 0))}` : ""}` : g.blurb;
+  if (mode === "endless") return r.best ? `Best ${num(r.best)}` : g.blurb;
+  return r.wins ? `${num(r.wins)} won` : g.blurb;
+}
+
+const Picture = ({ g, size }: { g: Meta; size: number }) => <Drawn w={size} h={size} deps={[g.id]} draw={(c) => { c.beginPath(); c.roundRect(0, 0, size, size, size * 0.18); c.clip(); c.scale(size / 100, size / 100); g.icon(c); }} />;
+
+export function Hub() {
+  const opening = useSignal(false), quiet = a.arcade.value.quiet, ready = rock().ready;
+  const day = m.today(), s = m.streak(), done = a.doneOn(day), all = a.everything, byId = (id: string) => all.find((g) => g.id === id);
+  const three = a.todays(day), gems = Core.gemNames.reduce((n, k) => n + (m.profile.value.gems[k] ?? 0), 0);
+  const recent = a.arcade.value.recent.map(byId).filter((g): g is Meta => !!g).slice(0, 4), fav = a.arcade.value.favourites.map(byId).filter((g): g is Meta => !!g);
+  const tile = (g: Meta) => <div class="gamecard" key={g.id}><button onClick={() => open(g)}><Picture g={g} size={104} /><b>{g.title}</b><small>{line(g)}</small></button>
+    <button class={`fav${a.arcade.value.favourites.includes(g.id) ? " on" : ""}`} aria-label={`Favourite ${g.title}`} aria-pressed={a.arcade.value.favourites.includes(g.id)} onClick={() => a.favourite(g.id)}><Icon i="star" /></button></div>;
+  return (
+    <main class="page hub">
+      <header><h1>Geode</h1><span class="grow" />
+        <button class="pill" onClick={() => m.open("gems")} aria-label={`${num(gems)} gems`}><Gem g={DIAMOND} size={22} /><b>{num(gems)}</b></button>
+        <IconButton i="records" label="Records" act={() => m.open("records")} /><IconButton i="settings" label="Settings" act={() => m.open("settings")} /></header>
+      <section class="panel today"><div class="row"><h2 class="grow">Today</h2>{!quiet && <small>{s.length ? `${s.length} day streak` : "Clear any game to start a streak"}</small>}</div>
+        <div class="three">{three.map((g) => <button key={g.id} onClick={() => playDaily(g.id)}><span class={done.includes(g.id) ? "done" : ""}><Picture g={g} size={76} />{done.includes(g.id) && <i><Icon i="check" /></i>}</span><small>{g.title}</small></button>)}</div></section>
+      {!quiet && <section class="panel quests"><div class="row"><h2 class="grow">Quests</h2>{ready ? null : <Filling />}</div>
+        {ready > 0 && <button class="rockready" onClick={() => (opening.value = true)}><Drawn w={56} h={56} deps={[ready]} draw={(c) => { c.scale(0.56, 0.56); drawRock(c, 1, "#BFE9FF"); }} /><b>{ready === 1 ? "A geode is ready to crack" : `${ready} geodes are ready to crack`}</b></button>}
+        {goals(day).list.map((x, i) => { const q = questOf(x.id), ok = reached(x); return <div class={`quest${ok ? " ok" : ""}`} key={x.id}><span class="grow">{q.text}<i><b style={{ width: `${(x.have / q.need) * 100}%` }} /></i></span>{ok ? <Icon i="check" /> : <><small>{x.have} / {q.need}</small><button aria-label={`Swap: ${q.text}`} title="Swap for another" onClick={() => swap(day, i)}><Icon d="M5 9A7.5 7.5 0 0 1 18.5 8M19 4V8.5H14.5M19 15A7.5 7.5 0 0 1 5.5 16M5 20V15.5H9.5" /></button></>}</div>; })}</section>}
+      {opening.value && <div class="modal"><RockSheet close={() => (opening.value = false)} /></div>}
+      {recent.length > 0 && <section><h3>Carry on</h3><div class="strip">{recent.map((g) => <button key={g.id} class="panel" onClick={() => open(g)}><Picture g={g} size={44} /><span><b>{g.title}</b><small>{line(g)}</small></span></button>)}</div></section>}
+      {fav.length > 0 && <section><h3>Favourites</h3><div class="shelf">{fav.map(tile)}</div></section>}
+      {shelves.map(([c, name]) => { const here = all.filter((g) => g.category === c); return here.length > 0 && <section key={c}><h3>{name}</h3><div class="shelf">{here.map(tile)}</div></section>; })}
+    </main>
+  );
+}
