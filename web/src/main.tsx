@@ -263,7 +263,7 @@ function Settings() {
 
 const Help = () => <Page name="How to play">
   <h3>Clear the board</h3><Tiles faces={[4, 4]} w={54} /><p>Pick two tiles with the same face, or drag one onto the other. Clear every tile to finish.</p>
-  <h3>Free tiles</h3><p>A tile is free when nothing lies on it and its left or right side is open. Locked tiles are darker; pick one and the tiles holding it will shake.</p>
+  <h3>Free tiles</h3><p>A tile is free when nothing lies on it and its left or right side is open. Locked tiles look the same as free ones; pick one and the tiles holding it will shake. To see them darker, turn on Darken locked tiles in Settings.</p>
   <h3>Flowers and seasons</h3><Tiles faces={[34, 35, 36, 37]} w={54} /><p>Any flower matches any other flower: look for the round pink frame.</p><Tiles faces={[38, 39, 40, 41]} w={54} /><p>Any season matches any other season: look for the square teal frame.</p>
   <h3>Gems and chains</h3><Tiles faces={[20]} w={54} crystal={20} /><p>Each match cracks open a gem. Match again before the line under “Chain” runs out and the chain grows: 3, 7 and 12 in a row each add one more gem to every match. Shimmering tiles hold a diamond as well.</p>
   <h3>Help is free</h3><p>Every board can be cleared. Undo and Hint never run out, and you can shuffle twice. Hint and Shuffle end the chain, and a board cleared without any help is marked as such.</p>

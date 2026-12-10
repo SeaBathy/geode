@@ -25,7 +25,7 @@ data class Settings(
     val backdrop: Backdrop = Backdrop.PINE,
     val strongColours: Boolean = false,
     val cornerLabels: Boolean = false,
-    val dimBlocked: Boolean = true,
+    val dimBlocked: Boolean = false,
     val showPartners: Boolean = false,
     val showTimer: Boolean = false,
     val showScore: Boolean = true,

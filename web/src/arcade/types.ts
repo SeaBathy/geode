@@ -1,8 +1,9 @@
 // The contract between the arcade shell and every game. A game owns the space it is given and nothing else:
 // the shell draws the bars, keeps progress, counts gems, plays sounds and shows the end sheet.
 import type { Scheme } from "../art";
+import type { ToneName } from "./synth";
 
-export type Category = "match" | "sort" | "brain" | "words" | "cards";
+export type Category = "match" | "sort" | "brain" | "words" | "cards" | "arcade";
 
 /** A variant may play differently from the rest, such as levels in an otherwise endless game. An empty id keeps the progress a game had before it got variants. */
 export interface Variant { id: string; name: string; mode?: Meta["mode"] }
@@ -26,6 +27,10 @@ export interface Meta {
   limits?: Partial<Record<ToolIcon, number>>;
   /** Hints on one puzzle in a day: how many are free, and how many there are at all. The rest cost gems. Keep the total well below what would solve a level. [3, 6] if left out. */
   hints?: [free: number, most: number];
+  /** Free second chances in one attempt, 2 if left out. Arcade games have 1. */
+  chances?: number;
+  /** Endless games: scores for the bronze, silver, gold and crystal medal, each paying gems once. Bronze is a good first evening, crystal takes weeks. Set them from simulated play. */
+  medals?: [bronze: number, silver: number, gold: number, crystal: number];
   /** Optional choices such as difficulty or number of suits. Each keeps its own level and best. The first is the default. */
   variants?: Variant[];
   /** Draws the hub picture into a 100 x 100 square that is already clipped to rounded corners. */
@@ -57,7 +62,7 @@ export interface End {
   perfect?: boolean;
   /** Offers "Undo last move" on a lost game, while there are second chances left. The shell spends one. */
   undo?(): void;
-  /** A way to carry on a lost game, such as five more moves. Only offered for gems, at a price that doubles each time, once the second chances are gone. */
+  /** A way to carry on a lost game, such as five more moves. Free while there are second chances left, then for gems, at a price that doubles each time. */
   more?: { label: string; act(): void };
 }
 
@@ -111,6 +116,12 @@ export interface Api {
   chime(step: number): void;
   sound(name: "select" | "deselect" | "blocked" | "gem" | "diamond" | "surge" | "deal" | "shuffle" | "undo" | "hint", gain?: number): void;
   buzz(ms: number): void;
+  /** Arcade sounds. pitch 2 is an octave up: let it climb with a streak. */
+  tone(name: ToneName, pitch?: number, gain?: number): void;
+  /** One musical note, in half steps from middle C. */
+  note(step: number, ms?: number, gain?: number): void;
+  /** The pause menu or another sheet is open, or the app is in the background. Nothing may move. */
+  readonly paused: boolean;
 
   /** Ends the round. The shell celebrates, saves and shows the sheet. Call once; let your last animation finish first. */
   end(e: End): void;
@@ -139,6 +150,11 @@ export interface Handle {
    * through it with real touches, so it must use the same on-screen positions a finger would.
    */
   demo(): Gesture | null;
+  /**
+   * Action games where a finger is held or steers: where it should be right now, in host pixels, or null for lifted.
+   * The tests ask on every frame and move a real pointer there. demo() is then only asked now and then.
+   */
+  pilot?(): [x: number, y: number] | null;
 }
 
 /** src/games/<id>/game.ts exports this as `start`. Loaded only when the game is opened. */

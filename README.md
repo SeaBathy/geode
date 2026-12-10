@@ -1,6 +1,6 @@
 # Geode
 
-34 puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
+55 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
 
 No ads, no purchases, no accounts, no tracking. The Android app has no internet permission at all, and the web version works offline after the first visit.
 
@@ -12,6 +12,7 @@ No ads, no purchases, no accounts, no tracking. The Android app has no internet 
 
 | Shelf | Games |
 |---|---|
+| Arcade | Crystal Tower, Bubble Bastion, Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak, Crystal Pinball |
 | Match and merge | Mahjong, Gem Match, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
 | Sort and escape | Colour Pour, Hex Stack, Slide Out, Arrow Escape, Car Jam, Path Link, Bus Bay, Pixel Pop |
 | Brain teasers | Sudoku, Crowns, Minefield, Picture Cross, Chess, Four in a Line, Slice |
@@ -20,6 +21,7 @@ No ads, no purchases, no accounts, no tracking. The Android app has no internet 
 
 - **Kind by design.** No lives, no waiting, nothing to unlock. Most games give you a few free hints and two second chances a level. A little more help costs gems you have earned, and no amount of gems can buy a whole win.
 - **Today's three.** Three games a day, the same for everyone. Clearing any game keeps your day streak, and every seventh day earns a rest day.
+- **Medals to chase.** Every endless arcade game has bronze, silver, gold and crystal medals, each paying gems once.
 - **Hard in the end.** Puzzles keep getting bigger and trickier to level 200 and beyond, with an easier one now and then. Higher levels pay more gems.
 - **Reasons to play one more.** Crack open geodes, pick from three quests a day, charge up power-ups by playing well, and go back for three stars on any level. One switch turns the extras off.
 - **One gem collection.** Eight gems, each growing its own crystal. Spend them on extra chances, looks and a crystal cave to build. They are only ever earned by playing.

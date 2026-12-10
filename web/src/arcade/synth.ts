@@ -1,0 +1,37 @@
+// Arcade sounds made on the spot, so they need no files and can vary with what happened.
+import { Howler } from "howler";
+import { heard, settings } from "../model";
+
+/** from and to are pitches in Hz, glided between; noise is the share of hiss, dark its filter in Hz. */
+interface Voice { wave: OscillatorType; from: number; to: number; ms: number; gain: number; noise?: number; dark?: number }
+const voices = {
+  jump: { wave: "triangle", from: 300, to: 640, ms: 130, gain: 0.3 }, land: { wave: "sine", from: 170, to: 80, ms: 100, gain: 0.45, noise: 0.15, dark: 700 },
+  hit: { wave: "square", from: 220, to: 90, ms: 90, gain: 0.14, noise: 0.4, dark: 2400 }, shoot: { wave: "triangle", from: 900, to: 300, ms: 70, gain: 0.12 },
+  boom: { wave: "sine", from: 140, to: 36, ms: 420, gain: 0.6, noise: 0.8, dark: 900 }, whoosh: { wave: "sine", from: 200, to: 260, ms: 190, gain: 0.02, noise: 0.5, dark: 1500 },
+  coin: { wave: "sine", from: 1180, to: 1560, ms: 110, gain: 0.22 }, power: { wave: "triangle", from: 330, to: 1320, ms: 380, gain: 0.28 },
+  bounce: { wave: "sine", from: 420, to: 520, ms: 60, gain: 0.25 }, lose: { wave: "triangle", from: 380, to: 95, ms: 520, gain: 0.35 },
+} satisfies Record<string, Voice>;
+export type ToneName = keyof typeof voices;
+
+let hiss: AudioBuffer | null = null;
+const last = new Map<string, number>();
+function sing(v: Voice, gain: number) {
+  const x = Howler.ctx, loud = settings().sound * gain;
+  if (!x || x.state !== "running" || loud <= 0) return;
+  const t = x.currentTime, end = t + v.ms / 1000;
+  const out = (level: number) => { const g = x.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, end); g.connect(x.destination); return g; };
+  const o = x.createOscillator(); o.type = v.wave; o.frequency.setValueAtTime(v.from, t); o.frequency.exponentialRampToValueAtTime(v.to, end); o.connect(out(v.gain * loud)); o.start(t); o.stop(end + 0.02);
+  if (v.noise) {
+    if (!hiss) { hiss = x.createBuffer(1, x.sampleRate / 2, x.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const n = x.createBufferSource(), f = x.createBiquadFilter(); n.buffer = hiss; f.type = "lowpass"; f.frequency.value = v.dark ?? 2000; n.connect(f); f.connect(out(v.noise * 0.5 * loud)); n.start(t); n.stop(end);
+  }
+}
+/** pitch 1 is as made; 2 is an octave up. The same sound is never stacked closer than 35 ms. */
+export function tone(name: ToneName, pitch = 1, gain = 1) {
+  if (settings().sound <= 0) return;
+  const now = performance.now(); if (now - (last.get(name) ?? -99) < 35) return; last.set(name, now);
+  heard.push(name); if (heard.length > 400) heard.shift();
+  const v = voices[name]; sing({ ...v, from: v.from * pitch, to: v.to * pitch }, gain);
+}
+/** One musical note, in half steps from middle C. */
+export function note(step: number, ms = 300, gain = 1) { if (settings().sound <= 0) return; heard.push("note"); if (heard.length > 400) heard.shift(); const f = 261.63 * 2 ** (step / 12); sing({ wave: "triangle", from: f, to: f, ms, gain: 0.35 }, gain); }

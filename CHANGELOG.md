@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 (all games)
+
+A new Arcade shelf with 21 games: Crystal Tower, Bubble Bastion (tower defence with upgrade paths), Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak and Crystal Pinball.
+Endless games can have medals: bronze, silver, gold and crystal, each paying gems once.
+Arcade games get one free carry-on a run and one for gems, made sounds for jumps, hits and blasts, and a shared clock that pauses with the app.
+
 ## 1.0.2 (all games)
 
 Nine new games: Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine, Bus Bay, Pixel Pop and Slice.

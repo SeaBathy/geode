@@ -43,15 +43,18 @@ test("first level, from the first tap to the next level", async ({ page }) => {
   await page.getByRole("button", { name: "Level 1" }).click(); await ready(page);
   await expect(page.getByText("Pick two tiles that match")).toBeVisible();
   await page.waitForTimeout(700); await shot(page, "2_first");
-  // Tiles can be seen: free ones pale, locked ones clearly darker, and a keyboard button sits on each.
+  // Tiles can be seen, and locked ones look like the rest unless darkening is turned on. A keyboard button sits on each.
   const [free, locked] = await g(page, (m) => { const q = m.game.value, h = q.hint(); return [q.free.findIndex((f: boolean, i: number) => f && i !== h.a && i !== h.b), q.faces.findIndex((_: any, i: number) => !q.free[i] && !q.covered[i])]; });
   expect(Math.min(...(await tileColour(page, free)))).toBeGreaterThan(215);
+  expect(Math.min(...(await tileColour(page, locked)))).toBeGreaterThan(215);
+  await page.evaluate(() => (window as any).geode.change({ dimBlocked: true })); await page.waitForTimeout(400);
   const dark = await tileColour(page, locked); expect(Math.max(...dark)).toBeLessThan(190); expect(Math.min(...dark)).toBeGreaterThan(110);
+  await page.evaluate(() => (window as any).geode.change({ dimBlocked: false }));
   const key = (await page.locator(`[data-tile="${free}"]`).boundingBox())!, at = await page.evaluate((i) => (window as any).geode.scene.centre(i), free);
   expect(Math.hypot(key.x + key.width / 2 - at[0], key.y + key.height / 2 - at[1])).toBeLessThan(3);
   expect((await page.locator("#counter canvas").boundingBox())!.width).toBe(26);
   await pair(page); await page.waitForTimeout(330); await shot(page, "3_burst");
-  await expect(page.getByText("Dark tiles are locked")).toBeVisible();
+  await expect(page.getByText("A tile is locked if")).toBeVisible();
   while (!(await g(page, (m) => m.game.value.won))) await pair(page);
   await page.waitForTimeout(1500); await shot(page, "4_fountain");
   await expect(page.getByRole("dialog")).toContainText("Cleared without help");

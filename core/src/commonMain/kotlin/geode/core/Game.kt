@@ -176,20 +176,21 @@ data class Game(
             return Game(mode, number, layout.id, layout.title, difficulty, seed, layout.slots, faces.toList(), crystals)
         }
 
-        /** Journey: short boards first, then larger, with a breather every fifth level. */
+        /** Journey: short boards first, then larger and trickier all the way to level 150, with a breather every fifth level. */
         fun journey(level: Int): Game {
             require(level >= 1)
             val seed = 0x6E0DEL * 1_000_003 + level
             val easy = level % 5 == 1
             val difficulty = when {
                 level <= 8 || easy -> Difficulty.GENTLE
-                level % 10 == 0 || (level > 40 && level % 3 == 0) -> Difficulty.TRICKY
+                level % 10 == 0 || (level > 40 && level % 3 == 0) || (level > 70 && level % 3 != 2) || level > 110 -> Difficulty.TRICKY
                 else -> Difficulty.BALANCED
             }
             val target = when {
                 level <= 3 -> 20 + level * 4
                 easy -> 40
-                else -> minOf(96, 34 + level) + level % 4 * 4
+                level <= 62 -> minOf(96, 34 + level) + level % 4 * 4
+                else -> minOf(136, 96 + (level - 62) / 2) + level % 4 * 4
             }
             val handmade = Layouts.all.filter { it.size <= target + 14 && it.size >= target - 16 && it.size < 120 }
             val layout = when {

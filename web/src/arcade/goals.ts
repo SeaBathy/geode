@@ -22,7 +22,7 @@ const pool: Quest[] = [
   { id: "gems60", text: "Collect 60 gems", need: 60, count: (e) => (e.type === "gems" ? e.n : 0) },
   { id: "three", text: "Play 3 different games", need: 3, best: true, count: (e, today) => (e.type === "open" ? today.length : 0) },
   { id: "new", text: "Try a game you haven't played", need: 1, count: (e) => +(e.type === "open" && e.fresh) },
-  cat("words", "words", "Win a word game"), cat("cards", "cards", "Win a card game"), cat("brain", "brain", "Win a brain teaser"), cat("sort", "sort", "Win a sort or escape game"), cat("match", "match", "Win a match or merge game"),
+  cat("words", "words", "Win a word game"), cat("cards", "cards", "Win a card game"), cat("brain", "brain", "Win a brain teaser"), cat("sort", "sort", "Win a sort or escape game"), cat("match", "match", "Win a match or merge game"), cat("arcade", "arcade", "Have a good run in an arcade game"),
 ];
 
 export interface Goals { day: number; list: { id: string; have: number }[]; swaps: number; opened: string[] }

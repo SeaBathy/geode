@@ -1,7 +1,7 @@
 // The shell around every arcade game: bars, sheets, gems and progress.
 import { signal, useSignal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { DIAMOND } from "../art";
+import { DIAMOND, ramps } from "../art";
 import { Core } from "../core";
 import * as m from "../model";
 import { Gem, Icon, IconButton, Main, num, plural, scheme, Sheet, toolIcons } from "../parts";
@@ -10,6 +10,7 @@ import { Fx } from "./fx";
 import { type Event, rock, track } from "./goals";
 import { Gallery, LevelMap, Stars } from "./Map";
 import { Filling, RockSheet } from "./Rock";
+import { note, tone } from "./synth";
 import type { Api, End, Gesture, Handle, Meta, Power, Tool } from "./types";
 
 export const fx = new Fx();
@@ -42,7 +43,8 @@ const CAP = 60;
 /** Second chances in one attempt at a level. */
 export const CHANCES = 2;
 /** What the next rescue costs in gems once those are gone: 30, 60, 120 and so on. */
-export const price = (spent: number) => 40 * 2 ** Math.max(0, spent - CHANCES);
+export const price = (spent: number, free = CHANCES) => 40 * 2 ** Math.max(0, spent - free);
+export const MEDALS = ["Bronze", "Silver", "Gold", "Crystal"], MEDAL_GEMS = [10, 25, 60, 150], MEDAL_TINT = [5, 7, 4, 6];
 
 export function Play({ meta }: { meta: Meta }) {
   const host = useRef<HTMLDivElement>(null), counter = useRef<HTMLSpanElement>(null), over = useRef<HTMLDivElement>(null);
@@ -55,6 +57,7 @@ export function Play({ meta }: { meta: Meta }) {
     const box = host.current!, h = document.createElement("div"), day = m.today(), v = variant.value, k = a.runKey(meta.id, v), start = a.runOf(k);
     h.className = "arena"; box.replaceChildren(h);
     score.value = null; status.value = notice.value = ""; tools.value = []; power.value = null; charge.value = replay.value > 0 && !isDaily && replay.value < start.level ? 0 : start.charge ?? 0; ended.value = null; gems.value = extra.value = 0; record.value = false; failed.value = false; haul.current = Core.gemNames.map(() => 0);
+    const own = meta.chances ?? CHANCES, buys = meta.category === "arcade" ? 1 : BUYS; let medals = start.medals ?? 0;
     const mode = a.modeOf(meta, v), again = !isDaily && replay.value > 0 && replay.value < start.level, lv = isDaily ? 12 : again ? replay.value : start.level; stars.value = 0; shownLevel.current = lv;
     // Endless and versus games get a fresh deal each round; numbered levels are fixed.
     const puzzle = isDaily ? `${meta.id} ${v} day ${day}` : mode === "levels" ? `${meta.id} ${v} ${lv}` : `${meta.id} ${v} round ${start.plays}`;
@@ -65,7 +68,7 @@ export function Play({ meta }: { meta: Meta }) {
     let alive = true, handle: Handle | null = null, given = mine?.given ?? 0, helped = !!(same && kept.hint) || !!mine?.helped, undone = !!(same && kept.undo), spent = same ? (kept.spent ?? 0) : 0, touched = false, raw: Tool[] = [], finished = false, best = start.best;
     const uses: Record<string, number> = same ? { ...kept.uses } : {};
     /** Buttons as the player sees them: counted where the game sets a limit. */
-    const note = () => a.setRun(saveKey, { tally: { key: puzzle, given, hints, day, helped } }), due = () => (hints < free ? 0 : hintPrice(hints - free));
+    const jot = () => a.setRun(saveKey, { tally: { key: puzzle, given, hints, day, helped } }), due = () => (hints < free ? 0 : hintPrice(hints - free));
     const show = () => { tools.value = raw.map((x) => {
       if (x.icon === "hint") return { ...x, label: hints < free ? `Hint ${free - hints}` : hints < most ? "Hint" : "Hint 0", cost: hints < most ? due() : 0, off: x.off || hints >= most, act: () => { if (hints < most && m.wallet() >= due()) x.act(); } };
       const limit = meta.limits?.[x.icon], left = limit === undefined ? Infinity : limit - (uses[x.icon] ?? 0);
@@ -82,21 +85,25 @@ export function Play({ meta }: { meta: Meta }) {
     const api: Api = {
       host: h, level: lv, variant: v, daily: isDaily, best, random: a.seeded(puzzle), saved: same ? kept.data : null,
       get width() { return h.clientWidth; }, get height() { return h.clientHeight; },
-      get chances() { return Math.max(0, CHANCES - spent); },
-      chance() { if (spent >= CHANCES) return false; spent++; return true; },
+      get chances() { return Math.max(0, own - spent); },
+      get paused() { return document.hidden || !!h.closest("[inert]"); },
+      tone(n, pitch, gain) { if (alive) tone(n, pitch, gain); }, note(n, ms, gain) { if (alive) note(n, ms, gain); },
+      chance() { if (spent >= own) return false; spent++; return true; },
       hinted() {
         if (!alive) return;
         const now = JSON.stringify(board); if (asked === now) return;
         if (due()) m.pay(due());
-        asked = now; hints++; helped = true; note(); show();
+        asked = now; hints++; helped = true; jot(); show();
       },
       press(icon) { const t = tools.value.find((x) => x.icon === icon); if (t && !t.off) t.act(); },
       save(data) { touched = true; board = data; if (alive && !finished) a.setRun(saveKey, { state: { key: puzzle, data, hint: helped, undo: undone, spent, uses: { ...uses } } }); },
-      score(n) { if (!alive) return; score.value = n; if (n > best && mode === "endless") { if (start.plays > 0 && best > 0 && !record.value) { record.value = true; fx.say("New best!", innerWidth / 2, innerHeight * 0.3, 4); m.play("surge", 0.7); } best = n; a.setRun(k, { best: n }); } },
+      score(n) { if (!alive) return; score.value = n; if (n > best && mode === "endless") { if (start.plays > 0 && best > 0 && !record.value) { record.value = true; fx.say("New best!", innerWidth / 2, innerHeight * 0.3, 4); m.play("surge", 0.7); } best = n; a.setRun(k, { best: n }); }
+        // Each medal pays once, however often it is passed.
+        while (mode === "endless" && meta.medals && medals < 4 && n >= meta.medals[medals]) { const i = medals++, g = MEDAL_TINT[i]; a.setRun(k, { medals }, true); haul.current[g] += MEDAL_GEMS[i]; m.addGems(g, MEDAL_GEMS[i]); tell({ type: "gems", n: MEDAL_GEMS[i] }); fx.say(`${MEDALS[i]} medal! +${MEDAL_GEMS[i]}`, innerWidth / 2, innerHeight * 0.24, g); fx.burst(innerWidth / 2, innerHeight * 0.24, g, 1.6); m.play("diamond"); m.buzz(24); } },
       status(t) { if (alive) status.value = t; }, notice(t) { if (alive) notice.value = t; }, tools(t) { if (alive) { raw = t; show(); } },
       power(p) { if (alive) power.value = p && { ...p, act: () => { if (charge.value < p.need) return; let spent = false; p.act(() => { if (spent || !alive) return; spent = true; charge.value = 0; a.setRun(k, { charge: 0 }); m.play("surge", 0.8); m.buzz(20); }); } }; },
       burst(x, y, g, p = 1) { if (alive) fx.burst(...at(x, y), g, p); },
-      reward(g, one, x, y) { const n = one * double, take = Math.min(n, CAP * double - given); if (!alive || !paying || take <= 0) return; given += take; note();
+      reward(g, one, x, y) { const n = one * double, take = Math.min(n, CAP * double - given); if (!alive || !paying || take <= 0) return; given += take; jot();
         // Endless games have no finish, so a good long round counts as a win.
         if (mode === "endless" && given >= 10 && given - take < 10) tell({ type: "win", id: meta.id, category: meta.category, clean: !helped });
         haul.current[g] += take; m.addGems(g, take); tell({ type: "gems", n: take });
@@ -116,13 +123,13 @@ export function Play({ meta }: { meta: Meta }) {
         // One star for clearing it, one for no hints, one for a perfect game.
         let better = true;
         if (e.won && mode === "levels") { const n = 1 + (helped ? 0 : 1) + ((e.perfect ?? !undone) ? 1 : 0), had = a.starsOf(k)[lv - 1] ?? 0; stars.value = n; if (!isDaily) better = a.setStars(k, lv, n); if (again && n > had) prize((extra.value = (n - had) * STAR)); }
-        if (e.won && mode === "levels" && !isDaily && !again && (extra.value = bonusFor(lv) * double + Math.max(0, LEAST - given))) { prize(extra.value); given = Math.max(given, LEAST); note(); }
+        if (e.won && mode === "levels" && !isDaily && !again && (extra.value = bonusFor(lv) * double + Math.max(0, LEAST - given))) { prize(extra.value); given = Math.max(given, LEAST); jot(); }
         if (e.won || mode === "endless") m.playedToday();
         if (e.won && mode !== "endless" && (again ? better : paying)) tell({ type: "win", id: meta.id, category: meta.category, clean: !helped });
         if (e.won) { if (isDaily) a.markDone(day, meta.id); m.play("win"); fx.fountain(); } else m.play("undo");
         /** Takes the loss back and plays on. */
-        const revive = (act: () => void) => () => { if (spent >= CHANCES + BUYS || (spent >= CHANCES && !m.pay(price(spent)))) return; a.setRun(k, { plays: r.plays, wins: r.wins, level: r.level, row: r.row }, true); spent++; finished = false; running.ended = null; ended.value = null; left.value = CHANCES - spent; cost.value = price(spent); act(); };
-        left.value = CHANCES - spent; cost.value = price(spent);
+        const revive = (act: () => void) => () => { if (spent >= own + buys || (spent >= own && !m.pay(price(spent, own)))) return; a.setRun(k, { plays: r.plays, wins: r.wins, level: r.level, row: r.row }, true); spent++; finished = false; running.ended = null; ended.value = null; left.value = own - spent; cost.value = price(spent, own); act(); };
+        left.value = own - spent; cost.value = price(spent, own);
         ended.value = { ...e, more: more && { label: more.label, act: revive(more.act) }, undo: back && revive(() => { undone = true; back(); }) };
       },
       look: { get scheme() { return scheme(); }, get calm() { return fx.effects !== "FULL"; }, get colourblind() { return s().strongColours; } },
@@ -171,13 +178,15 @@ export function Play({ meta }: { meta: Meta }) {
           {extra.value > 0 && <p>{old ? "New star" : "Level bonus"}: {extra.value} extra gems</p>}
           {haul.current.some((n) => n) && <div class="haul">{haul.current.map((n, i) => n > 0 && <span key={i} role="img" aria-label={`${n} ${Core.gemTitles[i]}`}><Gem g={i} size={40} /><b>{n}</b></span>)}</div>}
           <div class="figures">{score.value !== null && <span class={record.value ? "best" : ""}><b>{num(score.value)}</b><small>{record.value ? "New best" : "Score"}</small></span>}{mode === "endless" && !record.value && run.best > 0 && <span><b>{num(run.best)}</b><small>Best</small></span>}{e.figures?.map(([l, v]) => <span key={l}><b>{v}</b><small>{l}</small></span>)}</div>
+          {mode === "endless" && meta.medals && <p class="medals">{MEDALS.map((n, i) => <i key={n} class={i < (run.medals ?? 0) ? "on" : ""} style={{ "--m": ramps[MEDAL_TINT[i]][2] }} role="img" aria-label={`${n}${i < (run.medals ?? 0) ? ", won" : ""}`} />)}<small>{(run.medals ?? 0) < 4 ? `${MEDALS[run.medals ?? 0]} at ${num(meta.medals[run.medals ?? 0])}` : "All medals won"}</small></p>}
           {!quiet && e.won && row >= 3 && !isDaily && <p class="gold"><b>{row} wins in a row</b></p>}
           {!quiet && (rock().ready > 0 ? <button class="plain glow" onClick={() => (opening.value = true)}>Crack a geode</button> : <Filling />)}
           {isDaily && e.won ? <>{next ? <Main text={`Next: ${next.title}`} act={() => { const id = next.id; m.back(); setTimeout(() => playDaily(id)); }} /> : <p class="gold"><b>All three done for today</b></p>}</> : <Main text={e.won && levels ? `Level ${run.level}` : "Play again"} act={() => { if (e.won) replay.value = 0; round.value++; }} />}
           {levels && !isDaily && e.won && stars.value < 3 && <button class="plain" onClick={() => { replay.value = shownLevel.current; round.value++; }}>Try for three stars</button>}
           {pieces && e.won && !isDaily && <button class="plain" onClick={() => (gallery.value = true)}>Gallery</button>}
           {!e.won && e.undo && left.value > 0 && <button class="plain" onClick={e.undo}>Undo last move ({left.value} left)</button>}
-          {!e.won && left.value <= 0 && left.value > -BUYS && (e.more ?? e.undo) && <button class="plain pay" disabled={m.wallet() < cost.value} onClick={e.more?.act ?? e.undo}>{e.more?.label ?? "Undo last move"}<Gem g={DIAMOND} size={20} />{num(cost.value)}<small>You have {num(m.wallet())}</small></button>}<button class="plain" onClick={m.back}>Home</button></Sheet>
+          {!e.won && !e.undo && e.more && left.value > 0 && <button class="plain glow" onClick={e.more.act}>{e.more.label} ({left.value} left)</button>}
+          {!e.won && left.value <= 0 && left.value > -(meta.category === "arcade" ? 1 : BUYS) && (e.more ?? e.undo) && <button class="plain pay" disabled={m.wallet() < cost.value} onClick={e.more?.act ?? e.undo}>{e.more?.label ?? "Undo last move"}<Gem g={DIAMOND} size={20} />{num(cost.value)}<small>You have {num(m.wallet())}</small></button>}<button class="plain" onClick={m.back}>Home</button></Sheet>
         : menu.value && <Sheet label="Paused"><h2>{meta.title}</h2><p>{name}</p><Main text="Resume" act={() => (menu.value = false)} />
           {meta.variants && !isDaily && <div class="choice" style={{ "--n": Math.min(3, meta.variants.length) }}>{meta.variants.map((x) => <label key={x.id}><input type="radio" name="variant" checked={x.id === variant.value} onChange={() => { a.update({ variant: { ...a.arcade.value.variant, [meta.id]: x.id } }); menu.value = false; replay.value = 0; variant.value = x.id; }} /><span>{x.name}</span></label>)}</div>}
           {levels && !isDaily && run.level > 1 && <button class="plain" onClick={() => (map.value = true)}>Levels</button>}{pieces && <button class="plain" onClick={() => (gallery.value = true)}>Gallery</button>}

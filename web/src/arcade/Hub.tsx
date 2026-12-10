@@ -7,12 +7,12 @@ import { drawCave, moods, things } from "./cave";
 import { owns } from "./goods";
 import { caveCount, caveNow, cavePrice } from "./Shop";
 import { goals, questOf, reached, rock, swap } from "./goals";
-import { playDaily, playGame } from "./Play";
+import { MEDALS, playDaily, playGame } from "./Play";
 import { drawRock, Filling, RockSheet } from "./Rock";
 import { useSignal } from "@preact/signals";
 import type { Category, Meta } from "./types";
 
-const shelves: [Category, string][] = [["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards"]];
+const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards"]];
 
 const open = (g: Meta) => (g.id === "mahjong" ? m.open("mahjong") : playGame(g.id));
 
@@ -20,7 +20,7 @@ function line(g: Meta) {
   if (g.id === "mahjong") return `Level ${m.profile.value.level}`;
   const v = a.variantOf(g), key = a.runKey(g.id, v), r = a.runOf(key), mode = a.modeOf(g, v);
   if (mode === "levels") return r.level > 1 || r.state ? `Level ${r.level}${r.level > 1 ? `  ★ ${num(a.starsOf(key).reduce((x, y) => x + y, 0))}` : ""}` : g.blurb;
-  if (mode === "endless") return r.best ? `Best ${num(r.best)}` : g.blurb;
+  if (mode === "endless") return r.best ? `Best ${num(r.best)}${r.medals ? `  ·  ${MEDALS[r.medals - 1]}` : ""}` : g.blurb;
   return r.wins ? `${num(r.wins)} won` : g.blurb;
 }
 

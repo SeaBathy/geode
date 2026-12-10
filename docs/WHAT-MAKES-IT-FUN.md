@@ -101,6 +101,12 @@ Power-ups would spoil these: the pleasure is in solving it yourself. The right r
 | Pixel Pop | Wiping out a picture; finding it whole in the gallery | 50 pictures, some gift-wrapped |
 | Slice | One clean cut and it all tumbles | 120 checked levels |
 
+## The arcade shelf
+
+Added 11 December 2026. Most of what is written about this is designers' opinion, not measurement: short runs with an instant restart, a failure the player understands at once, speed that keeps climbing with breathers, and no two runs alike ([one more try](https://dotgg.gg/the-one-more-try-effect-why-instant-restarts-make-browser-games-so-replayable/), [difficulty and failure](https://jesperjuul.net/text/fearoffailing/)). Upgrade choices inside a run, as in survival and roguelite games, make runs differ by what the player chose. A study of a match-three game found near misses more arousing than losses ([Larche and others, 2017](https://link.springer.com/article/10.1007/s10899-016-9633-7)), which is why ours pay for near misses and exact landings rather than faking them.
+
+Every arcade game was tuned with simulated players of four skills before it was drawn. Medals are set so that bronze is a casual player's good run and crystal an expert's rare one. One free carry-on a run, one more for gems, then the run is over.
+
 ## How hard it gets
 
 Measured on this version. Moves are what the solver or hint player needed, averaged over about 20 levels except in Slide Out; every level checked could be won.

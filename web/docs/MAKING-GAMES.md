@@ -32,6 +32,22 @@ Games with room for it can offer one power-up with `api.power`: the shell charge
 9. **`demo()` is honest.** It returns the next gesture a good player would make, at real positions, and must finish levels. The tests depend on it.
 10. **Own names, own art.** Game rules are free for anyone; names, artwork, levels, sounds and word lists of commercial games are not. Never use a trademarked name (in text, code or comments) and never copy another game's look or levels.
 
+## Action games
+
+The shelf `arcade` is for games of reflexes and nerve. The rules above hold, with these changes. `src/games/tower/` is the worked example.
+
+1. **Understood in five seconds, played with one thumb.** The first run needs no text beyond "Tap to start". The first 10 to 15 seconds are hard to lose.
+2. **Short runs, instant again.** A first run lasts 20 to 60 seconds, a good one two to four minutes. After a loss, no more than 0.7 seconds until `api.end`. The player must see at once why they lost, and think "my fault, again".
+3. **No two runs alike.** Things come in different mixes every time, but always fair: build them so that there is a way through, and prove it in `check.mjs`. Better still, let the player choose between upgrades or risks, so runs differ by what they did.
+4. **Speed climbs, with breathers.** Never a wall. Keep something to reach every 10 to 20 seconds: a new zone or colour, a bigger prize, a new kind of obstacle.
+5. **Risk pays.** Near misses, exact landings and long streaks earn more and sound better. The safe way always works too.
+6. **Juice that grows with skill.** `api.tone` with a pitch that climbs with the streak, `stage.slow` on a narrow escape or a big hit, `stage.shake` for real impacts only. Never flash the whole screen.
+7. **Use `stage.ts`** for the canvas, the fixed clock and pausing. All rules go in `rules.ts`, pure and without imports, moved on by `step(dt)`. Nothing moves until the first touch, after a pause or after a rescue. Save in `paused()` and now and then while playing; a reload carries on from there, waiting for a touch.
+8. **Losing:** `chances: 1` in `meta.ts`, and `api.end({ won: false, title, figures, more: { label, act } })` every time. The shell offers `more` free once, once more for gems, then not at all. `act` must make the next seconds safe.
+9. **Scores:** `api.score` as it goes. Set `medals` from `check.mjs`, which plays thousands of runs with first-time, casual, good and expert players (a reaction time and an error, never perfect): bronze is a casual player's good run, crystal an expert's rare one. Pay about 10 to 25 gems for two minutes of good play; `api.reward` now and then, not for everything.
+10. **60 frames a second on a cheap phone:** draw repeated things once to a small canvas and copy them, no shadows or blur while moving, no more than about 200 moving things, and no new arrays by the hundred in every step.
+11. **`pilot()`** says where a finger should be on this frame, or null for lifted. Make it good enough to play for 45 seconds, but `demo()` must still suggest something sensible to a slow tester within ten seconds.
+
 ## Reusing open source
 
 Please do: a proven generator, solver or engine beats a new one. Check the licence file yourself. Fine: MIT, BSD, ISC, Apache-2.0, zlib, Unlicense, CC0, public domain, GPL-3.0 (or "2 or later"), CC BY for data. Not fine: no licence, GPL-2.0-only, anything non-commercial or no-derivatives. Copy only what you need into your folder, keep the copyright notice at the top of the file, and note it in `CREDITS.md`. Treat downloaded code as untrusted: read it, don't run its scripts.

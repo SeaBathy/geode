@@ -37,6 +37,8 @@ function loadGames(): Record<string, WebGame> {
 const gamesJson = () => `{${Object.entries(games.value).map(([k, g]) => `${JSON.stringify(k)}:${g.toJson()}`).join(",")}}`;
 
 export const profile = signal(loadProfile());
+// Since 1.0.3 locked tiles look like the rest, which makes boards harder to read at a glance. Once, for everyone; it can be turned back on.
+if (!read("geode.evenTiles")) { profile.value = { ...profile.value, settings: { ...profile.value.settings, dimBlocked: false } }; write("geode.evenTiles", "1"); write("geode.profile", JSON.stringify(profile.value)); }
 export const games = signal(loadGames());
 export const screen = signal<ScreenName>("home");
 /** Which arcade game the play screen shows. */
@@ -54,7 +56,7 @@ export const layoutTick = signal(0);
 export const scene = new Scene();
 scene.onSettled = () => { layoutTick.value++; };
 
-const settings = () => profile.value.settings;
+export const settings = () => profile.value.settings;
 const pj = () => JSON.stringify(profile.value);
 const saveProfile = (json?: string) => { if (json) profile.value = JSON.parse(json); write("geode.profile", pj()); };
 export const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
@@ -82,7 +84,7 @@ function refreshSound() {
   if (v > 0) { music ??= new Howl({ src: ["./sounds/music.mp3"], loop: true }); music.volume(v); if (!music.playing() && !document.hidden) music.play(); } else music?.pause();
 }
 export const canBuzz = "vibrate" in navigator && matchMedia("(pointer: coarse)").matches;
-export function buzz(ms: number) { const h = settings().haptics; if (canBuzz && h !== "OFF") navigator.vibrate(h === "STRONG" ? ms * 2 : ms); }
+export function buzz(ms: number) { const h = settings().haptics; if (canBuzz && h !== "OFF" && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(h === "STRONG" ? ms * 2 : ms); }
 
 scene.listener = {
   contact(combo, diamonds) {
@@ -271,7 +273,7 @@ function teach() {
   if (profile.value.tutorialDone || notice.value || g.mode !== "JOURNEY" || g.number !== 1) return;
   const done = (g.size - g.remaining) / 2;
   if (done === 0) { notice.value = "Pick two tiles that match. The glowing pair is a good start."; const h = g.hint(); if (h) scene.hint(h.a, h.b, true); }
-  else if (done < 3) notice.value = "Dark tiles are locked: something is on top, or both sides are taken.";
+  else if (done < 3) notice.value = "A tile is locked if something is on top, or both its sides are taken. Tap one and see what holds it.";
   else if (done < 5) notice.value = "Keep matching to build a chain. Longer chains release more gems.";
 }
 /** A large board frees far more gems than a round of anything else. All count for the collection, up to this many can be spent. */

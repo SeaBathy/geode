@@ -27,6 +27,7 @@ export function start(api: Api): Handle {
 
   const X = (x: number) => ox + x * u, Y = (y: number) => oy + y * u;
   const NEXT: [number, number] = [r.FROM[0] + 2.1, r.FROM[1] + 0.12];
+  let held = 0, stuck = 0;
   const busy = () => !!shot || pops.length > 0 || falls.length > 0 || finale >= 0;
   const out = () => !busy() && !over && s.shots <= 0 && !r.won(s) && api.chances > 0;
 
@@ -137,8 +138,13 @@ export function start(api: Api): Handle {
     if (finale >= 0) finish(dt);
     else if (was && !busy()) settled();
     card = out() ? min(1, card + dt * 6) : 0;
+    // Never stuck: an animation that will not finish is cut short, and an empty launcher always leads to the card or the end.
+    held = busy() ? held + dt : 0;
+    if (held > 6) { held = 0; shot = null; pops = []; falls = []; push.length = 0; if (finale >= 0) finale = 0.71; else settled(); }
+    stuck = !busy() && !over && s.shots <= 0 && !r.won(s) && !out() ? stuck + dt : 0;
+    if (stuck > 0.8) { stuck = 0; settled(); if (!over && s.shots <= 0) { over = true; api.end({ won: false, title: "Out of shots", text: "So close. Have another go.", more: { label: "Five more shots", act: five } }); } }
     draw();
-    if (busy() || (aim && pointer >= 0 && !calm) || push.length || load < 1 || trade < 1 || arrive < 1 || card !== (out() ? 1 : 0)) wake();
+    if (stuck > 0 || busy() || (aim && pointer >= 0 && !calm) || push.length || load < 1 || trade < 1 || arrive < 1 || card !== (out() ? 1 : 0)) wake();
   }
 
   function arrived() {

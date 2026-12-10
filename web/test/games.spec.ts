@@ -15,6 +15,8 @@ test.beforeEach(({ page, baseURL }) => {
 test.afterEach(() => expect(problems).toEqual([]));
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `shots/${test.info().project.name}_g_${name}.png`, scale: "css" });
+/** For action games: a picture is not worth failing over when a busy test browser cannot fit one in between frames. */
+const glance = (page: Page, name: string) => page.screenshot({ path: `shots/${test.info().project.name}_g_${name}.png`, scale: "css", timeout: 15_000 }).catch(() => console.log(`no picture: ${name}`));
 async function open(page: Page, id: string) {
   await page.goto(`./?t=${Math.random()}#play-${id}`);
   const go = page.getByRole("dialog").getByRole("button", { name: "Play", exact: true });
@@ -40,11 +42,37 @@ async function step(page: Page) {
   }
 }
 
+/** Plays an action game from inside the page, asking on every frame: a test outside would always be too late. */
+async function fly(page: Page, id: string, ms: number) {
+  await page.evaluate(() => {
+    const { play } = (window as any).geode, w = window as any; let held = false, last: [number, number] = [0, 0]; w.flown = 0;
+    const send = (type: string, [x, y]: [number, number]) => { last = [x, y]; const to = held && type !== "pointerdown" ? w.target : (w.target = document.elementFromPoint(x, y)); to?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: "touch", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1 })); };
+    for (const n of ["setPointerCapture", "releasePointerCapture"] as const) Element.prototype[n] = () => {};
+    const frame = () => {
+      if (w.landed || play.running.ended) { if (held) { send("pointerup", last); held = false; } return; }
+      const h = play.running.handle, b = play.running.host?.getBoundingClientRect();
+      if (h?.pilot && b) { const p = h.pilot(); if (p) { const q: [number, number] = [p[0] + b.x, p[1] + b.y]; if (!held) w.flown++; send(held ? "pointermove" : "pointerdown", q); held = true; } else if (held) { send("pointerup", last); held = false; } }
+      else { const g = play.demo() as [number, number][] | null; if (g?.length) { w.flown++; send("pointerdown", g[0]); held = true; for (const p of g.slice(1)) send("pointermove", p); send("pointerup", g.at(-1)!); held = false; } }
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  for (let i = 0; i < ms / 1000; i++) { await page.waitForTimeout(1000); if ([2, 12, 30].includes(i)) await glance(page, `${id}_${{ 2: "2", 12: "2b", 30: "2c" }[i]}`); if (await page.evaluate(() => !!(window as any).geode.play.running.ended)) break; }
+  return page.evaluate(() => { (window as any).landed = true; return (window as any).flown as number; });
+}
+
 for (const id of games) test.describe(id, () => {
   test("plays through with touches alone", async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, id); await page.waitForTimeout(900); await shot(page, `${id}_1`);
     const mode = await page.evaluate((i) => (window as any).geode.arcade.metaOf(i).mode, id);
+    if (await page.evaluate((i) => (window as any).geode.arcade.metaOf(i).category === "arcade", id)) {
+      expect(await step(page)).toBe(true); expect(await fly(page, id, mode === "levels" ? 150_000 : 45_000)).toBeGreaterThan(0);
+      await page.waitForTimeout(900); await glance(page, `${id}_3`);
+      const r = await page.evaluate((i) => { const g = (window as any).geode, a = g.arcade; return { won: g.play.running.ended?.won, best: a.runOf(a.runKey(i, a.variantOf(a.metaOf(i)))).best }; }, id); console.log(id, JSON.stringify(r));
+      if (mode === "levels") expect(r.won).toBe(true); else expect(r.best).toBeGreaterThan(0);
+      return;
+    }
     let n = 0;
     const stop = Date.now() + (mode === "levels" ? 200_000 : 40_000);
     while (Date.now() < stop && (await step(page))) { if (++n === 8) { await page.waitForTimeout(140); await shot(page, `${id}_2`); } }
@@ -59,20 +87,23 @@ for (const id of games) test.describe(id, () => {
   test("carries on after a reload, turns sideways, and shows a later level", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, id);
+    const pic = (await page.evaluate((i) => (window as any).geode.arcade.metaOf(i).category === "arcade", id)) ? glance : shot;
     const key = await page.evaluate((i) => { const a = (window as any).geode.arcade, k = a.runKey(i, a.variantOf(a.metaOf(i))); a.setRun(k, { level: 30, state: undefined }, true); return k; }, id);
     await open(page, id); await page.waitForTimeout(600);
     for (let i = 0; i < 4; i++) await step(page);
     await page.waitForTimeout(900);
+    // An action game goes on by itself: pausing saves it.
+    if (await page.evaluate((i) => (window as any).geode.arcade.metaOf(i).category === "arcade", id)) { await page.keyboard.press("Escape"); await page.waitForTimeout(500); }
     const state = () => page.evaluate((k) => JSON.stringify((window as any).geode.arcade.runOf(k).state ?? null), key), before = await state();
     expect(before).not.toBe("null");
     await open(page, id); await page.waitForTimeout(900);
     expect(await state()).toBe(before);
-    await shot(page, `${id}_30`);
+    await pic(page, `${id}_30`);
     await step(page); await page.waitForTimeout(600);
     const v = page.viewportSize()!;
-    await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); await step(page); await page.waitForTimeout(400); await shot(page, `${id}_wide`);
-    await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(500); await step(page); await page.waitForTimeout(400); await shot(page, `${id}_small`);
+    await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); await step(page); await page.waitForTimeout(400); await pic(page, `${id}_wide`);
+    await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(500); await step(page); await page.waitForTimeout(400); await pic(page, `${id}_small`);
     await page.setViewportSize(v);
-    await page.evaluate(() => (window as any).geode.change({ backdrop: "PAPER", strongColours: true, effects: "OFF" })); await page.waitForTimeout(500); await shot(page, `${id}_paper`);
+    await page.evaluate(() => (window as any).geode.change({ backdrop: "PAPER", strongColours: true, effects: "OFF" })); await page.waitForTimeout(500); await pic(page, `${id}_paper`);
   });
 });
