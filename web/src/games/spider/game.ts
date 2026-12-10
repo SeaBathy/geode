@@ -174,7 +174,7 @@ export async function start(api: Api): Promise<Handle> {
     bar();
     if (lost) return;
     const m = plan?.[0] ?? idea() ?? DEAL;
-    api.sound("hint");
+    api.sound("hint"); api.hinted();
     if (m[0] === STOCK) { if (s.stock.length) table.hint([s.stock[0]], null); return; }
     const p = s.piles[m[1]];
     table.hint(s.piles[m[0]].slice(-m[2]), [pileX[m[1]], pileY + (p.length ? steps(m[1]).at(-1)! + Math.min(strip(w), h * 0.4) : 0)]);

@@ -2,8 +2,8 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "drop", title: "Gem Drop", category: "match", blurb: "Drop, touch, grow", mode: "endless",
-  how: ["Slide to aim, then let go to drop the gem.", "Two gems of the same kind join into the next, larger kind when they touch.", "The game ends if gems stay above the line for a few seconds.", "Swap trades the gem in hand for the next one. Undo takes back a drop."],
+  id: "drop", title: "Gem Drop", category: "match", blurb: "Drop, touch, grow", mode: "endless", limits: { undo: 3 },
+  how: ["Slide to aim, then let go to drop the gem.", "Two gems of the same kind join into the next, larger kind when they touch.", "Large gems send out a shockwave that pops little ones nearby. Finish the star stone, the largest of all, and it blows the whole jar empty.", "The game ends if gems stay above the line for a few seconds.", "Swap trades the gem in hand for the next one. Undo takes back a drop, three times a round."],
   icon(c) {
     c.fillStyle = "#27495C"; c.fillRect(0, 0, 100, 100);
     c.beginPath(); c.roundRect(15, 20, 70, 68, [3, 3, 14, 14]); c.fillStyle = "rgba(255,255,255,.12)"; c.fill();

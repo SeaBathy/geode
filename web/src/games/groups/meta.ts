@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "groups", title: "Word Groups", category: "words", blurb: "Four hidden groups of four", mode: "levels",
+  id: "groups", title: "Word Groups", category: "words", blurb: "Four hidden groups of four", mode: "levels", hints: [2, 5],
   how: ["Sixteen words hide four groups of four that belong together.", "Pick four words and press Submit.", "Some words seem to fit two groups, but only one answer uses all sixteen.", "You are told when you are one away. Mistakes never end the game."],
   icon(c) {
     c.fillStyle = "#2E4A3F"; c.fillRect(0, 0, 100, 100);

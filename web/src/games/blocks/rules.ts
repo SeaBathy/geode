@@ -23,7 +23,7 @@ const total = pictures.reduce((n, p) => n + p[1], 0);
 
 export interface Held { k: number; c: number }
 /** g holds a gem colour or -1 for each cell. */
-export interface State { /** Adventure only: cells still holding a crystal. */ x?: number[]; g: number[]; hand: (Held | null)[]; seed: number; score: number; streak: number; miss: number; lines: number }
+export interface State { /** Adventure only: cells still holding a crystal. */ x?: number[]; /** Which of those are iced over: the first line through one only breaks the ice. */ ice?: number[]; g: number[]; hand: (Held | null)[]; seed: number; score: number; streak: number; miss: number; lines: number }
 
 export const fits = (g: number[], spot: number[]) => spot.every((i) => g[i] < 0);
 export const spotAt = (k: number, x: number, y: number) => { const s = shapes[k]; return x < 0 || y < 0 || x + s.w > N || y + s.h > N ? null : s.spots[y * (N - s.w + 1) + x]; };
@@ -37,22 +37,22 @@ export function full(g: number[]) {
   return out;
 }
 export const lineCells = (l: number) => Array.from({ length: N }, (_, b) => (l < N ? l * N + b : b * N + l - N));
-function put(g: number[], spot: number[], c = 0): [number[], number] {
+function put(g: number[], spot: number[], ice: number[], c = 0): [number[], number[], number[]] {
   const n = [...g]; for (const i of spot) n[i] = c;
-  const l = full(n); for (const x of l) for (const i of lineCells(x)) n[i] = -1;
-  return [n, l.length];
+  const l = full(n), hit = new Set(l.flatMap(lineCells)); for (const i of hit) if (!ice.includes(i)) n[i] = -1;
+  return [n, l, hit.size && ice.length ? ice.filter((i) => !hit.has(i)) : ice];
 }
 
 function next(s: { seed: number }) { s.seed = (s.seed + 0x9e3779b9) | 0; let t = s.seed ^ (s.seed >>> 16); t = Math.imul(t, 0x21f0aaad); t ^= t >>> 15; t = Math.imul(t, 0x735a2d97); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; }
 
 /** True if all the pieces can be placed in some order. Gives up, and says no, after enough tries to be sure it is at least awkward. */
-export function possible(g: number[], list: number[], budget = { n: 30000 }): boolean {
+export function possible(g: number[], list: number[], budget = { n: 30000 }, ice: number[] = []): boolean {
   if (!list.length) return true;
   const tried = new Set<number>();
   for (let a = 0; a < list.length; a++) {
     if (tried.has(list[a])) continue; tried.add(list[a]);
     const rest = list.filter((_, i) => i !== a);
-    for (const spot of shapes[list[a]].spots) { if (--budget.n < 0) return false; if (fits(g, spot) && possible(put(g, spot)[0], rest, budget)) return true; }
+    for (const spot of shapes[list[a]].spots) { if (--budget.n < 0) return false; if (!fits(g, spot)) continue; const [n, , cold] = put(g, spot, ice); if (possible(n, rest, budget, cold)) return true; }
   }
   return false;
 }
@@ -74,18 +74,18 @@ function tidy(g: number[]) {
 
 export interface Step { slot: number; spot: number[] }
 /** The best way found to place everything in hand. */
-export function plan(g: number[], hand: (Held | null)[], x: number[] = []): { steps: Step[]; value: number } | null {
-  let pool: { g: number[]; left: number[]; steps: Step[]; bonus: number; value: number }[] = [{ g, left: hand.flatMap((p, i) => (p ? [i] : [])), steps: [], bonus: 0, value: 0 }], best: typeof pool[0] | null = null;
+export function plan(g: number[], hand: (Held | null)[], x: number[] = [], ice: number[] = []): { steps: Step[]; value: number } | null {
+  let pool: { g: number[]; ice: number[]; left: number[]; steps: Step[]; bonus: number; value: number }[] = [{ g, ice, left: hand.flatMap((p, i) => (p ? [i] : [])), steps: [], bonus: 0, value: 0 }], best: typeof pool[0] | null = null;
   while (pool.length && pool[0].left.length) {
     const grown: typeof pool = [], seen = new Set<string>();
     for (const q of pool) for (const slot of q.left) for (const spot of shapes[hand[slot]!.k].spots) {
       if (!fits(q.g, spot)) continue;
-      const [n, lines] = put(q.g, spot), left = q.left.filter((x) => x !== slot), key = left.join() + n.map((x) => (x < 0 ? 0 : 1)).join("");
+      const [n, { length: lines }, cold] = put(q.g, spot, q.ice), left = q.left.filter((x) => x !== slot), key = left.join() + n.map((x) => (x < 0 ? 0 : 1)).join("") + cold.length;
       if (seen.has(key)) continue; seen.add(key);
       const bonus = q.bonus + lines * lines * 1.5;
       // In an adventure a crystal freed is worth more than a tidy board, and a nearly full line through one is worth finishing.
-      const value = tidy(n) + bonus + (x.length ? x.reduce((t, i) => { if (n[i] < 0) return t + 9; const y = Math.floor(i / N), u = i % N; let a = 0, b = 0; for (let k = 0; k < N; k++) { if (n[y * N + k] >= 0) a++; if (n[k * N + u] >= 0) b++; } return t + Math.max(a, b) ** 2 * 0.05; }, 0) : 0);
-      grown.push({ g: n, left, steps: [...q.steps, { slot, spot }], bonus, value });
+      const value = tidy(n) + bonus + (ice.length - cold.length) * 5 + (x.length ? x.reduce((t, i) => { if (n[i] < 0) return t + 9; const y = Math.floor(i / N), u = i % N; let a = 0, b = 0; for (let k = 0; k < N; k++) { if (n[y * N + k] >= 0) a++; if (n[k * N + u] >= 0) b++; } return t + Math.max(a, b) ** 2 * 0.05; }, 0) : 0);
+      grown.push({ g: n, ice: cold, left, steps: [...q.steps, { slot, spot }], bonus, value });
     }
     if (!grown.length) return best && { steps: best.steps, value: best.value - 50 };
     grown.sort((a, b) => b.value - a.value); pool = grown.slice(0, 14); best = pool[0];
@@ -100,9 +100,9 @@ export function deal(s: State) {
   let pick: number[] | null = null, top = -Infinity;
   for (let t = 0, good = 0; t < 40 && good < kind; t++) {
     const k = [one(), one(), one()];
-    if (!possible(s.g, k, { n: 9000 })) continue;
+    if (!possible(s.g, k, { n: 9000 }, s.ice)) continue;
     good++;
-    const v = kind > 1 ? (plan(s.g, k.map((x) => ({ k: x, c: 0 })))?.value ?? -99) : 0;
+    const v = kind > 1 ? (plan(s.g, k.map((x) => ({ k: x, c: 0 })), [], s.ice)?.value ?? -99) : 0;
     if (v > top) { top = v; pick = k; }
   }
   // Every row has a gap once full ones are cleared, so three single blocks always fit.
@@ -114,7 +114,7 @@ export function begin(random: () => number): State { const s: State = { g: Array
 
 /** An adventure level: a mirrored pattern with crystals locked in it. Free them all by clearing their rows or columns. */
 export function quest(n: number, random: () => number): State {
-  const g: number[] = Array(N * N).fill(-1), want = Math.min(32, 10 + Math.floor(n / 3) * 2), colours = [0, 1, 2, 3, 4, 5, 6].map((c) => ({ c, k: random() })).sort((a, b) => a.k - b.k).slice(0, 2 + (n % 2)).map((q) => q.c);
+  const g: number[] = Array(N * N).fill(-1), e = n > 20 && n % 5 === 1 ? Math.floor(n * 0.55) : n, want = Math.min(32, 10 + Math.floor(e / 3) * 2), colours = [0, 1, 2, 3, 4, 5, 6].map((c) => ({ c, k: random() })).sort((a, b) => a.k - b.k).slice(0, 2 + (n % 2)).map((q) => q.c);
   const bias = Math.floor(random() * 3), spots = Array.from({ length: N * (N / 2) }, (_, k) => { const x = k % (N / 2), y = Math.floor(k / (N / 2)), u = 3.5 - x, v = Math.abs(y - 3.5); return { x, y, s: (bias === 0 ? u + v : bias === 1 ? Math.abs(u - v) * 1.5 : Math.max(u, v)) + random() * 1.6 }; }).sort((a, b) => a.s - b.s);
   const row = Array(N).fill(0), col = Array(N).fill(0), put: number[] = [];
   for (const { x, y } of spots) {
@@ -123,17 +123,17 @@ export function quest(n: number, random: () => number): State {
     const c = colours[y % colours.length], a = y * N + x, b = y * N + N - 1 - x;
     g[a] = g[b] = c; put.push(a, b); row[y] += 2; col[x]++; col[N - 1 - x]++;
   }
-  const pairs = Math.min(put.length / 2, 1 + Math.ceil(n / 5), 7), x: number[] = [];
+  const pairs = Math.min(put.length / 2, 1 + Math.ceil(e / 5), e < 100 ? 7 : 9), x: number[] = [];
   for (let k = 0; k < pairs; k++) { const i = Math.floor((k * put.length) / 2 / pairs) * 2; x.push(put[i], put[i + 1]); }
-  const s: State = { x, g, hand: [], seed: Math.floor(random() * 2 ** 32) | 0, score: 0, streak: 0, miss: 0, lines: 0 };
+  // From level 30 ice, one mirrored pair more every fifteen levels.
+  const ice = e < 30 ? [] : x.slice(0, 2 * Math.min(pairs, 1 + Math.floor((e - 30) / 15)));
+  const s: State = { x, ...(ice.length && { ice }), g, hand: [], seed: Math.floor(random() * 2 ** 32) | 0, score: 0, streak: 0, miss: 0, lines: 0 };
   deal(s); return s;
 }
 
 /** Places a piece. Returns the new state, the lines cleared and the points won. */
 export function place(s: State, slot: number, spot: number[]): { s: State; lines: number[]; won: number; clean: boolean } {
-  const p = s.hand[slot]!, g = [...s.g]; for (const i of spot) g[i] = p.c;
-  const lines = full(g), n: State = { ...s, g, hand: s.hand.map((h, i) => (i === slot ? null : h)) };
-  for (const l of lines) for (const i of lineCells(l)) g[i] = -1;
+  const p = s.hand[slot]!, [g, lines, ice] = put(s.g, spot, s.ice ?? [], p.c), n: State = { ...s, ...(s.ice && { ice }), g, hand: s.hand.map((h, i) => (i === slot ? null : h)) };
   if (n.x) n.x = n.x.filter((i) => g[i] >= 0);
   // A streak survives two pieces without a line, so there is time to set the next one up.
   if (lines.length) { n.streak++; n.miss = 0; } else if (++n.miss > 2) n.streak = 0;

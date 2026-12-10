@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { colours, crown, INK } from "./draw";
 
 export const meta: Meta = {
-  id: "crowns", title: "Crowns", category: "brain", blurb: "One crown for every colour", mode: "levels",
+  id: "crowns", title: "Crowns", category: "brain", blurb: "One crown for every colour", mode: "levels", hints: [2, 5],
   how: [
     "Put one crown in every row, every column and every coloured region.",
     "Crowns never touch each other, not even at a corner.",

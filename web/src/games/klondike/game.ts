@@ -178,7 +178,7 @@ export function start(api: Api): Handle {
   function point() {
     if (lost) { bar(); return; }
     const m = plan?.[0] ?? idea();
-    api.sound("hint");
+    api.sound("hint"); api.hinted();
     if (m[0] === STOCK) { if (s.cut < s.deck.length) table.hint([s.deck[s.cut]], null); else if (s.deck.length) table.hint([s.deck[0]], null, stock); }
     else { const c = m[0] < 7 ? s.piles[m[0]].slice(-m[2]) : m[0] === WASTE ? [s.deck[s.cut - 1]] : [(m[0] - HOME) * 13 + s.home[m[0] - HOME] - 1]; table.hint(c, goal(m[1])); }
   }

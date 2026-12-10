@@ -2,8 +2,8 @@ import type { Meta } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "hexes", title: "Hex Stack", category: "sort", blurb: "Stack, flip and gather colours", mode: "levels",
-  how: ["Drag the stacks onto empty cells.", "When stacks with the same colour on top touch, that colour flips across and gathers on one of them.", "Ten or more of a colour clear away. Clear enough to fill the bar at the top.", "The number shows how many of the top colour are gathered.", "If the board fills up, take away any stack for free."],
+  id: "hexes", title: "Hex Stack", category: "sort", blurb: "Stack, flip and gather colours", mode: "levels", limits: { undo: 3 },
+  how: ["Drag the stacks onto empty cells.", "When stacks with the same colour on top touch, that colour flips across and gathers on one of them.", "Ten or more of a colour clear away. Clear enough to fill the bar at the top.", "The number shows how many of the top colour are gathered.", "If the board fills up, you can take away two stacks."],
   icon(c) {
     c.fillStyle = "#4A3040"; c.fillRect(0, 0, 100, 100);
     const hex = (x: number, y: number, w: number) => { const h = w * 0.46; c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + w / 2, y - h / 2); c.lineTo(x + w / 2, y + h / 2); c.lineTo(x, y + h); c.lineTo(x - w / 2, y + h / 2); c.lineTo(x - w / 2, y - h / 2); c.closePath(); };

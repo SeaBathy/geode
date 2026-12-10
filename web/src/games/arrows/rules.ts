@@ -99,15 +99,15 @@ export function ease(b: Board) {
 }
 
 export function make(level: number, random: () => number): Board {
-  // Grows to level 50, then every fifth level is a breather.
-  const grow = Math.min(1, (level - 1) / 49), rest = level > 20 && level % 5 === 1 ? 0.72 : 1;
-  const wide = Math.max(5, Math.round((5 + 9 * Math.pow(grow, 0.8)) * rest)), shaped = level >= 6 && level % 3 === 0;
+  // Grows fast to level 50 and slowly to 200, with a breather every fifth level.
+  const grow = Math.min(1, (level - 1) / 49), more = Math.min(1, Math.max(0, level - 50) / 150), rest = level > 20 && level % 5 === 1 ? 0.72 : 1;
+  const wide = Math.max(5, Math.round((5 + 9 * Math.pow(grow, 0.8) + 3 * more) * rest)), shaped = level >= 6 && level % 3 === 0;
   const s = shaped ? shapes[(level < 6 + 3 * shapes.length ? level / 3 - 2 : Math.floor(random() * shapes.length)) % shapes.length] : null;
-  const w = s ? Math.min(14, Math.max(Math.min(13, 7 + level / 3), wide + 1)) : wide, h = Math.min(20, s ? Math.round(w * (s.tall ?? 1)) : Math.round(w * (1.2 + 0.23 * grow)));
+  const w = s ? Math.min(14 + Math.round(3 * more), Math.max(Math.min(13, 7 + level / 3), wide + 1)) : wide, h = Math.min(20 + Math.round(4 * more), s ? Math.round(w * (s.tall ?? 1)) : Math.round(w * (1.2 + 0.23 * grow)));
   const inside = Array.from({ length: w * h }, (_, i) => !s || s.in(((i % w) + 0.5) / w * 2 - 1, (Math.floor(i / w) + 0.5) / h * 2 - 1));
-  const longest = 4 + Math.round(grow * 6), tangle = Math.min(1, 0.1 + level / 40), gems = s?.gems ?? sets[Math.floor(random() * sets.length)];
+  const longest = 4 + Math.round(grow * 6 + more * 2), tangle = Math.min(1, 0.1 + level / 40), gems = s?.gems ?? sets[Math.floor(random() * sets.length)];
   let best: Board | null = null, mark = 0;
-  for (let k = 0; k < 16; k++) {
+  for (let k = 0; k < 16 + more * 14; k++) {
     const b = carve(w, h, inside, longest, tangle, gems, random), gaps = inside.filter((v, i) => v && !b.inside[i]).length;
     const m = (level < 8 ? ease(b) * 30 : -ease(b) * 60) - gaps * 2.5;
     if (!best || m > mark) { best = b; mark = m; }

@@ -28,7 +28,7 @@ export function start(api: Api): Handle {
   const X = (x: number) => ox + x * u, Y = (y: number) => oy + y * u;
   const NEXT: [number, number] = [r.FROM[0] + 2.1, r.FROM[1] + 0.12];
   const busy = () => !!shot || pops.length > 0 || falls.length > 0 || finale >= 0;
-  const out = () => !busy() && !over && s.shots <= 0 && !r.won(s);
+  const out = () => !busy() && !over && s.shots <= 0 && !r.won(s) && api.chances > 0;
 
   function layout() {
     const w = api.width, h = api.height; d = min(devicePixelRatio || 1, 3);
@@ -102,7 +102,7 @@ export function start(api: Api): Handle {
       const b = button(), q = 0.8 + 0.2 * outBack(card, 1);
       c.save(); c.globalAlpha = card; c.translate(b.x + b.w / 2, b.y); c.scale(q, q); c.translate(-b.x - b.w / 2, -b.y);
       c.fillStyle = S.panel; c.strokeStyle = S.line; c.lineWidth = 2; c.beginPath(); c.roundRect(b.x - 18, b.y - 66, b.w + 36, 138, 20); c.fill(); c.stroke();
-      c.fillStyle = S.text; c.font = "700 24px Figtree"; c.fillText("Out of shots", b.x + b.w / 2, b.y - 34); c.fillStyle = S.accent; c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 16); c.fill(); c.fillStyle = S.onAccent; c.font = "700 20px Figtree"; c.fillText("Five more, free", b.x + b.w / 2, b.y + b.h / 2 + 1); c.restore();
+      c.fillStyle = S.text; c.font = "700 24px Figtree"; c.fillText("Out of shots", b.x + b.w / 2, b.y - 34); c.fillStyle = S.accent; c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 16); c.fill(); c.fillStyle = S.onAccent; c.font = "700 20px Figtree"; c.fillText(`Five more (${api.chances} left)`, b.x + b.w / 2, b.y + b.h / 2 + 1); c.restore();
     }
   }
 
@@ -153,9 +153,11 @@ export function start(api: Api): Handle {
     const all = pop.length + drop.length; api.reward(g, all > 14 ? 4 : all > 6 ? 2 : 1, X(x), Y(y));
     if (drop.length > 2) api.say(`${all} at once`, X(x), Y(y), g); else if (streak > 1) api.say(`×${streak}`, X(x), Y(y), g);
   }
+  function five() { over = false; s = { ...s, shots: s.shots + 5 }; load = 0; api.save({ s, log }); api.sound("surge", 0.6); api.buzz(12); bar(); wake(); }
   function settled() {
     if (r.won(s)) { finale = 0; left = min(s.shots, 8); api.say("All clear", X(r.W / 2), Y(4), 4); api.sound("surge", 0.7); }
-    else if (s.shots <= 0) api.sound("hint", 0.6);
+    else if (s.shots <= 0 && api.chances) api.sound("hint", 0.6);
+    else if (s.shots <= 0 && !over) { over = true; api.sound("blocked"); timers.push(window.setTimeout(() => api.end({ won: false, title: "Out of shots", text: "So close. Have another go.", more: { label: "Five more shots", act: five } }), 700)); }
     bar();
   }
   /** Shots to spare go up as fireworks. */
@@ -171,7 +173,7 @@ export function start(api: Api): Handle {
   function bar() {
     api.tools([
       { icon: "undo", label: "Undo", off: !log.length, act: () => { if (busy() || over || !log.length) return; s = log.at(-1)!; log = log.slice(0, -1); if (s.shots <= 0) s = { ...s, shots: 1 }; seen = [...s.g]; aim = null; streak = 0; load = 0.3; api.sound("undo"); api.save({ s, log }); bar(); wake(); } },
-      { icon: "hint", label: "Hint", act: () => { if (busy() || over || out()) return; const b = r.best(s); if (!b) return; if (b.swap) swap(); aim = { angle: b.angle, ...r.fly(s.g, b.angle) }; hint = true; api.sound("hint"); wake(); } },
+      { icon: "hint", label: "Hint", act: () => { if (busy() || over || out()) return; const b = r.best(s); if (!b) return; if (b.swap) swap(); aim = { angle: b.angle, ...r.fly(s.g, b.angle) }; hint = true; api.sound("hint"); api.hinted(); wake(); } },
       { icon: "swap", label: "Swap", act: swap },
     ]);
   }
@@ -203,7 +205,7 @@ export function start(api: Api): Handle {
   function down(e: PointerEvent) {
     if (over || pointer >= 0) return;
     const [x, y] = spot(e);
-    if (out()) { const b = button(); if (x >= b.x && x <= b.x + b.w && y >= b.y - 6 && y <= b.y + b.h + 6) { s = { ...s, shots: s.shots + 5 }; load = 0; api.save({ s, log }); api.sound("surge", 0.6); api.buzz(12); bar(); wake(); } return; }
+    if (out()) { const b = button(); if (x >= b.x && x <= b.x + b.w && y >= b.y - 6 && y <= b.y + b.h + 6 && api.chance()) five(); return; }
     if (r.won(s)) return;
     const z = max(u * 0.7, 26);
     if (hypot(x - X(NEXT[0]), y - Y(NEXT[1])) < z || hypot(x - X(r.FROM[0]), y - Y(r.FROM[1])) < z * 0.8) { swap(); return; }
@@ -221,7 +223,7 @@ export function start(api: Api): Handle {
   }
   canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
 
-  layout(); bar(); power(); if (r.won(s)) settled();
+  layout(); bar(); power(); if (r.won(s) || (s.shots <= 0 && !api.chances)) settled();
 
   return {
     destroy() { cancelAnimationFrame(frame); frame = -1; timers.forEach(clearTimeout); canvas.remove(); },

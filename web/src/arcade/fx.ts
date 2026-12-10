@@ -1,5 +1,6 @@
 // Crystals, flying gems and floating words on one transparent canvas over every game, so they all feel alike.
-import { gemCanvas, glowCanvas, ramps, shardCanvas, starCanvas } from "../art";
+import { gemCanvas, glowCanvas, ramps, starCanvas } from "../art";
+import { bitCanvas, worn } from "./goods";
 
 const { abs, cos, exp, max, min, PI, sin } = Math;
 const f = (a: number, b: number) => a + (b - a) * Math.random();
@@ -31,7 +32,8 @@ export class Fx {
     return e;
   }
   private gem(g: number) { let e = this.gems.get(g); if (!e) this.gems.set(g, (e = gemCanvas(g, 160))); return e; }
-  private shard(g: number) { let e = this.shards.get(g); if (!e) this.shards.set(g, (e = Array.from({ length: 6 }, () => shardCanvas(ramps[g], 80, Math.random)))); return e[Math.floor(Math.random() * 6)]; }
+  private style = "";
+  private shard(g: number) { const w = worn("burst"); if (w !== this.style) { this.style = w; this.shards.clear(); } let e = this.shards.get(g); if (!e) this.shards.set(g, (e = Array.from({ length: 6 }, (_, i) => bitCanvas(w, g, i)))); return e[Math.floor(Math.random() * 6)]; }
   private star(g: number) { return this.tinted(this.stars, g, () => starCanvas(64), ramps[g][2]); }
 
   /** Page pixels. */

@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "wheel", title: "Word Wheel", category: "words", blurb: "Swipe letters, fill the crossword", mode: "levels",
+  id: "wheel", title: "Word Wheel", category: "words", blurb: "Swipe letters, fill the crossword", mode: "levels", hints: [2, 5],
   how: ["Swipe from letter to letter to spell a word.", "Words in the puzzle fly up into the crossword. Find them all.", "Other real words count as bonus words. Every third one earns a gem.", "Stuck? Shuffle the letters, or take a hint."],
   icon(c) {
     c.fillStyle = "#1F4A57"; c.fillRect(0, 0, 100, 100);

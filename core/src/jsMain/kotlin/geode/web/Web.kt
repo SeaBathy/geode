@@ -50,6 +50,7 @@ class WebGame internal constructor(internal val g: Game) {
     val gemCount: Int get() = g.gemCount
     val won: Boolean get() = g.won
     val flawless: Boolean get() = g.flawless
+    val shuffles: Int get() = g.shuffles
     val canUndo: Boolean get() = g.history.isNotEmpty()
     /** The pair the last step removed, or null if it was a shuffle or there is none. */
     val lastPair: WebMove? get() = (g.history.lastOrNull() as? Step.Match)?.let { WebMove(it.a, it.b) }

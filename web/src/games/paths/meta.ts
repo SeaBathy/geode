@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "paths", title: "Path Link", category: "sort", blurb: "Join the pairs, fill the board", mode: "levels",
+  id: "paths", title: "Path Link", category: "sort", blurb: "Join the pairs, fill the board", mode: "levels", hints: [1, 2],
   how: ["Drag from a gem to its twin to join them with a line.", "Lines can't cross. Drawing over another line cuts it.", "Join every pair and fill every square to finish.", "Each board has just one answer."],
   icon(c) {
     c.fillStyle = "#2B2F4A"; c.fillRect(0, 0, 100, 100); c.lineCap = c.lineJoin = "round";

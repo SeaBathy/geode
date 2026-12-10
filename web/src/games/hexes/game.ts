@@ -160,16 +160,17 @@ export function start(api: Api): Handle {
   function settled() {
     chain = 0; clears = 0; shown = s.got; bar();
     if (r.won(L, s) && !over) { over = true; api.sound("surge", 0.7); view.forEach((a, i) => { if (a.length) { const [x, y] = spot(i); api.burst(x, y - a.length * thick(), a[a.length - 1], 0.8); } }); view = view.map(() => []); timer = window.setTimeout(() => api.end({ won: true, figures: [["Stacks placed", `${s.used}`]] }), 650); wake(); }
-    else if (r.dead(L, s)) { api.sound("hint", 0.7); wake(); }
+    else if (r.dead(L, s) && api.chances) { api.sound("hint", 0.7); wake(); }
+    else if (r.dead(L, s) && !over) { over = true; api.sound("blocked"); timer = window.setTimeout(() => api.end({ won: false, title: "The board is full", text: "So close. Have another go.", more: { label: "Clear the worst stack", act: () => { over = false; const i = r.worst(s), g = view[i].at(-1)!, [a, b] = spot(i); log = [...log, s].slice(-120); s = r.remove(s, i); view[i] = []; api.burst(a, b, g, 1.4); api.sound("deal"); api.save({ s, log }); bar(); wake(); } } }), 900); wake(); }
   }
 
   // ---- play -----------------------------------------------------------------------------------
 
   function bar() {
-    api.notice(dead() ? "The board is full. Tap any stack to take it away, free." : hammer ? "Tap a stack to break it. Its tiles count." : "");
+    api.notice(dead() ? api.chances ? `The board is full. Tap a stack to take it away (${api.chances} left).` : "" : hammer ? "Tap a stack to break it. Its tiles count." : "");
     api.tools([
       { icon: "undo", label: "Undo", off: !log.length, act: () => { if (over || drag || !log.length) return; s = log.at(-1)!; log = log.slice(0, -1); queue = []; act = null; chain = clears = 0; view = s.b.map((a) => [...a]); shown = s.got; hint = null; home = null; arrive.fill(1); api.sound("undo"); api.save({ s, log }); bar(); wake(); } },
-      { icon: "hint", label: "Hint", act: () => { if (over || busy() || dead()) return; hint = r.best(L, s); api.sound("hint"); wake(); } },
+      { icon: "hint", label: "Hint", act: () => { if (over || busy() || dead()) return; hint = r.best(L, s); api.sound("hint"); api.hinted(); wake(); } },
     ]);
   }
   /** Hammer: breaks a whole stack, and its tiles count. */
@@ -204,7 +205,7 @@ export function start(api: Api): Handle {
     const [x, y] = where(e);
     if (dead()) {
       // Front stacks first: they hide the ones behind.
-      for (let i = L.cells.length - 1; i >= 0; i--) { const [a, b] = spot(i), h = view[i].length * thick(); if (abs(x - a) > w / 2 || y > b + tall() * 0.45 || y < b - h - tall() * 0.45) continue; log = [...log, s].slice(-120); const g = view[i].at(-1)!; s = r.remove(s, i); view[i] = []; api.burst(a, b - h / 2, g, 1.2); api.sound("deal"); api.buzz(12); api.save({ s, log }); bar(); wake(); return; }
+      for (let i = L.cells.length - 1; i >= 0; i--) { const [a, b] = spot(i), h = view[i].length * thick(); if (abs(x - a) > w / 2 || y > b + tall() * 0.45 || y < b - h - tall() * 0.45) continue; if (!api.chance()) return; log = [...log, s].slice(-120); const g = view[i].at(-1)!; s = r.remove(s, i); view[i] = []; api.burst(a, b - h / 2, g, 1.2); api.sound("deal"); api.buzz(12); api.save({ s, log }); bar(); wake(); return; }
       return;
     }
     if (hammer) { if (!busy()) strike(x, y); return; }
@@ -221,7 +222,7 @@ export function start(api: Api): Handle {
   }
   canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
 
-  layout(); power(); if (r.won(L, s)) settled();
+  layout(); power(); if (r.won(L, s) || (r.dead(L, s) && !api.chances)) settled();
 
   return {
     destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(timer); canvas.remove(); },

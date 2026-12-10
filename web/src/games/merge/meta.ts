@@ -2,9 +2,9 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "merge", title: "Number Merge", category: "match", blurb: "Slide, join, double", mode: "endless",
+  id: "merge", title: "Number Merge", category: "match", blurb: "Slide, join, double", mode: "endless", limits: { undo: 3 },
   variants: [{ id: "4", name: "4 × 4" }, { id: "5", name: "5 × 5" }],
-  how: ["Swipe to slide every stone as far as it goes. Arrow keys work too.", "Two stones with the same number join and double.", "A new stone appears after each move. The game ends when nothing can move.", "Reach 2048, then keep going. Undo as often as you like."],
+  how: ["Swipe to slide every stone as far as it goes. Arrow keys work too.", "Two stones with the same number join and double.", "A new stone appears after each move. The game ends when nothing can move.", "Reach 2048, then keep going. You have three undos a game."],
   icon(c) {
     c.fillStyle = "#4A3A63"; c.fillRect(0, 0, 100, 100);
     for (const [x, y, g, t] of [[10, 10, 6, "2"], [53, 10, 0, "8"], [10, 53, 2, "4"], [53, 53, 4, "16"]] as [number, number, number, string][]) {

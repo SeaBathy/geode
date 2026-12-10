@@ -10,7 +10,7 @@ type Lines = number[][];
 export function start(api: Api): Handle {
   const r = api.random, N0 = boards.length;
   // Past the last board, and on daily games, a random one comes back turned or mirrored with other colours.
-  const board = api.daily ? flip(unpack(boards[30 + Math.floor(r() * 110)]), Math.floor(r() * 8)) : api.level <= N0 ? unpack(boards[api.level - 1]) : flip(unpack(boards[Math.floor(N0 * (api.level % 5 === 1 ? 0.35 : 0.6) + r() * N0 * 0.4)]), 1 + Math.floor(r() * 7));
+  const board = api.daily ? flip(unpack(boards[30 + Math.floor(r() * 110)]), Math.floor(r() * 8)) : api.level <= N0 ? unpack(boards[api.level - 1]) : flip(unpack(boards[Math.floor(N0 * (api.level % 5 === 1 ? 0.35 : 0.7) + r() * N0 * 0.3)]), 1 + Math.floor(r() * 7));
   const { n, paths: answer } = board, k = answer.length;
   const gems = [2, 0, 4, 1, 3, 6, 5, 7].slice(0, k); for (let i = k - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [gems[i], gems[j]] = [gems[j], gems[i]]; }
   const ends = new Map<number, number>(); answer.forEach((p, i) => { ends.set(p[0], i); ends.set(p.at(-1)!, i); });
@@ -123,7 +123,7 @@ export function start(api: Api): Handle {
   function hint() {
     if (over || drag) return;
     const i = wrong()[0]; if (i === undefined) return;
-    api.sound("hint"); hints++; history = [...history, lines].slice(-200); lines = cut(lines, i, [...answer[i]]); shown[i] = 0; drawn++; landed(i); changed();
+    api.sound("hint"); api.hinted(); hints++; history = [...history, lines].slice(-200); lines = cut(lines, i, [...answer[i]]); shown[i] = 0; drawn++; landed(i); changed();
   }
 
   function landed(i: number) {

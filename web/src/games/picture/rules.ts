@@ -64,7 +64,7 @@ export function solve(p: Picture): { rounds: number; left: number[] } {
 const sets = [[0, 6, 7], [2, 5, 4], [3, 5, 7], [1, 6, 4], [4, 2, 10], [0, 3, 5], [6, 0, 8]];
 /** A symmetric pattern that can be solved by logic alone. */
 export function pattern(level: number, random: () => number): Picture {
-  const size = level % 5 === 1 ? 10 : level % 2 ? 15 : 12, four = random() < 0.5, gems = sets[Math.floor(random() * sets.length)], half = Math.ceil(size / 2), most = size > 12 ? 4 : 5;
+  const size = level % 5 === 1 ? (level < 150 ? 10 : 12) : level % 2 || level > 120 ? 15 : 12, four = random() < 0.5, gems = sets[Math.floor(random() * sets.length)], half = Math.ceil(size / 2), most = size > 12 ? 4 : 5;
   const fold = (x: number, y: number): [number, number] => { const a = x < half ? x : size - 1 - x, b = four && y >= half ? size - 1 - y : y; return [a, b]; };
   for (let t = 0; ; t++) {
     // Noise, smoothed once so it forms shapes; denser after many failures, which is easier to solve.

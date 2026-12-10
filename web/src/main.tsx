@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import * as arcade from "./arcade/arcade";
 import { Hub } from "./arcade/Hub";
 import * as play from "./arcade/Play";
+import { Cave, Shop } from "./arcade/Shop";
+import { wear } from "./arcade/goods";
 import { DIAMOND, mix, stoneOf, tileCanvas } from "./art";
 import { Core, type WebGame, type WebLayout } from "./core";
 import * as m from "./model";
@@ -154,8 +156,8 @@ function Game() {
           <p class="notice" role="status">{m.notice.value}</p>
           <div class="tools">
             <button class="panel" disabled={g.won || !g.canUndo} onClick={m.undo} title="Undo (U)"><Icon i="undo" />Undo</button>
-            <button class="panel" disabled={g.won || !g.moves} onClick={m.hint} title="Hint (H)"><Icon i="hint" />Hint</button>
-            <button class={`panel${m.stuck.value ? " strong" : ""}`} disabled={g.won} onClick={m.shuffle} title="Shuffle (S)"><Icon i="shuffle" />Shuffle</button>
+            <button class="panel" disabled={g.won || !g.moves || m.hintState().out || m.wallet() < m.hintState().cost} onClick={m.hint} title="Hint (H)"><Icon i="hint" /><span class="tag">{m.hintState().free ? `Hint ${m.hintState().free}` : m.hintState().out ? "Hint 0" : "Hint"}{m.hintState().cost > 0 && <><Gem g={DIAMOND} size={14} />{m.hintState().cost}</>}</span></button>
+            <button class={`panel${m.stuck.value ? " strong" : ""}`} disabled={g.won || !m.shufflesLeft()} onClick={m.shuffle} title="Shuffle (S)"><Icon i="shuffle" />Shuffle {m.shufflesLeft()}</button>
           </div>
         </div>
       </div>
@@ -216,7 +218,7 @@ function Boards() {
 }
 
 function Gems() {
-  return <Page name="Gems"><p>Every match releases gems, and each kind grows its own crystal. Gems are only for collecting: there is nothing to buy.</p>
+  return <Page name="Gems"><p>Every match releases gems, and each kind grows its own crystal. Spend gems in the shop and the cave: your crystals count every gem you ever found, so they never shrink.</p>
     <div class="grid gems">{Core.gemTitles.map((t, i) => { const n = gemsOf(i), next = Core.nextGrowth(n); return <div class="panel" key={t}><Cluster g={i} stage={Core.growth(n)} w={130} h={116} /><span class="row"><Gem g={i} size={22} /><b>{num(n)}</b></span>{t}<small>{next ? `Grows at ${num(next)}` : "Fully grown"}</small></div>; })}</div>
     <h3>Where they come from</h3><p>Dots hold sapphires, bamboo emeralds, characters rubies, winds amethysts, dragons citrines, flowers rose quartz and seasons aquamarines. Shimmering tiles with a small stone in the corner hold diamonds.</p></Page>;
 }
@@ -243,7 +245,7 @@ function Settings() {
     <h3>Tiles and colours</h3><Tiles faces={[4, 9, 14, 20, 27, 31, 32, 34, 39]} w={46} crystal={14} />
     <Choice label="Faces" options={[["CLASSIC", "Classic"], ["NUMBERS", "Numbers"], ["JEWELS", "Jewels"]]} value={s.faces} pick={set("faces")} />
     <Choice label="Tiles" options={[["IVORY", "Ivory"], ["PORCELAIN", "Porcelain"], ["JADE", "Jade"], ["ROSE", "Rose"], ["AMBER", "Amber"], ["ONYX", "Onyx"]]} value={s.material} pick={set("material")} />
-    <Choice label="Background" options={[["PINE", "Pine"], ["DUSK", "Dusk"], ["SLATE", "Slate"], ["CLAY", "Clay"], ["INK", "Black"], ["PAPER", "Paper"], ["AUTO", "Day / night"]]} value={s.backdrop} pick={set("backdrop")} />
+    <Choice label="Background" options={[["PINE", "Pine"], ["DUSK", "Dusk"], ["SLATE", "Slate"], ["CLAY", "Clay"], ["INK", "Black"], ["PAPER", "Paper"], ["AUTO", "Day / night"]]} value={s.backdrop} pick={(v) => { wear("back", ""); m.change({ backdrop: v }); }} />
     <Toggle label="Corner labels" detail="A small number or letter on every tile" k="cornerLabels" /><Toggle label="Colour-blind colours" detail="Orange, blue and black instead of red, blue and green" k="strongColours" />
     <h3>Sound and feel</h3><Level label="Sounds" k="sound" done={() => m.play("diamond")} /><Level label="Music" k="music" />
     {m.canBuzz && <Choice label="Vibration" options={[["OFF", "Off"], ["LIGHT", "Light"], ["STRONG", "Strong"]]} value={s.haptics} pick={(v) => { m.change({ haptics: v }); m.buzz(22); }} />}
@@ -264,7 +266,7 @@ const Help = () => <Page name="How to play">
   <h3>Free tiles</h3><p>A tile is free when nothing lies on it and its left or right side is open. Locked tiles are darker; pick one and the tiles holding it will shake.</p>
   <h3>Flowers and seasons</h3><Tiles faces={[34, 35, 36, 37]} w={54} /><p>Any flower matches any other flower: look for the round pink frame.</p><Tiles faces={[38, 39, 40, 41]} w={54} /><p>Any season matches any other season: look for the square teal frame.</p>
   <h3>Gems and chains</h3><Tiles faces={[20]} w={54} crystal={20} /><p>Each match cracks open a gem. Match again before the line under “Chain” runs out and the chain grows: 3, 7 and 12 in a row each add one more gem to every match. Shimmering tiles hold a diamond as well.</p>
-  <h3>Help is free</h3><p>Every board can be cleared. Undo, Hint and Shuffle never run out. Hint and Shuffle end the chain, and a board cleared without any help is marked as such.</p>
+  <h3>Help is free</h3><p>Every board can be cleared. Undo and Hint never run out, and you can shuffle twice. Hint and Shuffle end the chain, and a board cleared without any help is marked as such.</p>
   <h3>Keys and zooming</h3><p>Pinch or scroll to zoom in, and drag the background to move around. On a keyboard: Tab and Enter pick tiles, U undoes, H hints, S shuffles and Esc pauses.</p>
 </Page>;
 
@@ -281,7 +283,7 @@ function App() {
   }, [c]);
   useLayoutEffect(() => { scrollTo(0, 0); document.title = s === "home" ? "Geode" : s === "play" ? `${arcade.metaOf(m.gameId.value)?.title} · Geode` : `${s[0].toUpperCase()}${s.slice(1)} · Geode`; }, [s]);
   if (s === "play") { const meta = arcade.metaOf(m.gameId.value); return meta ? <play.Play key={meta.id} meta={meta} /> : null; }
-  const P = { home: Hub, mahjong: Mahjong, game: Game, daily: Daily, boards: Boards, gems: Gems, records: Records, settings: Settings, help: Help }[s];
+  const P = { home: Hub, mahjong: Mahjong, game: Game, daily: Daily, boards: Boards, gems: Gems, shop: Shop, cave: Cave, records: Records, settings: Settings, help: Help }[s];
   return <P key={s} />;
 }
 m.won.add((g) => { play.tell({ type: "win", id: "mahjong", category: "match", clean: g.flawless }); play.tell({ type: "chain", n: g.bestCombo }); play.tell({ type: "gems", n: g.gemCount }); });

@@ -12,15 +12,15 @@ function roll(s: { seed: number }) { s.seed = (s.seed + 0x9e3779b9) | 0; let t =
 const boards = [[3, 4, 3], [2, 3, 4, 3], [3, 4, 3, 4], [4, 5, 4], [2, 3, 4, 3, 2], [3, 4, 5, 4], [4, 3, 4, 3, 4], [3, 4, 5, 4, 3], [4, 5, 4, 5], [4, 5, 4, 5, 4]];
 
 export function level(n: number, random: () => number): { L: Level; s: State } {
-  // Past 120, levels keep the difficulty of 61-120 on new boards.
-  const e = n > 120 ? 61 + ((n - 1) % 60) : n, colours = e <= 2 ? 3 : e <= 10 ? 4 : e <= 45 ? 5 : e > 80 && e % 3 === 1 ? 7 : e % 3 ? 6 : 5;
-  const list = e === 1 ? [0] : e <= 10 ? [1, 2, 3, 4] : e <= 45 ? [4, 5, 6, 7] : [6, 7, 8, 9], rows = boards[list[Math.floor(random() * list.length)]];
+  // Grows to 250: more colours, then longer goals and tighter boards. Past 20, every fifth level is easier.
+  const e = Math.min(250, n > 20 && n % 5 === 1 ? Math.floor(n * 0.55) : n), colours = e <= 2 ? 3 : e <= 10 ? 4 : e <= 45 ? 5 : e <= 80 ? (n % 3 ? 6 : 5) : e <= 140 ? (n % 3 === 1 ? 7 : 6) : n % 3 ? 7 : 6;
+  const list = e === 1 ? [0] : e <= 10 ? [1, 2, 3, 4] : e <= 45 ? [4, 5, 6, 7] : e <= 120 ? [6, 7, 8, 9] : e <= 180 ? [4, 5, 6, 7] : [3, 4, 5, 6], rows = boards[list[Math.floor(random() * list.length)]];
   let cells: [number, number][] = rows.flatMap((k, r) => Array.from({ length: k }, (_, i): [number, number] => [i * 2 - (k - 1), r]));
   // Larger boards sometimes lose a cell from the middle.
   if (e > 20 && cells.length > 17 && random() < 0.5) { const i = cells.findIndex(([x, r]) => r === Math.floor(rows.length / 2) && Math.abs(x) <= 1); cells = cells.filter((_, j) => j !== i); }
   const near = cells.map(([x, r]) => cells.flatMap(([u, q], j) => ((q === r && Math.abs(u - x) === 2) || (Math.abs(q - r) === 1 && Math.abs(u - x) === 1) ? [j] : [])));
   const bag = [...ORDER]; for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-  const L: Level = { cells, near, colours: bag.slice(0, colours), goal: e === 1 ? 20 : Math.min(200, 30 + Math.floor(e * 2.2) - (Math.floor(e * 2.2) % 5)) };
+  const L: Level = { cells, near, colours: bag.slice(0, colours), goal: e === 1 ? 20 : e <= 80 ? 30 + Math.floor(e * 2.2) - (Math.floor(e * 2.2) % 5) : Math.min(280, 205 + Math.floor((e - 80) / 10) * 5) };
   const s: State = { b: cells.map(() => []), hand: [], seed: Math.floor(random() * 2 ** 32) | 0, got: 0, used: 0 };
   // A few stacks to begin with, no two touching, so nothing moves by itself.
   const start = e === 1 ? 2 : Math.min(5, 2 + Math.floor(e / 12));

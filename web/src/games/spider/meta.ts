@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { drawGem } from "../../art";
 
 export const meta: Meta = {
-  id: "spider", title: "Spider", category: "cards", blurb: "Build eight long runs", mode: "levels",
+  id: "spider", title: "Spider", category: "cards", blurb: "Build eight long runs", mode: "levels", hints: [3, 8],
   variants: [{ id: "one", name: "One suit" }, { id: "two", name: "Two suits" }, { id: "four", name: "Four suits" }],
   how: ["Build runs down from king to ace in one suit. A finished run flies off the table.", "A card can go on any card one higher. Cards move together only when they are a run of the same suit.", "Any card or run can go into an empty pile.", "Tap a card to send it to its best place, or drag it. Tap the deck to deal a card onto every pile.", "Every deal can be won. Undo is free and never runs out."],
   icon(c) {

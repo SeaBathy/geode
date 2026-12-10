@@ -87,7 +87,7 @@ export function start(api: Api): Handle {
     api.status(`${found.length} of ${p.words.length} words`);
     api.tools([{ icon: "hint", label: "Hint", off: over, act: () => {
       if (over) return;
-      const w = hint?.word ?? p.words.find((s) => !found.includes(s.word))!.word; hint = { word: w, both: !!hint, t: 0 }; api.sound("hint"); st.wake();
+      const w = hint?.word ?? p.words.find((s) => !found.includes(s.word))!.word; hint = { word: w, both: !!hint, t: 0 }; api.sound("hint"); api.hinted(); st.wake();
     } }]);
   }
 

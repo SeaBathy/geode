@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.2 (all games)
+
+Nine new games: Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine, Bus Bay, Pixel Pop and Slice.
+Gems now buy things: looks in the shop, pieces for your own crystal cave, and an extra chance when the two free ones are gone.
+Puzzles keep growing harder: 300 Slide Out levels on boards up to 8 by 9, taller bottles and unknown layers in Colour Pour, ice in Block Fit's Adventure, larger boards in Arrow Escape, and longer ramps in Hex Stack, Car Jam, Crowns, Path Link and Picture Cross. Higher levels pay bonus gems.
+Gem Drop: large gems send out shockwaves, and finishing the star stone blows the whole jar empty.
+Help is limited: a few free hints a puzzle, then a few more for gems at a rising price; two free second chances, then two for gems. Undo is limited to three in games where it could win by itself.
+Levels pay their gems once. Replays pay for new stars.
+Fixed: in Picture Cross, filling in everything and asking for one hint solved it.
+Slide Out: no more arrows on the gates after level 3, and smaller marks on blocks that move only one way.
+Fixed: following Colour Pour's hints could lead round in circles.
+
 ## 1.0.1 (all games)
 
 Geodes to crack, daily quests, power-ups in eight games, and gem rush levels.

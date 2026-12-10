@@ -141,7 +141,7 @@ export function start(api: Api): Handle {
     }
     s = { ...s, hints: s.hints + 1 };
     hint = { cells, show, apply, text, timer: window.setTimeout(settle, 2200) };
-    api.notice(text); api.sound("hint"); wake();
+    api.notice(text); api.sound("hint"); api.hinted(); wake();
   }
   const under = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(), x = Math.floor((e.clientX - r.x - bx) / q), y = Math.floor((e.clientY - r.y - by) / q); return x >= 0 && y >= 0 && x < n && y < n ? y * n + x : -1; };
   const down = (e: PointerEvent) => {
@@ -172,7 +172,7 @@ export function start(api: Api): Handle {
     t.at = i; wake();
   };
   const up = () => { if (!touch) return; const t = touch; touch = null; commit(t.was, t.moved ? -1 : t.first); wake(); };
-  const type = (e: KeyboardEvent) => { if (!api.host.closest("[inert]") && ((e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) || e.key === "u")) { e.preventDefault(); undo(); } };
+  const type = (e: KeyboardEvent) => { if (!api.host.closest("[inert]") && ((e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) || e.key === "u")) { e.preventDefault(); api.press("undo"); } };
   canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up); addEventListener("keydown", type);
   layout(); bar();
   if (placed().length === n && !clash().size) finish(placed()[0]);

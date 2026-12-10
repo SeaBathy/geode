@@ -142,7 +142,7 @@ export function start(api: Api): Handle {
     api.score(s.score); api.status(s.moves ? `${s.moves} ${s.moves === 1 ? "move" : "moves"}` : "");
     api.tools([
       { icon: "undo", label: "Undo", off: !s.history.length || over, act: undo },
-      { icon: "hint", label: "Hint", off: over, act: () => { if (over) return; hint = advise(s.b, n); api.sound("hint"); wake(); } },
+      { icon: "hint", label: "Hint", off: over, act: () => { if (over) return; hint = advise(s.b, n); api.sound("hint"); api.hinted(); wake(); } },
     ]);
   }
   /** Shatter: takes one stone off the board. */

@@ -99,7 +99,7 @@ export function start(api: Api): Handle {
   function bar() {
     const k = f.mines - flags.filter(Boolean).length;
     api.status(s.first < 0 ? "Tap anywhere to begin" : k < 0 ? `${-k} flags too many` : `${k} ${k === 1 ? "mine" : "mines"} left`);
-    if (!hint) api.notice(s.boom >= 0 ? "That was a mine. Undo it and carry on." : "");
+    if (!hint) api.notice(s.boom >= 0 ? api.chances ? `That was a mine. Undo it and carry on (${api.chances} left).` : "" : "");
     api.tools([
       { icon: "undo", label: "Undo", off: !s.history.length, strong: s.boom >= 0, act: undo },
       { icon: "flag", label: "Flag", strong: flagging && s.boom < 0, off: s.boom >= 0, act: () => { flagging = !flagging; api.sound(flagging ? "select" : "deselect"); bar(); } },
@@ -118,7 +118,7 @@ export function start(api: Api): Handle {
     const hit = list.find((i) => mine[i]);
     if (hit !== undefined) {
       open[hit] = true; s.boom = hit; s.slips++; flagging = false; keep([hit]);
-      const [x, y] = middle(hit); api.burst(x, y, 2, 1.2); api.sound("blocked"); api.buzz(40); return;
+      const [x, y] = middle(hit); api.burst(x, y, 2, 1.2); api.sound("blocked"); api.buzz(40); boomed(); return;
     }
     for (const i of list) if (!open[i]) for (const [j, d] of spread(f, count, open, i, (k) => flags[k])) if (!open[j]) { open[j] = true; done.push(j); openAt.set(j, now + (list.length > 1 ? 1 : d) * (api.look.calm ? 0 : 34)); }
     if (!done.length) return;
@@ -150,9 +150,14 @@ export function start(api: Api): Handle {
       if (near[i].filter((j) => flags[j]).length === count[i]) reveal(rest, i); else api.sound("deselect", 0.5);
     } else if (flagging || flags[i]) { if (flagging) plant(i); else api.sound("blocked", 0.5); } else reveal([i], i);
   }
+  /** A third mine ends it. */
+  function boomed() { if (s.boom < 0 || api.chances || over) return; over = true; ending = window.setTimeout(() => api.end({ won: false, title: "Boom", text: "That was one mine too many. Have another go.", figures: [["Mines", `${f.mines}`]], more: { label: "Take it back", act: () => { over = false; back(); } } }), 1100); }
   function undo() {
     if (over) return;
     if (hint) { clearTimeout(hint.timer); hint = null; bar(); wake(); return; }
+    if (s.history.length && (s.boom < 0 || api.chance())) back();
+  }
+  function back() {
     const last = s.history.at(-1);
     if (!last) return;
     for (const i of last) if (i < 0) flags[-1 - i] = !flags[-1 - i]; else { open[i] = false; openAt.delete(i); }
@@ -176,12 +181,11 @@ export function start(api: Api): Handle {
   function help() {
     if (over || s.boom >= 0) return;
     if (hint) return settle();
-    s.hints++;
     if (!open.includes(true)) { tap(safeCell()); return; }
     const wrong = flags.findIndex((x, i) => x && !mine[i]), n = wrong < 0 ? find() : null;
     if (wrong < 0 && !n) return;
     const cells = n ? (n.mine ? n.cells.filter((i) => !flags[i]) : n.cells) : [wrong];
-    show(cells[0]); api.sound("hint");
+    s.hints++; show(cells[0]); api.sound("hint"); api.hinted();
     hint = { cells, from: n?.from ?? [], text: n?.text ?? "There is no mine under this flag.", timer: window.setTimeout(settle, 2200), apply() { if (!n) plant(wrong); else if (!n.mine) reveal(cells, n.from[0] ?? cells[0]); else { for (const i of cells) { flags[i] = true; flagAt.set(i, performance.now()); } api.sound("select"); keep(cells.map((i) => -1 - i)); } } };
     api.notice(hint.text); wake();
   }
@@ -206,10 +210,11 @@ export function start(api: Api): Handle {
   const up = (e: PointerEvent) => { if (!touch || e.pointerId !== touch.id) return; const t = touch; touch = null; clearTimeout(t.timer); wake(); if (e.type === "pointerup" && !t.pan && !t.held && t.cell >= 0) tap(t.cell); };
   const wheel = (e: WheelEvent) => { if (!scrolls()) return; e.preventDefault(); ox -= e.deltaX; oy -= e.deltaY; clampView(); wake(); };
   const noMenu = (e: Event) => e.preventDefault();
-  const type = (e: KeyboardEvent) => { if (api.host.closest("[inert]")) return; if ((e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) || e.key === "u") { e.preventDefault(); undo(); } else if (e.key === "f" && s.boom < 0 && !over) { flagging = !flagging; bar(); } else if (e.key === "h") help(); };
+  const type = (e: KeyboardEvent) => { if (api.host.closest("[inert]")) return; if ((e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) || e.key === "u") { e.preventDefault(); api.press("undo"); } else if (e.key === "f" && s.boom < 0 && !over) { flagging = !flagging; bar(); } else if (e.key === "h") api.press("hint"); };
   canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", wheel, { passive: false }); canvas.addEventListener("contextmenu", noMenu); addEventListener("keydown", type);
   layout(); bar();
+  boomed();
   if (s.first >= 0 && s.boom < 0 && open.every((o, i) => o || mine[i])) finish(s.first);
 
   return {

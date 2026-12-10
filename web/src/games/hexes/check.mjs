@@ -8,7 +8,7 @@ function seeded(seed) {
   return () => { h = (h + 0x9e3779b9) | 0; let t = h ^ (h >>> 16); t = Math.imul(t, 0x21f0aaad); t ^= t >>> 15; t = Math.imul(t, 0x735a2d97); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; };
 }
 const bands = {};
-for (let n = 1; n <= 240; n++) {
+for (let n = 1; n <= 300; n++) {
   const { L, s: first } = level(n, seeded(`hexes  ${n}`));
   let s = first, removed = 0;
   while (!won(L, s)) { if (s.used > 2000) throw new Error(`level ${n} did not finish`); if (dead(L, s)) { s = remove(s, worst(s)); removed++; } const b = best(L, s); s = place(L, s, b.slot, b.at).s; }

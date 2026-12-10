@@ -2,9 +2,9 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "guess", title: "Word Guess", category: "words", blurb: "Find the hidden word", mode: "levels",
+  id: "guess", title: "Word Guess", category: "words", blurb: "Find the hidden word", mode: "levels", hints: [1, 2],
   variants: [{ id: "5", name: "5 letters" }, { id: "4", name: "4 letters" }, { id: "6", name: "6 letters" }],
-  how: ["Find the hidden word in six tries. Type any real word and press Enter.", "A purple gem: the letter is in the right place.", "A pink ring: the letter is in the word, but somewhere else.", "A faded letter is not in the word, or not there again.", "Out of tries? Take another one, free."],
+  how: ["Find the hidden word in six tries. Type any real word and press Enter.", "A purple gem: the letter is in the right place.", "A pink ring: the letter is in the word, but somewhere else.", "A faded letter is not in the word, or not there again.", "Out of tries? You can have two more."],
   icon(c) {
     c.fillStyle = "#2B3A55"; c.fillRect(0, 0, 100, 100);
     c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 21px Figtree, sans-serif";

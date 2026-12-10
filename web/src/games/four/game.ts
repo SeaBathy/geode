@@ -70,7 +70,7 @@ export function start(api: Api): Handle {
     tools = key;
     api.tools([
       { icon: "undo", label: "Undo", off: !can, act: () => { if (!over) undo(); } },
-      { icon: "hint", label: "Hint", off: over, act: () => { if (!ready()) return; hint = strong(); api.sound("hint"); wake(); } },
+      { icon: "hint", label: "Hint", off: over, act: () => { if (!ready()) return; hint = strong(); api.sound("hint"); api.hinted(); wake(); } },
     ]);
   }
   let known = { key: "", col: 3 };

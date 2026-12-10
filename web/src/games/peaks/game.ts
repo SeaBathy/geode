@@ -112,7 +112,7 @@ export function start(api: Api): Handle {
     if (over) return;
     plan ??= solve(l, s);
     if (!plan) { lost = true; bar(); return; }
-    api.sound("hint");
+    api.sound("hint"); api.hinted();
     if (plan[0] === DRAW) table.hint([n + s.dealt], null); else table.hint([plan[0]], waste);
   }
   const power = () => api.power({ icon: "star", label: "Wild", need: 14, act: (spend) => {

@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "picture", title: "Picture Cross", category: "brain", blurb: "Number clues hide a picture", mode: "levels",
+  id: "picture", title: "Picture Cross", category: "brain", blurb: "Number clues hide a picture", mode: "levels", hints: [2, 5],
   how: ["The numbers tell you how many squares in a row or column are filled, in order.", "3 1 means three together, a gap of one or more, then one.", "Tap or drag to fill squares. Use Mark for squares you know stay empty.", "You never have to guess: there is always a line that tells you more.", "Finish to see the picture in colour."],
   icon(c) {
     c.fillStyle = "#3B3354"; c.fillRect(0, 0, 100, 100);

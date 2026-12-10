@@ -141,7 +141,8 @@ test("every page and look", async ({ page }) => {
   await seed(page); await shot(page, "8_home");
   for (const n of ["Boards", "How to play"]) { await page.getByRole("button", { name: n }).click(); await page.waitForTimeout(100); await shot(page, `9_${n.split(" ")[0]}`); await page.getByRole("button", { name: "Back" }).click(); }
   await page.goto("./"); await shot(page, "0_hub_veteran");
-  for (const n of ["Gems", "Records", "Settings"]) { await page.getByRole("button", { name: n === "Gems" ? /gems$/ : n }).click(); await expect(page.getByRole("heading", { name: n, exact: true })).toBeVisible(); await shot(page, `9_${n}`); await page.getByRole("button", { name: "Back" }).click(); }
+  await page.getByRole("button", { name: /^Shop,/ }).click(); await page.getByRole("button", { name: "My crystal collection" }).click(); await expect(page.getByRole("heading", { name: "Gems", exact: true })).toBeVisible(); await shot(page, "9_Gems"); await page.goto("./");
+  for (const n of ["Records", "Settings"]) { await page.getByRole("button", { name: n }).click(); await expect(page.getByRole("heading", { name: n, exact: true })).toBeVisible(); await shot(page, `9_${n}`); await page.getByRole("button", { name: "Back" }).click(); }
   await g(page, (m) => m.playFree("lantern", "BALANCED")); await ready(page);
   for (const [b, t, f] of [["PINE", "IVORY", "CLASSIC"], ["DUSK", "ROSE", "JEWELS"], ["PAPER", "JADE", "CLASSIC"], ["INK", "ONYX", "NUMBERS"]]) {
     await page.evaluate(([b, t, f]) => (window as any).geode.change({ backdrop: b, material: t, faces: f, chain: "ENDLESS" }), [b, t, f]);

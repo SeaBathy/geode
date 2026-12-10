@@ -3,7 +3,7 @@ import { ramps } from "../../art";
 
 export const meta: Meta = {
   id: "pour", title: "Colour Pour", category: "sort", blurb: "One colour to a bottle", mode: "levels",
-  how: ["Tap a bottle, then tap another to pour.", "You can pour onto the same colour, or into an empty bottle.", "Fill each bottle with a single colour to finish.", "Stuck? Undo as far as you like, or add a spare bottle."],
+  how: ["Tap a bottle, then tap another to pour.", "You can pour onto the same colour, or into an empty bottle.", "Fill each bottle with a single colour to finish.", "Later levels bring taller bottles and unknown layers, which show their colour once they reach the top.", "Stuck? Undo as far as you like, or add a spare bottle."],
   icon(c) {
     c.fillStyle = "#3A3560"; c.fillRect(0, 0, 100, 100);
     for (const [x, list] of [[30, [0, 4, 2]], [70, [1, 1, 1]]] as [number, number[]][]) {

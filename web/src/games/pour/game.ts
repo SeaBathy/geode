@@ -1,53 +1,18 @@
-// Colour Pour. Also the worked example for new games: rules are pure functions at the top, drawing and touch below.
+// Colour Pour. Also the worked example for new games: rules.ts holds pure functions, here are drawing and touch.
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
-
-// ---- rules ----------------------------------------------------------------------------------
-
-const DEPTH = 4;
-type Tubes = number[][];
-export const canPour = (t: Tubes, a: number, b: number) => a !== b && t[a].length > 0 && t[b].length < DEPTH && (!t[b].length || t[b].at(-1) === t[a].at(-1));
-export const full = (t: number[]) => t.length === DEPTH && t.every((c) => c === t[0]);
-export const solved = (t: Tubes) => t.every((x) => !x.length || full(x));
-export function pour(t: Tubes, a: number, b: number): [Tubes, number] {
-  const n = t.map((x) => [...x]), c = n[a].at(-1)!;
-  let k = 0;
-  while (n[a].length && n[a].at(-1) === c && n[b].length < DEPTH) { n[b].push(n[a].pop()!); k++; }
-  return [n, k];
-}
-/** Moves worth making: never empties a finished bottle or shifts a single-colour one into an empty one. */
-const useful = (t: Tubes) => { const out: [number, number][] = []; let empty = false; for (let b = 0; b < t.length; b++) { if (!t[b].length) { if (empty) continue; empty = true; } for (let a = 0; a < t.length; a++) if (canPour(t, a, b) && !full(t[a]) && !(!t[b].length && t[a].every((c) => c === t[a][0]))) out.push([a, b]); } return out; };
-const worth = (t: Tubes) => t.reduce((n, x) => { for (let i = 1; i < x.length; i++) if (x[i] === x[i - 1]) n++; return n + (full(x) ? 2 : 0); }, 0);
-/** Depth-first with the tidiest moves first. Returns the moves to finish, or null if none was found within the budget. */
-export function solve(start: Tubes, budget = 12000): [number, number][] | null {
-  const seen = new Set<string>(), path: [number, number][] = [];
-  const go = (t: Tubes): boolean => {
-    if (solved(t)) return true;
-    const k = t.map((x) => x.join("")).sort().join("|");
-    if (seen.has(k) || seen.size > budget) return false;
-    seen.add(k);
-    for (const [mv, n] of useful(t).map((mv) => [mv, pour(t, ...mv)[0]] as const).sort((p, q) => worth(q[1]) - worth(p[1]))) { path.push(mv); if (go(n)) return true; path.pop(); }
-    return false;
-  };
-  return go(start) ? path : null;
-}
-export function make(level: number, random: () => number): Tubes {
-  const colours = Math.min(8, 2 + Math.ceil(level / 3)), spare = 2;
-  for (;;) {
-    const bag = Array.from({ length: colours * DEPTH }, (_, i) => Math.floor(i / DEPTH));
-    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-    const t = [...Array.from({ length: colours }, (_, i) => bag.slice(i * DEPTH, (i + 1) * DEPTH)), ...Array.from({ length: spare }, () => [])];
-    if (!t.some(full) && solve(t)) return t;
-  }
-}
+import * as rules from "./rules";
+import type { Tubes } from "./rules";
 
 // ---- the game -------------------------------------------------------------------------------
 
-interface Saved { tubes: Tubes; history: Tubes[]; moves: number; extra: boolean }
+interface Saved { tubes: Tubes; history: Tubes[]; moves: number; extra: boolean; dark?: number[] }
 
 export function start(api: Api): Handle {
-  const first = make(api.level, api.random);
-  let s: Saved = api.saved ?? { tubes: first, history: [], moves: 0, extra: false };
+  const first = rules.make(api.level, api.random);
+  let s: Saved = api.saved ?? { tubes: first.tubes, history: [], moves: 0, extra: false, dark: first.dark };
+  // From the bottles themselves, so a game saved before a change to the levels can still be finished.
+  const units = s.tubes.flat(), depth = units.length / new Set(units).size, { canPour, full, pour, solve, solved, useful } = rules.sized(depth), tall = depth * 0.82 + 0.3;
   let picked = -1, frame = 0, hint: [number, number] | null = null, over = false;
   /** A pour being shown: colour c, k units, from a to b, t from 0 to 1. Rules have already moved on. */
   let flow: { a: number; b: number; c: number; k: number; t: number } | null = null;
@@ -62,10 +27,10 @@ export function start(api: Api): Handle {
     canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
     w = 0;
     for (let rows = 1; rows <= 3; rows++) {
-      const cols = Math.ceil(n / rows), q = Math.min(W / (cols * 1.5 + 0.4), H / (rows * 4.5 + 0.5), 62);
+      const cols = Math.ceil(n / rows), q = Math.min(W / (cols * 1.5 + 0.4), H / (rows * (tall + 0.92) + 0.5), 62);
       if (q <= w) continue;
       w = q;
-      at = s.tubes.map((_, i) => { const r = Math.floor(i / cols), here = Math.min(cols, n - r * cols); return [W / 2 + (i % cols - (here - 1) / 2) * w * 1.5, H / 2 + (r - (rows - 1) / 2) * w * 4.5]; });
+      at = s.tubes.map((_, i) => { const r = Math.floor(i / cols), here = Math.min(cols, n - r * cols); return [W / 2 + (i % cols - (here - 1) / 2) * w * 1.5, H / 2 + (r - (rows - 1) / 2) * w * (tall + 0.92)]; });
     }
     wake();
   }
@@ -76,14 +41,18 @@ export function start(api: Api): Handle {
     s.tubes.forEach((tube, i) => {
       lift[i] = (lift[i] ?? 0) + ((i === picked ? 1 : 0) - (lift[i] ?? 0)) * Math.min(1, dt * 18);
       flash[i] = Math.max(0, (flash[i] ?? 0) - dt * 1.6);
-      const [x, cy] = at[i], y = cy - lift[i] * w * 0.4, u = w * 0.82, h = u * DEPTH + w * 0.3, top = y - h / 2, r = [w * 0.12, w * 0.12, w * 0.46, w * 0.46];
+      const [x, cy] = at[i], y = cy - lift[i] * w * 0.4, u = w * 0.82, h = u * depth + w * 0.3, top = y - h / 2, r = [w * 0.12, w * 0.12, w * 0.46, w * 0.46];
       c.save(); c.beginPath(); c.roundRect(x - w / 2, top, w, h, r); c.fillStyle = S.light ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.08)"; c.fill(); c.clip();
-      const units = tube.map((g) => [g, 1] as [number, number]);
+      const units = tube.map((g) => [g, 1] as [number, number]), dark = s.dark?.[i] ?? 0;
       if (flow && flow.b === i) for (let k = 0; k < flow.k; k++) units[units.length - 1 - k][1] = flow.t;
       if (flow && flow.a === i) for (let k = 0; k < flow.k; k++) units.push([flow.c, 1 - flow.t]);
       let fy = top + h;
-      for (const [g, part] of units) {
+      for (const [k, [g, part]] of units.entries()) {
         const q = u * part; fy -= q;
+        if (k < dark) {
+          c.fillStyle = S.light ? "#8B9491" : "#59636B"; c.fillRect(x - w / 2, fy, w, q + 0.7); c.fillStyle = S.light ? "#77807D" : "#4A535A"; c.fillRect(x - w / 2, fy + q - 1.5, w, 2);
+          c.fillStyle = "#fff"; c.font = `700 ${u * 0.56}px Figtree`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("?", x, fy + q / 2 + u * 0.03); continue;
+        }
         c.fillStyle = ramps[g][1]; c.fillRect(x - w / 2, fy, w, q + 0.7); c.fillStyle = ramps[g][2]; c.globalAlpha = 0.55; c.fillRect(x - w * 0.36, fy, w * 0.13, q + 0.7); c.globalAlpha = 1;
         if (api.look.colourblind && part > 0.9) drawGem(c, g, x + w * 0.08, fy + q / 2, u * 0.3);
       }
@@ -111,17 +80,25 @@ export function start(api: Api): Handle {
     if (solved(s.tubes) && !over) { over = true; setTimeout(() => api.end({ won: true, figures: [["Pours", `${s.moves}`]] }), 650); }
   }
 
+  /** The way to the end, kept for as long as it is followed: a new search after every pour could lead round in circles. */
+  let way: { from: Tubes; moves: [number, number][] } | null = null;
+  function route() {
+    if (way?.from !== s.tubes) { const moves = solve(s.tubes); way = moves && { from: s.tubes, moves }; }
+    return way?.moves;
+  }
+
   function bar() {
     api.status(s.moves ? `${s.moves} pours` : "");
     const stuck = !over && !solved(s.tubes) && !useful(s.tubes).length;
     api.notice(stuck ? "No pours left. Undo a few, or add a bottle." : "");
     api.tools([
       { icon: "undo", label: "Undo", off: !s.history.length, strong: stuck, act: () => { if (flow || over) return; s = { ...s, tubes: s.history.at(-1)!, history: s.history.slice(0, -1) }; picked = -1; hint = null; api.sound("undo"); changed(); layout(); } },
-      { icon: "hint", label: "Hint", act: () => { if (flow || over) return; const p = solve(s.tubes); if (!p?.length) { api.notice("This can't be finished from here. Undo a few pours."); return; } hint = p[0]; picked = -1; api.sound("hint"); wake(); } },
-      { icon: "plus", label: "Bottle", off: s.extra, act: () => { if (flow || over) return; s = { ...s, extra: true, tubes: [...s.tubes, []], history: s.history.map((h) => [...h, []]) }; api.sound("deal"); changed(); layout(); } },
+      { icon: "hint", label: "Hint", act: () => { if (flow || over) return; const p = route(); if (!p?.length) { api.notice("This can't be finished from here. Undo a few pours."); return; } hint = p[0]; picked = -1; api.sound("hint"); api.hinted(); wake(); } },
+      { icon: "plus", label: "Bottle", off: s.extra, act: () => { if (flow || over) return; s = { ...s, extra: true, tubes: [...s.tubes, []], dark: s.dark && [...s.dark, 0], history: s.history.map((h) => [...h, []]) }; api.sound("deal"); changed(); layout(); } },
     ]);
   }
-  const changed = () => { api.save(s); bar(); wake(); };
+  /** What has come to the top stays known, even after undo. */
+  const changed = () => { if (s.dark) s = { ...s, dark: rules.uncover(s.tubes, s.dark) }; api.save(s); bar(); wake(); };
 
   function tap(i: number) {
     if (over || flow) return;
@@ -131,6 +108,7 @@ export function start(api: Api): Handle {
     else if (picked === i) { picked = -1; api.sound("deselect"); }
     else if (canPour(s.tubes, picked, i)) {
       const a = picked, g = s.tubes[a].at(-1)!, [tubes, k] = pour(s.tubes, a, i);
+      const next = way?.from === s.tubes && way.moves[0]?.[0] === a && way.moves[0][1] === i ? way.moves.slice(1) : null; way = next && { from: tubes, moves: next };
       s = { ...s, tubes, history: [...s.history, s.tubes].slice(-200), moves: s.moves + 1 };
       flow = { a, b: i, c: g, k, t: 0 }; picked = -1; api.sound("select", 0.7); changed();
     } else { picked = s.tubes[i].length && !full(s.tubes[i]) ? i : -1; api.sound("blocked"); }
@@ -138,7 +116,7 @@ export function start(api: Api): Handle {
   }
   const down = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.x, y = e.clientY - r.y;
-    tap(at.findIndex(([ax, ay]) => Math.abs(x - ax) < w * 0.75 && Math.abs(y - ay) < w * 2.2));
+    tap(at.findIndex(([ax, ay]) => Math.abs(x - ax) < w * 0.75 && Math.abs(y - ay) < w * (tall / 2 + 0.2)));
   };
   canvas.addEventListener("pointerdown", down);
   layout(); bar();
@@ -148,7 +126,7 @@ export function start(api: Api): Handle {
     resize: layout, relook: wake,
     demo(): Gesture | null {
       if (flow || over) return null;
-      const p = solve(s.tubes);
+      const p = route();
       return p?.length ? [at[picked < 0 ? p[0][0] : picked === p[0][0] ? p[0][1] : picked]] : null;
     },
   };

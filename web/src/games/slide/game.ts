@@ -7,10 +7,10 @@ import { begin, decode, done, type Gate, gateFor, HIGH, type Level, mirror, next
 type P = [number, number];
 type C = CanvasRenderingContext2D;
 
-/** 200 made levels, then the harder ones again as mirror images with other colours. */
+/** 300 made levels, then the hardest again as mirror images with other colours. */
 function levelFor(n: number, random: () => number): Level {
   if (n <= LEVELS.length) return decode(LEVELS[n - 1]);
-  const k = n - LEVELS.length - 1, round = Math.floor(k / 120) % 3, l = decode(LEVELS[80 + (k % 120)]), bag = [0, 1, 2, 3, 4, 5, 6];
+  const k = n - LEVELS.length - 1, round = Math.floor(k / 120) % 3, l = decode(LEVELS[LEVELS.length - 120 + (k % 120)]), bag = [0, 1, 2, 3, 4, 5, 6];
   for (let i = 6; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
   const m = round === 0 ? mirror(l, true) : round === 1 ? mirror(l, false) : mirror(mirror(l, true), false);
   return { ...m, gates: m.gates.map((g) => ({ ...g, c: bag[g.c] })), blocks: m.blocks.map((b) => ({ ...b, c: b.c.map((c) => bag[c]) })) };
@@ -67,7 +67,8 @@ function drawBlock(c: C, shape: number, axis: number, colours: number[], marks: 
   if (two) { trace(c, inset(o, 0.235), 0.1); c.fillStyle = "rgba(0,0,0,.5)"; c.fill(); layer(c, o, 0.26, 0.34, colours[1], 0.08); }
   const [x, y] = HEART[shape], last = colours.at(-1)!;
   if (axis) {
-    const wide = axis === 1, w = wide ? WIDE[shape] : HIGH[shape], box = SHAPES[shape].length === WIDE[shape] * HIGH[shape], half = Math.max(0.27, box ? w / 2 - 0.3 : 0.27);
+    // Small: a mark on the block, not a pointer to where it should go.
+    const wide = axis === 1, half = 0.25;
     c.save(); c.translate(x, y); if (!wide) c.transform(0, 1, 1, 0, 0, 0);
     const arrow = () => { c.beginPath(); c.moveTo(-half, 0); c.lineTo(half, 0); for (const k of [-1, 1]) { c.moveTo(k * (half - 0.15), -0.15); c.lineTo(k * half, 0); c.lineTo(k * (half - 0.15), 0.15); } c.stroke(); };
     c.lineCap = c.lineJoin = "round"; c.strokeStyle = ramps[last][0]; c.lineWidth = 0.17; arrow(); c.strokeStyle = "#fff"; c.lineWidth = 0.085; arrow(); c.restore();
@@ -138,6 +139,8 @@ export function start(api: Api): Handle {
       for (let k = 0; k < g.len; k++) {
         const mx = g.side % 2 ? x + w / 2 : x + k + 0.5, my = g.side % 2 ? y + k + 0.5 : y + h / 2;
         if (marks) { drawGem(c, g.c, mx, my, 0.175); continue; }
+        // Arrows on the gates only while the game is new.
+        if (api.level > 3 || api.daily) continue;
         c.fillStyle = r[3]; c.beginPath(); c.moveTo(mx + dx * 0.1, my + dy * 0.1); c.lineTo(mx - dx * 0.07 - dy * 0.17, my - dy * 0.07 - dx * 0.17); c.lineTo(mx - dx * 0.07 + dy * 0.17, my - dy * 0.07 + dx * 0.17); c.fill();
       }
       c.restore();
@@ -217,7 +220,7 @@ export function start(api: Api): Handle {
         if (over || drag || done(s)) return;
         const r = nextOut(l, s);
         if (!r) { api.notice("Too tangled to see a way. Undo a few slides."); return; }
-        hint = { i: r.moves[0].i, cells: path(l, s, r.moves[0].i, r.moves[0].to) }; api.sound("hint"); wake();
+        hint = { i: r.moves[0].i, cells: path(l, s, r.moves[0].i, r.moves[0].to) }; api.sound("hint"); api.hinted(); wake();
       } },
     ]);
   }

@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { drawGem } from "../../art";
 
 export const meta: Meta = {
-  id: "klondike", title: "Solitaire", category: "cards", blurb: "The classic, and every deal can be won", mode: "levels",
+  id: "klondike", title: "Solitaire", category: "cards", blurb: "The classic, and every deal can be won", mode: "levels", hints: [3, 8],
   variants: [{ id: "one", name: "Draw one" }, { id: "three", name: "Draw three" }],
   how: ["Build each suit from ace to king in the four homes.", "On the table, build down in turns of red and black. Only a king can start an empty pile.", "Tap a card to send it to its best place, or drag it, alone or with the cards on top of it.", "Tap the deck for more cards, as often as you like.", "Every deal can be won. Undo is free and never runs out."],
   icon(c) {

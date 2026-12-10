@@ -10,7 +10,7 @@ const outBack = (t: number, k = 1.7) => { const u = t - 1; return 1 + (k + 1) * 
 function good(s: any): s is r.State {
   return s && Array.isArray(s.g) && s.g.length === 64 && s.g.every((c: any) => Number.isInteger(c) && c >= -1 && c < 8) && Array.isArray(s.hand) && s.hand.length === 3 && s.hand.some((p: any) => p)
     && s.hand.every((p: any) => p === null || (p && r.shapes[p.k] && ramps[p.c])) && [s.seed, s.score, s.streak, s.miss, s.lines].every(Number.isInteger)
-    && (s.x === undefined || (Array.isArray(s.x) && s.x.every((i: any) => Number.isInteger(i) && i >= 0 && i < 64)));
+    && [s.x, s.ice].every((l) => l === undefined || (Array.isArray(l) && l.every((i: any) => Number.isInteger(i) && i >= 0 && i < 64)));
 }
 
 /** A cut block filling the unit square, lit from the top left. */
@@ -39,7 +39,7 @@ export function start(api: Api): Handle {
   let drag: { slot: number; id: number; fx: number; fy: number; grow: number; spot: number[] | null; lines: number[] } | null = null;
   let home: { slot: number; x: number; y: number; z: number; t: number } | null = null;
   let best: { of: r.State; plan: ReturnType<typeof r.plan> } | null = null;
-  const plan = () => { if (best?.of !== s) best = { of: s, plan: r.plan(s.g, s.hand, s.x) }; return best.plan; };
+  const plan = () => { if (best?.of !== s) best = { of: s, plan: r.plan(s.g, s.hand, s.x, s.ice) }; return best.plan; };
 
   function layout() {
     const W = api.width, H = api.height, side = W > H * 1.1; d = min(devicePixelRatio || 1, 3);
@@ -92,6 +92,7 @@ export function start(api: Api): Handle {
       }
     }
     for (const i of s.x ?? []) drawGem(c, DIAMOND, ox + ((i % N) + 0.5) * cell, oy + (floor(i / N) + 0.53) * cell, cell * 0.33);
+    for (const i of s.ice ?? []) frost(ox + (i % N) * cell, oy + floor(i / N) * cell);
     if (drag?.spot) for (const i of drag.spot) { const x = ox + (i % N) * cell, y = oy + floor(i / N) * cell; c.globalAlpha = 0.42; tile(colour, x, y, cell); c.globalAlpha = 1; c.strokeStyle = S.light ? ramps[colour][0] : ramps[colour][2]; c.lineWidth = 2; c.beginPath(); c.roundRect(x + 2, y + 2, cell - 4, cell - 4, cell * 0.1); c.stroke(); }
     if (hint && s.hand[hint.slot] && !drag) { c.lineWidth = 3.5; c.strokeStyle = S.accent; for (const i of hint.spot) { c.beginPath(); c.roundRect(ox + (i % N) * cell + 3, oy + floor(i / N) * cell + 3, cell - 6, cell - 6, cell * 0.12); c.stroke(); } const b = slots[hint.slot]; c.beginPath(); c.roundRect(b.x + 3, b.y + 2, b.w - 6, b.h - 4, 14); c.stroke(); }
     for (const g of going) {
@@ -134,9 +135,14 @@ export function start(api: Api): Handle {
   function bar() {
     api.status([s.x && `${s.x.length} ${s.x.length === 1 ? "crystal" : "crystals"} left`, s.streak > 1 && `streak ×${s.streak}`].filter(Boolean).join("  ·  "));
     api.tools([
-      { icon: "undo", label: "Undo", off: !log.length, act: undo },
-      { icon: "hint", label: "Hint", act: () => { if (over) return; const p = plan(); if (!p) return; hint = p.steps[0]; api.sound("hint"); wake(); } },
+      { icon: "undo", label: "Undo", off: !log.length || over, act: undo },
+      { icon: "hint", label: "Hint", act: () => { if (over) return; const p = plan(); if (!p) return; hint = p.steps[0]; api.sound("hint"); api.hinted(); wake(); } },
     ]);
+  }
+  /** A pane of ice over a cell. */
+  function frost(x: number, y: number) {
+    c.save(); c.translate(x, y); c.scale(cell, cell); c.beginPath(); c.roundRect(0.03, 0.03, 0.94, 0.94, 0.13); c.fillStyle = "rgba(214,240,255,.62)"; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 0.07; c.stroke(); c.clip();
+    c.lineWidth = 0.045; c.strokeStyle = "rgba(60,110,150,.75)"; c.beginPath(); c.moveTo(0.1, 0.36); c.lineTo(0.36, 0.1); c.moveTo(0.1, 0.56); c.lineTo(0.24, 0.42); c.moveTo(0.9, 0.62); c.lineTo(0.62, 0.9); c.stroke(); c.restore();
   }
   /** Smash: clears the three by three around the cell you tap. */
   let smash: (() => void) | null = null;
@@ -149,7 +155,7 @@ export function start(api: Api): Handle {
     if (!hit.length) { api.sound("blocked"); return; }
     log = [...log, s].slice(-200); hint = null;
     for (const j of hit) going.push({ i: j, c: s.g[j], t: -Math.hypot((j % N) - cx, floor(j / N) - cy) * 0.03 - 0.01, power: 0.5 });
-    const was = s; s = { ...s, g: s.g.map((g, j) => (hit.includes(j) ? -1 : g)), score: s.score + hit.length * 2, ...(s.x && { x: s.x.filter((j) => !hit.includes(j)) }) }; free(was);
+    const was = s; s = { ...s, g: s.g.map((g, j) => (hit.includes(j) ? -1 : g)), score: s.score + hit.length * 2, ...(s.x && { x: s.x.filter((j) => !hit.includes(j)) }), ...(s.ice && { ice: s.ice.filter((j) => !hit.includes(j)) }) }; free(was);
     if (!api.look.calm) shake = 0.6;
     smash!(); smash = null; power(); api.save({ s, log }); bar(); check(); wake();
   }
@@ -166,12 +172,12 @@ export function start(api: Api): Handle {
       timer = window.setTimeout(() => api.end({ won: true, figures: [["Pieces", `${log.length}`], ["Lines", `${s.lines}`]] }), 1300); return;
     }
     if (!r.stuck(s) || over) return;
-    over = true; api.sound("blocked");
+    over = true; bar(); api.sound("blocked");
     timer = window.setTimeout(() => api.end({ won: false, title: "No room left", text: "None of these pieces fit.", figures: [["Lines", `${s.lines}`]], undo: log.length ? undo : undefined }), 900);
   }
 
   /** Crystals that were locked in and no longer are. */
-  function free(was: r.State) { for (const i of was.x ?? []) if (!s.x!.includes(i)) { const x = ox + ((i % N) + 0.5) * cell, y = oy + (floor(i / N) + 0.5) * cell; api.reward(7, 1, x, y); api.burst(x, y, 7, 0.9); } }
+  function free(was: r.State) { for (const i of was.x ?? []) if (!s.x!.includes(i)) { const x = ox + ((i % N) + 0.5) * cell, y = oy + (floor(i / N) + 0.5) * cell; api.reward(7, 1, x, y); api.burst(x, y, 7, 0.9); } else if (was.ice?.includes(i) && !s.ice!.includes(i)) { api.burst(ox + ((i % N) + 0.5) * cell, oy + (floor(i / N) + 0.5) * cell, 7, 0.4); api.sound("gem"); } }
 
   function place(slot: number, spot: number[]) {
     const p = s.hand[slot]!, was = s, q = r.place(s, slot, spot), mx = spot.reduce((t, i) => t + (i % N), 0) / spot.length, my = spot.reduce((t, i) => t + floor(i / N), 0) / spot.length;
@@ -180,7 +186,7 @@ export function start(api: Api): Handle {
     free(was);
     if (q.lines.length) {
       const cells = new Set(q.lines.flatMap(r.lineCells));
-      for (const i of cells) going.push({ i, c: p.c, t: api.look.calm ? 0 : -Math.hypot((i % N) - mx, floor(i / N) - my) * 0.032 - 0.02, power: cells.size > 20 ? 0.2 : 0.32 });
+      for (const i of cells) if (s.g[i] < 0) going.push({ i, c: p.c, t: api.look.calm ? 0 : -Math.hypot((i % N) - mx, floor(i / N) - my) * 0.032 - 0.02, power: cells.size > 20 ? 0.2 : 0.32 });
       for (const i of spot) if (!cells.has(i)) born[i] = 0;
       const n = q.lines.length; api.chime(min(12, s.streak + n - 1)); for (let k = 1; k < n; k++) setTimeout(() => api.chime(min(12, s.streak + n - 1 + k * 2)), k * 90);
       api.burst(x, y, p.c, 0.5 + n * 0.4); api.reward(p.c, min(4, n), x, y); api.buzz(min(20, 8 + n * 4));

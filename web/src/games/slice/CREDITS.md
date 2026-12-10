@@ -1,0 +1,2 @@
+- Physics: [planck](https://github.com/piqnt/planck.js) 1.5.1 by Erin Catto and Ali Shakiba, MIT licence. Used as an installed package, unchanged.
+- Everything else (shapes, cutting, levels, level maker, solver, drawings) is original.

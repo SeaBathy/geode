@@ -15,7 +15,7 @@ export const galleryOf = (id: string) => { const f: (() => Promise<{ pieces: Pie
 export const loadGame = async (id: string) => (await starts[`../games/${id}/game.ts`]()).start;
 
 /** One ladder of levels or scores: a game, or one variant of it. */
-export interface Run { level: number; best: number; wins: number; plays: number; /** Wins in a row, and how far the power button is charged. */ row?: number; charge?: number; /** One digit a level: its best stars. */ stars?: string; state?: { key: string; data: unknown; /** A hint or an undo has been used. */ hint?: boolean; undo?: boolean } }
+export interface Run { level: number; best: number; wins: number; plays: number; /** Wins in a row, and how far the power button is charged. */ row?: number; charge?: number; /** One digit a level: its best stars. */ stars?: string; state?: { key: string; data: unknown; /** A hint or an undo has been used. */ hint?: boolean; undo?: boolean; /** Second chances and limited buttons used so far. */ spent?: number; uses?: Record<string, number> }; /** What this puzzle has paid and shown so far. Starting it again does not wipe this; hints come back the next day. */ tally?: { key: string; given: number; hints: number; day: number; helped: boolean } }
 export interface Arcade {
   runs: Record<string, Run>;
   /** Last variant picked for each game. */
@@ -24,6 +24,12 @@ export interface Arcade {
   days: Record<string, string[]>;
   favourites: string[]; recent: string[]; seen: string[];
   goals?: Goals; rock?: Rock;
+  /** Hints used on the mahjong board of each kind. */
+  boards?: Record<string, { day: number; n: number }>;
+  /** Gems spent so far. The collection counts what was ever found, so spending never shrinks it. */
+  spent?: number;
+  /** Things bought in the shop and cave, and what is in use. */
+  owned?: string[]; wear?: Record<string, string>;
   /** Hides quests, geodes and streaks. */
   quiet?: boolean;
 }
@@ -34,13 +40,15 @@ const count = (v: unknown, least = 0) => (typeof v === "number" && Number.isFini
 export function clean(v: any): Arcade {
   const a = blank();
   if (!v || typeof v !== "object") return a;
-  for (const [k, r] of Object.entries<any>(v.runs ?? {})) if (r && typeof r === "object") a.runs[k] = { level: count(r.level, 1), best: count(r.best), wins: count(r.wins), plays: count(r.plays), row: count(r.row), charge: count(r.charge), stars: typeof r.stars === "string" ? r.stars.replace(/[^0-3]/g, "1") : "", ...(r.state && typeof r.state.key === "string" ? { state: r.state } : {}) };
+  for (const [k, r] of Object.entries<any>(v.runs ?? {})) if (r && typeof r === "object") a.runs[k] = { level: count(r.level, 1), best: count(r.best), wins: count(r.wins), plays: count(r.plays), row: count(r.row), charge: count(r.charge), stars: typeof r.stars === "string" ? r.stars.replace(/[^0-3]/g, "1") : "", ...(r.state && typeof r.state.key === "string" ? { state: r.state } : {}), ...(r.tally && typeof r.tally.key === "string" ? { tally: { key: r.tally.key, given: count(r.tally.given), hints: count(r.tally.hints), day: count(r.tally.day), helped: r.tally.helped === true } } : {}) };
   for (const [k, x] of Object.entries(v.variant ?? {})) if (typeof x === "string") a.variant[k] = x;
   for (const [k, x] of Object.entries(v.days ?? {})) a.days[k] = strings(x);
   const g = v.goals, r = v.rock;
   if (g && Array.isArray(g.list) && g.list.every((x: any) => x && typeof x.id === "string")) a.goals = { day: count(g.day), swaps: count(g.swaps), opened: strings(g.opened), list: g.list.slice(0, 3).map((x: any) => ({ id: x.id, have: count(x.have) })) };
   if (r && typeof r === "object") a.rock = { fill: count(r.fill) % 3, ready: Math.min(99, count(r.ready)), cracked: count(r.cracked) };
-  a.quiet = v.quiet === true;
+  for (const [k, x] of Object.entries<any>(v.boards ?? {})) if (x && typeof x === "object") (a.boards ??= {})[k] = { day: count(x.day), n: count(x.n) };
+  a.quiet = v.quiet === true; a.spent = count(v.spent); a.owned = strings(v.owned); a.wear = {};
+  for (const [k, x] of Object.entries(v.wear ?? {})) if (typeof x === "string") a.wear[k] = x;
   a.favourites = strings(v.favourites); a.recent = strings(v.recent); a.seen = strings(v.seen);
   return a;
 }

@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "cars", title: "Car Jam", category: "sort", blurb: "Clear a way out of the car park", mode: "levels",
+  id: "cars", title: "Car Jam", category: "sort", blurb: "Clear a way out of the car park", mode: "levels", hints: [1, 4],
   how: ["Get the red car with the diamond on its roof to the exit on the right.", "Drag cars and lorries to make room. They only move forwards and backwards.", "Best is the fewest moves it can be done in. Take as many as you like.", "Hint makes the next move for you."],
   icon(c) {
     c.fillStyle = "#39434C"; c.fillRect(0, 0, 100, 100);

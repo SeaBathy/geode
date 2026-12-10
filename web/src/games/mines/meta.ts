@@ -2,14 +2,14 @@ import type { Meta } from "../../arcade/types";
 import { flag, mineArt } from "./draw";
 
 export const meta: Meta = {
-  id: "mines", title: "Minefield", category: "brain", blurb: "Clear the field, never guess", mode: "levels",
+  id: "mines", title: "Minefield", category: "brain", blurb: "Clear the field, never guess", mode: "levels", hints: [3, 8],
   variants: [{ id: "small", name: "Small" }, { id: "medium", name: "Medium" }, { id: "large", name: "Large" }],
   how: [
     "Tap to open a cell. A number says how many of the cells around it hide a mine.",
     "Hold a cell to plant a flag on it, or turn on Flag and tap.",
     "When a number has all its flags, tap it to open everything else around it.",
     "Your first tap is always safe, and you never have to guess. Open every safe cell to finish.",
-    "Hit a mine? Just undo.",
+    "Hit a mine? You can take that back twice.",
   ],
   icon(c) {
     c.fillStyle = "#24463F"; c.fillRect(0, 0, 100, 100);

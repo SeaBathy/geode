@@ -1,7 +1,7 @@
 // The app's state and everything a player can do. Rules live in geode-core; pictures in scene.ts.
 import { signal } from "@preact/signals";
 import { Howl, Howler } from "howler";
-import { arcade, markDone, metaOf, replace, touch } from "./arcade/arcade";
+import { arcade, markDone, metaOf, replace, touch, update } from "./arcade/arcade";
 import { Core, type WebFinish, type WebGame } from "./core";
 import { Scene } from "./scene";
 import type { Answer, Ask } from "./think.worker";
@@ -15,8 +15,8 @@ export interface Profile {
   level: number; gems: Record<string, number>; days: number[]; daily: Record<string, { timeMs: number; score: number; flawless: boolean }>; best: Record<string, { timeMs: number; score: number; combo: number; wins: number }>;
   boardsCleared: number; flawless: number; pairs: number; playMs: number; bestCombo: number; bestScore: number; tutorialDone: boolean; settings: Settings;
 }
-export type ScreenName = "home" | "mahjong" | "play" | "game" | "daily" | "boards" | "gems" | "records" | "settings" | "help";
-const screens: ScreenName[] = ["home", "mahjong", "play", "game", "daily", "boards", "gems", "records", "settings", "help"];
+export type ScreenName = "home" | "mahjong" | "play" | "game" | "daily" | "boards" | "gems" | "shop" | "cave" | "records" | "settings" | "help";
+const screens: ScreenName[] = ["home", "mahjong", "play", "game", "daily", "boards", "gems", "shop", "cave", "records", "settings", "help"];
 export type Press = "nothing" | "picked" | "already" | "matched" | "blocked";
 export const CHAIN: Record<string, number> = { BRISK: 6000, RELAXED: 12000, ENDLESS: 0 };
 
@@ -105,12 +105,17 @@ export function applySettings() {
 }
 /** Told about every mahjong board cleared, for quests and geodes. */
 export const won = new Set<(g: WebGame) => void>();
+/** Something worn has changed. */
+export const relook = () => lookers.forEach((f) => f());
 const lookers = new Set<() => void>();
 /** Runs f whenever colours or effects change. Returns a way to stop. */
 export function onLook(f: () => void) { lookers.add(f); return () => { lookers.delete(f); }; }
 
 // Arcade games share the gem cabinet and the day streak with mahjong.
 export function addGems(gem: number, n: number) { const k = Core.gemNames[gem]; profile.value = { ...profile.value, gems: { ...profile.value.gems, [k]: (profile.value.gems[k] ?? 0) + n } }; saveProfile(); }
+/** Gems to spend: all ever found, less those spent. */
+export const wallet = () => Math.max(0, Object.values(profile.value.gems).reduce((a, b) => a + b, 0) - (arcade.value.spent ?? 0));
+export function pay(n: number) { if (wallet() < n) return false; update({ spent: (arcade.value.spent ?? 0) + n }, true); play("diamond", 0.7); return true; }
 export function playedToday() { const t = today(); if (!profile.value.days.includes(t)) { profile.value = { ...profile.value, days: [...profile.value.days, t] }; saveProfile(); } }
 still.addEventListener("change", applySettings);
 export function change(edit: Partial<Settings>) { profile.value = { ...profile.value, settings: { ...settings(), ...edit } }; saveProfile(); applySettings(); }
@@ -162,19 +167,20 @@ export const playJourney = () => begin(journeyOpen(), () => Core.journey(profile
 export const playDaily = (day: number) => begin(dailyOpen(day), () => Core.daily(day));
 export const playFree = (id: string, d: string) => begin(undefined, () => Core.free(id, d, Math.floor(Math.random() * 2 ** 48)));
 export const resumeFree = () => { const g = games.value.FREE; if (g) begin(g, () => g); };
-/** The same deal from the top. Gems already released stay yours. */
-export const restart = () => { const g = game.value; if (g) { keepTime(); begin(undefined, () => Core.again(g)); } };
+/** The same deal from the top. Its gems count once it is cleared, so they can't be collected over and over. */
+export const restart = () => { const g = game.value; if (g) { keepTime(); begin(undefined, () => Core.again(g), true); } };
 export function next() { const g = game.value; if (!g) return; if (g.mode === "JOURNEY") playJourney(); else if (g.mode === "DAILY") back(); else playFree(g.layoutId, g.difficulty.toUpperCase()); }
 
-function begin(resume: WebGame | undefined, make: () => WebGame) {
-  if (leaving) { queued = () => begin(resume, make); return; }
+function begin(resume: WebGame | undefined, make: () => WebGame, same = false) {
+  if (leaving) { queued = () => begin(resume, make, same); return; }
   clearTimeout(finishing); clearTimeout(thinking);
   result.value = null; paused.value = false; selected.value = -1; notice.value = ""; stuck.value = false;
   dealing = true; touch("mahjong");
   const old = !!resume && !resume.won, g = old ? resume : make();
   // A board of the same kind left unfinished is put away first, and its gems are kept.
   const left = games.value[g.mode];
-  if (!old && left && !left.won) saveProfile(Core.bank(pj(), left));
+  if (!old && !same && arcade.value.boards?.[g.mode]) update({ boards: { ...arcade.value.boards, [g.mode]: { day: 0, n: 0 } } });
+  if (!old && !same && left && !left.won && !paid(left)) { saveProfile(Core.bank(pj(), left)); purse(left); }
   game.value = g; elapsed = g.elapsedMs; shownGems.value = g.gemCount;
   open("game");
   dealing = false;
@@ -218,12 +224,23 @@ export function undo() {
   if (last) scene.undoMatch(n, last.a, last.b); else scene.shuffle(n);
   shownGems.value = n.gemCount; play("undo"); keep(); look();
 }
-export function shuffle() { const g = game.value; if (!g || g.won) return; const n = g.at(elapsed).shuffle(); selected.value = -1; game.value = n; scene.shuffle(n); play("shuffle"); buzz(22); keep(); look(); }
+/** Shuffles in one board. Undo is free, so nobody is ever stuck for good. */
+export const SHUFFLES = 2;
+export const shufflesLeft = () => Math.max(0, SHUFFLES - (game.value?.shuffles ?? 0));
+export function shuffle() { const g = game.value; if (!g || g.won || !shufflesLeft()) return; const n = g.at(elapsed).shuffle(); selected.value = -1; game.value = n; scene.shuffle(n); play("shuffle"); buzz(22); keep(); look(); }
+/** Hints on one board: three free, then for gems, eight a day at most. Starting the board again does not bring them back. */
+const FREE = 3, MOST = 8;
+const asked = (mode: string) => { const h = arcade.value.boards?.[mode]; return h?.day === today() ? h.n : 0; };
+export const hintState = () => { const n = asked(game.value?.mode ?? ""); return { free: Math.max(0, FREE - n), cost: n < FREE || n >= MOST ? 0 : 20 * 2 ** (n - FREE), out: n >= MOST }; };
+let shownFor = "";
 export function hint() {
-  const g = game.value;
-  if (!g || g.won) return;
+  const g = game.value, h0 = hintState();
+  if (!g || g.won || h0.out || wallet() < h0.cost) return;
   ask("hint", g, (h) => {
     if (h.a < 0) return;
+    // The same board again shows the same pair, free.
+    const mark = `${g.mode} ${g.number} ${g.remaining} ${g.faces}`;
+    if (mark !== shownFor) { shownFor = mark; if (h0.cost) pay(h0.cost); update({ boards: { ...arcade.value.boards, [g.mode]: { day: today(), n: asked(g.mode) + 1 } } }); }
     game.value = game.value!.at(elapsed).hinted(); pick(-1); scene.hint(h.a, h.b); play("hint");
     notice.value = h.hopeless ? deadEnd : ""; keep();
   });
@@ -244,7 +261,7 @@ function look() {
   const g = game.value!;
   clearTimeout(thinking);
   stuck.value = g.moves === 0 && !g.won;
-  notice.value = !stuck.value ? "" : settings().autoShuffle ? "No matches left. Shuffling…" : "No matches left. Shuffle, or undo a few moves.";
+  notice.value = !stuck.value ? "" : !shufflesLeft() ? "No matches left. Undo a few moves and try another way." : settings().autoShuffle ? "No matches left. Shuffling…" : "No matches left. Shuffle, or undo a few moves.";
   if (stuck.value && settings().autoShuffle) thinking = window.setTimeout(shuffle, 1300);
   // After the crystals have settled, so thinking never interrupts them.
   else if (settings().warnDeadEnd) thinking = window.setTimeout(() => { if (game.value === g) ask("deadEnd", g, (a) => { if (a.hopeless) notice.value = deadEnd; }); }, 1200);
@@ -257,12 +274,16 @@ function teach() {
   else if (done < 3) notice.value = "Dark tiles are locked: something is on top, or both sides are taken.";
   else if (done < 5) notice.value = "Keep matching to build a chain. Longer chains release more gems.";
 }
+/** A large board frees far more gems than a round of anything else. All count for the collection, up to this many can be spent. */
+const PURSE = 60, purse = (g: WebGame) => { if (g.gemCount > PURSE) update({ spent: (arcade.value.spent ?? 0) + g.gemCount - PURSE }, true); };
+/** A daily board that was cleared before: playing it again is for the score only. */
+const paid = (g: WebGame) => g.mode === "DAILY" && !!profile.value.daily[g.number];
 function finish(g: WebGame) {
   clearTimeout(thinking); notice.value = ""; stuck.value = false;
   // Banked straight away: closing the page during the fireworks loses nothing.
-  const r = Core.finish(pj(), g, today());
-  saveProfile(r.profile); keep();
-  won.forEach((f) => f(g));
+  const before = paid(g) ? profile.value.gems : null, r = Core.finish(pj(), g, today());
+  saveProfile(before ? JSON.stringify({ ...JSON.parse(r.profile), gems: before }) : r.profile); keep();
+  if (!before) { purse(g); won.forEach((f) => f(g)); }
   if (g.mode === "DAILY" && g.number === today()) markDone(today(), "mahjong");
   void navigator.storage?.persist?.();
   finishing = window.setTimeout(() => {

@@ -131,7 +131,7 @@ export function start(api: Api): Handle {
     api.status(k ? `${k} left${slips ? `, ${slips} wrong` : ""}` : "");
     api.tools([
       { icon: "eye", label: lines ? "Hide lines" : "Show lines", act: () => { lines = !lines; api.sound(lines ? "select" : "deselect"); save(); bar(); wake(); } },
-      { icon: "hint", label: "Hint", off: !k, act: () => { const i = next(); if (i < 0) return; hint = i; hintT = 0; api.sound("hint"); wake(); } },
+      { icon: "hint", label: "Hint", off: !k, act: () => { const i = next(); if (i < 0) return; hint = i; hintT = 0; api.sound("hint"); api.hinted(); wake(); } },
     ]);
   }
   const save = () => api.save({ gone: [...gone], slips, lines });

@@ -117,7 +117,7 @@ export async function start(api: Api): Promise<Handle> {
   function hint() {
     const o = open(); if (!o.length || over || flipping || spent()) return;
     const i = o[(s.guesses.length * 3 + s.hints.length * 2 + 1) % o.length];
-    s.hints.push(i); s.typed = ""; api.sound("hint"); changed();
+    s.hints.push(i); s.typed = ""; api.sound("hint"); api.hinted(); changed();
     const c = grid[s.guesses.length - from][i]; api.burst(...middle(c), 3, 0.4);
     if (!api.look.calm) c.animate([{ scale: 0.6 }, { scale: 1.15 }, { scale: 1 }], 220);
   }
@@ -180,15 +180,16 @@ export async function start(api: Api): Promise<Handle> {
     if (!spent()) { offer?.remove(); offer = null; low.style.display = ""; return; }
     if (offer) return;
     low.style.display = "none"; offer = el("div", "offer");
-    const more = el("button", "yes", "One more try"), show = el("button", "", "Show me the word");
-    more.onclick = () => { s.tries++; api.sound("deal"); api.save({ ...s }); lower(); build(); paintKeys(); bar(); };
+    const more = el("button", "yes", `One more try (${api.chances} left)`), show = el("button", "", "Show me the word");
+    more.onclick = () => { if (!api.chance()) return; s.tries++; api.sound("deal"); api.save({ ...s }); lower(); build(); paintKeys(); bar(); };
     show.onclick = () => {
       if (over) return;
       over = true; const last = grid[grid.length - 1]; api.sound("hint");
       last.forEach((c, i) => { c.firstChild!.textContent = word[i]; c.className = "cell m2"; if (!api.look.calm) c.animate([{ transform: "rotateX(90deg)" }, { transform: "rotateX(0)" }], { duration: 180, delay: i * 60, fill: "backwards" }); });
       later(() => api.end({ won: false, title: `It was ${word.toUpperCase()}`, text: "A tricky one. Now you know it, have another go." }), 1000);
     };
-    offer.append(el("p", "", "So close. That was the last try, but you can have another, free."), more, show); root.append(offer);
+    if (api.chances) offer.append(el("p", "", "So close. That was the last try, but you can have another."), more); else offer.append(el("p", "", "That was the last try."));
+    offer.append(show); root.append(offer);
   }
 
   const typed = (e: KeyboardEvent) => {
@@ -206,7 +207,7 @@ export async function start(api: Api): Promise<Handle> {
     resize: layout, relook: layout,
     demo(): Gesture | null {
       if (over || flipping) return null;
-      if (offer) return [middle(offer.querySelector(".yes")!)];
+      if (offer) return [middle(offer.querySelector("button")!)];
       const past = s.guesses.map((g) => [g, marksOf(g, word)] as const), aim = pool.find((w) => s.hints.every((i) => w[i] === word[i]) && past.every(([g, m]) => fits(w, g, m)) && (past.length > 0 || w !== word)) ?? word;
       return [middle(keys.get(!aim.startsWith(s.typed) ? "<" : s.typed.length === size ? ">" : aim[s.typed.length])!)];
     },

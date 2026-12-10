@@ -133,7 +133,7 @@ export async function start(api: Api): Promise<Handle> {
     if (over) return;
     const have = filled(), todo = spans.map((x) => x.filter((c) => !have.has(c))).filter((x) => x.length).sort((a, b) => a.length - b.length), at = todo[0]?.[0];
     if (at === undefined) return;
-    s.shown.push(at); cells[at].lit = true; cells[at].pop = 0; api.sound("hint"); api.burst(...middle(at), gem, 0.5); settle(150);
+    s.shown.push(at); cells[at].lit = true; cells[at].pop = 0; api.sound("hint"); api.hinted(); api.burst(...middle(at), gem, 0.5); settle(150);
   }
   /** After anything is filled: words completed by their neighbours count too, and the last one ends the level. */
   function settle(wait: number) {

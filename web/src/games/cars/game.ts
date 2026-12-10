@@ -74,7 +74,7 @@ export function start(api: Api): Handle {
     api.status(`${moves === 1 ? "1 move" : `${moves} moves`}  ·  best ${best}`);
     api.tools([
       { icon: "undo", label: "Undo", off: !history.length || over, act: () => { if (over || drag || !history.length) return; at = history.pop()!; moves = Math.max(0, moves - 1); lastCar = -1; inWay = blockers(); api.sound("undo"); done(); } },
-      { icon: "hint", label: "Hint", off: over, act: () => { if (over || drag) return; const a = advise(cars, at, map); if (a) { hints++; api.sound("hint"); go(a.i, a.to); } } },
+      { icon: "hint", label: "Hint", off: over, act: () => { if (over || drag) return; const a = advise(cars, at, map); if (a) { hints++; api.sound("hint"); api.hinted(); go(a.i, a.to); } } },
     ]);
   }
   function done() { if (!over) api.save({ at: at.join(""), moves, hints, last: lastCar, history: history.map((h) => h.join("")) }); bar(); wake(); }

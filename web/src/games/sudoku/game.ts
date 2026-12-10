@@ -182,7 +182,7 @@ export function start(api: Api): Handle {
     const at = e ? e.cell : wrong, digit = e ? e.digit : 0;
     s = { ...s, hints: s.hints + 1 }; cell = at; armed = 0;
     hint = { cell: at, digit, cells: e?.cells ?? [], timer: window.setTimeout(() => { const text = e?.text ?? ""; settle(); if (!over) api.notice(text); }, 1700) };
-    bar(); api.notice(e ? e.text : `This ${s.grid[at]} can't go here, so it comes out.`); api.sound("hint"); wake();
+    bar(); api.notice(e ? e.text : `This ${s.grid[at]} can't go here, so it comes out.`); api.sound("hint"); api.hinted(); wake();
   }
   function tapCell(i: number) {
     if (armed) {
@@ -208,13 +208,13 @@ export function start(api: Api): Handle {
   const type = (e: KeyboardEvent) => {
     if (over || e.altKey || api.host.closest("[inert]")) return;
     const arrow = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 } as Record<string, number>)[e.key];
-    if (e.ctrlKey || e.metaKey) { if (e.key.toLowerCase() === "z") { e.preventDefault(); undo(); } return; }
+    if (e.ctrlKey || e.metaKey) { if (e.key.toLowerCase() === "z") { e.preventDefault(); api.press("undo"); } return; }
     if (arrow) { e.preventDefault(); settle(); if (over) return; armed = 0; cell = cell < 0 ? 40 : Math.abs(arrow) === 9 ? (cell + arrow + 81) % 81 : rowOf(cell) * 9 + (colOf(cell) + arrow + 9) % 9; bar(); wake(); }
     else if (/^[1-9]$/.test(e.key)) { settle(); if (!over) tapKey(+e.key); }
     else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { settle(); erase(); }
     else if (e.key === "n") { pencil = !pencil; bar(); wake(); }
-    else if (e.key === "h") help();
-    else if (e.key === "u") undo();
+    else if (e.key === "h") api.press("hint");
+    else if (e.key === "u") api.press("undo");
   };
   canvas.addEventListener("pointerdown", down); addEventListener("keydown", type);
   layout(); bar();

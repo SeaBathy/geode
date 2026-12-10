@@ -45,7 +45,8 @@ export function swap(day: number, i: number) {
   update({ goals: { ...g, swaps: g.swaps + 1, list: g.list.map((x, k) => (k === i ? { id: free[g.swaps % free.length].id, have: 0 } : x)) } });
 }
 
-export const rock = (): Rock => arcade.value.rock ?? { fill: 0, ready: 0, cracked: 0 };
+/** Everyone starts with one to crack. */
+export const rock = (): Rock => arcade.value.rock ?? { fill: 0, ready: 1, cracked: 0 };
 function fill(n: number) { const r = rock(), all = r.fill + n; update({ rock: { ...r, fill: all % FILL, ready: r.ready + Math.floor(all / FILL) } }, true); }
 
 /** Returns the goals finished by this event, so they can be announced. */

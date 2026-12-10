@@ -1,5 +1,6 @@
 // The deck for every card game, drawn in code. Made for small screens: the top strip of a card carries a large rank
 // and suit, so a covered card still reads, and the rest holds one big crystal pip or a court figure.
+import { cardBacks, worn } from "../../arcade/goods";
 import { canvas, drawGem, mix, ramps } from "../../art";
 
 type C = CanvasRenderingContext2D;
@@ -102,11 +103,10 @@ function wild(c: C, w: number, h: number) {
 }
 
 /** A mesh of facets with a diamond set in the middle. */
-function back(c: C, w: number, h: number) {
+export function drawBack(c: C, w: number, h: number, [deep, base, bright] = cardBacks[worn("cards")] ?? cardBacks[""]) {
   blank(c, w, h, FACE, "#7C7A86");
   const e = w * 0.065, r = radius(w) * 0.7, W = w - 2 * e, H = h - 2 * e;
   c.save(); c.translate(e, e); c.beginPath(); c.roundRect(0, 0, W, H, r); c.clip();
-  const deep = "#2B2470", base = "#4F4BB8", bright = "#8E9BF0";
   c.fillStyle = base; c.fillRect(0, 0, W, H);
   const nx = 4, ny = 6, u = W / nx, v = H / ny;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -132,7 +132,7 @@ export class Deck {
     let e = this.made.get(n);
     if (!e) {
       const [k, c] = canvas(this.w * this.scale, this.h * this.scale); c.scale(this.scale, this.scale);
-      if (n === BACK) back(c, this.w, this.h); else if (n === WILD) wild(c, this.w, this.h); else face(c, n, this.w, this.h, this.four);
+      if (n === BACK) drawBack(c, this.w, this.h); else if (n === WILD) wild(c, this.w, this.h); else face(c, n, this.w, this.h, this.four);
       this.made.set(n, (e = k));
     }
     return e;

@@ -137,7 +137,7 @@ export function start(api: Api): Handle {
     api.status(over ? "" : !mine() ? "Thinking" : game.inCheck() ? "Check. Your move" : "Your move");
     api.tools([
       { icon: "undo", label: "Undo", off: n < (me === "w" ? 1 : 2), act: () => { if (!over) undo(); } },
-      { icon: "hint", label: "Hint", off: !mine(), act: () => { if (!mine() || waiting || asking) return; drop(); api.sound("hint"); consult("club", (m) => { if (mine()) { hint = [m.slice(0, 2), m.slice(2, 4)]; wake(); } }); } },
+      { icon: "hint", label: "Hint", off: !mine(), act: () => { if (!mine() || waiting || asking) return; drop(); api.sound("hint"); consult("club", (m) => { if (mine()) { hint = [m.slice(0, 2), m.slice(2, 4)]; api.hinted(); wake(); } }); } },
     ]);
   }
   const store = () => api.save({ me, moves: game.history({ verbose: true }).map(code) } satisfies Saved);
@@ -204,7 +204,7 @@ export function start(api: Api): Handle {
     // Let go anywhere else: the piece glides home and stays chosen.
     if (picked) { slides.set(picked, { x: d.x, y: d.y - q * 0.35, at: performance.now() }); wake(260); if (s !== picked) api.sound("blocked", 0.5); }
   };
-  const type = (e: KeyboardEvent) => { if (!over && !api.host.closest("[inert]") && ((e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) || e.key === "u")) { e.preventDefault(); undo(); } };
+  const type = (e: KeyboardEvent) => { if (!over && !api.host.closest("[inert]") && ((e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) || e.key === "u")) { e.preventDefault(); api.press("undo"); } };
   canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up); addEventListener("keydown", type);
   hire(); layout(); bar();
   if (game.isGameOver()) finish(); else answer();

@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { drawGem } from "../../art";
 
 export const meta: Meta = {
-  id: "peaks", title: "Three Peaks", category: "cards", blurb: "One up, one down, all the way", mode: "levels",
+  id: "peaks", title: "Three Peaks", category: "cards", blurb: "One up, one down, all the way", mode: "levels", hints: [2, 6],
   how: ["Take any open card that is one higher or one lower than the card in front of the deck. Aces go next to both kings and twos.", "Keep going without the deck to build a chain. Longer chains give more gems.", "No card fits? Tap the deck for a new one.", "A crystal card is wild: anything can follow it.", "Every deal can be cleared. Undo is free and never runs out."],
   icon(c) {
     c.fillStyle = "#1E5B73"; c.fillRect(0, 0, 100, 100);

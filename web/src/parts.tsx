@@ -2,6 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { drawCluster, drawGem, mix, schemeOf } from "./art";
+import { backs, worn } from "./arcade/goods";
 import type { ToolIcon } from "./arcade/types";
 import * as m from "./model";
 
@@ -25,7 +26,7 @@ export function Drawn({ w, h, draw, deps }: { w: number; h: number; draw: (c: Ca
 }
 export const Gem = ({ g, size }: { g: number; size: number }) => <Drawn w={size} h={size} deps={[g]} draw={(c) => drawGem(c, g, size / 2, size / 2, size * 0.46)} />;
 export const night = matchMedia("(prefers-color-scheme: dark)");
-export const scheme = () => schemeOf(m.profile.value.settings.backdrop, night.matches);
+export const scheme = () => backs[worn("back")] ?? schemeOf(m.profile.value.settings.backdrop, night.matches);
 export function Cluster({ g, stage, w, h }: { g: number; stage: number; w: number; h: number }) { const s = scheme(); return <Drawn w={w} h={h} deps={[g, stage, s]} draw={(c) => drawCluster(c, g, stage, w, h, mix(s.line, s.soft, 0.25), s.line)} />; }
 
 /** Pictures for the buttons games put in the bottom bar. */
@@ -40,7 +41,7 @@ export const clock = (ms: number) => { const s = Math.floor(ms / 1000), p = (n: 
 export const num = (n: number) => n.toLocaleString("en");
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
-export const Page = ({ name, children }: { name: string; children: ComponentChildren }) => <main class="page"><header><IconButton i="back" label="Back" act={m.back} /><h1>{name}</h1></header>{children}</main>;
+export const Page = ({ name, action, children }: { name: string; action?: ComponentChildren; children: ComponentChildren }) => <main class="page"><header><IconButton i="back" label="Back" act={m.back} /><h1>{name}</h1>{action && <><span class="grow" />{action}</>}</header>{children}</main>;
 export const Main = ({ text, detail, act }: { text: string; detail?: string; act: () => void }) => <button class="main" onClick={act}>{text}{detail && <small>{detail}</small>}</button>;
 
 export function Sheet({ label, children }: { label: string; children: ComponentChildren }) {

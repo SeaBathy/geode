@@ -8,15 +8,17 @@ import { drawCut, drawLight, GEM, KINDS, NAMES } from "./gems";
 const W = 5.6, FLOOR = 8.7, LINE = 1.75, HOLD = 0.82, STEP = 1 / 120, PATIENCE = 2.6;
 const R = [0.27, 0.36, 0.47, 0.6, 0.73, 0.88, 1.04, 1.21, 1.4, 1.62];
 const GROW = 0.1;
+/** Finishing the largest gem empties the jar. The one before it pops every little gem, and the two before that the little ones nearby. */
+const STAR = KINDS - 1, WAVE = 6, BANG = 0.9;
 
-interface Gem { kind: number; body: Body; age: number; grow: number; size: number; pop: number; hit: boolean; px: number; py: number; pa: number }
+interface Gem { kind: number; body: Body; age: number; grow: number; size: number; pop: number; hit: boolean; fuse: number; px: number; py: number; pa: number }
 type Row = [kind: number, x: number, y: number, a: number, vx: number, vy: number, w: number];
-interface Snap { gems: Row[]; hand: number; next: number; dealt: number; score: number; drops: number; top: number }
+interface Snap { gems: Row[]; hand: number; next: number; dealt: number; score: number; drops: number; top: number; bangs?: number }
 interface Saved extends Snap { history: Snap[] }
 
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const okSnap = (s: any): s is Snap => !!s && Array.isArray(s.gems) && s.gems.length < 400 && s.gems.every((g: any) => Array.isArray(g) && g.length === 7 && g.every(num) && Number.isInteger(g[0]) && g[0] >= 0 && g[0] < KINDS)
-  && [s.hand, s.next].every((k) => Number.isInteger(k) && k >= 0 && k < 5) && [s.dealt, s.score, s.drops, s.top].every((n) => Number.isInteger(n) && n >= 0) && s.dealt < 1e5;
+  && [s.hand, s.next].every((k) => Number.isInteger(k) && k >= 0 && k < 5) && [s.dealt, s.score, s.drops, s.top, s.bangs ?? 0].every((n) => Number.isInteger(n) && n >= 0) && s.dealt < 1e5;
 const okSaved = (s: any): s is Saved => okSnap(s) && Array.isArray((s as any).history) && (s as any).history.every(okSnap);
 
 export function start(api: Api): Handle {
@@ -27,7 +29,7 @@ export function start(api: Api): Handle {
   let gems: Gem[] = [];
   function add(kind: number, x: number, y: number, size = R[kind]): Gem {
     const body = world.createBody({ type: "dynamic", position: new Vec2(x, y), angularDamping: 2.5, linearDamping: 0.15 });
-    const g: Gem = { kind, body, age: 0, grow: 1, size, pop: 0, hit: false, px: x, py: y, pa: 0 };
+    const g: Gem = { kind, body, age: 0, grow: 1, size, pop: 0, hit: false, fuse: -1, px: x, py: y, pa: 0 };
     body.setUserData(g); fit(g, size); gems.push(g);
     return g;
   }
@@ -50,18 +52,20 @@ export function start(api: Api): Handle {
   const deals: number[] = [];
   const deal = (i: number) => { while (deals.length <= i) deals.push([0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4][Math.floor(api.random() * (deals.length < 4 ? 8 : 12))]); return deals[i]; };
   const q = (v: number) => Math.round(v * 1e4) / 1e4;
-  let hand = deal(0), next = deal(1), dealt = 2, score = 0, drops = 0, top = 0, history: Snap[] = [];
+  let hand = deal(0), next = deal(1), dealt = 2, score = 0, drops = 0, top = 0, bangs = 0, history: Snap[] = [];
   let aim = W / 2, shown = W / 2, held = true, wait = 0, dropping = false, aiming = false, over = false, frame = 0, left = 0;
-  let chain = 0, quiet = 9, late = 0, armed = true, still = 0, unsaved = false, shake = 0, dim = 0, fresh = 1, timer = 0;
+  let chain = 0, quiet = 9, late = 0, armed = true, still = 0, unsaved = false, shake = 0, dim = 0, fresh = 1, timer = 0, bang = 0;
 
-  const snap = (): Snap => ({ gems: gems.map((g) => { const p = g.body.getPosition(), v = g.body.getLinearVelocity(); return [g.kind, q(p.x), q(p.y), q(g.body.getAngle() % (2 * Math.PI)), q(v.x), q(v.y), q(g.body.getAngularVelocity())]; }), hand, next, dealt, score, drops, top });
+  const snap = (): Snap => ({ gems: gems.map((g) => { const p = g.body.getPosition(), v = g.body.getLinearVelocity(); return [g.kind, q(p.x), q(p.y), q(g.body.getAngle() % (2 * Math.PI)), q(v.x), q(v.y), q(g.body.getAngularVelocity())]; }), hand, next, dealt, score, drops, top, bangs });
   function restore(s: Snap) {
     gems.slice().forEach(remove);
     for (const [k, x, y, a, vx, vy, w] of s.gems) {
       const g = add(k, Math.min(W - R[k], Math.max(R[k], x)), Math.min(FLOOR - R[k], y)); g.body.setAngle(a); g.pa = a; g.hit = true;
       if (vx || vy || w) { g.body.setLinearVelocity(new Vec2(vx, vy)); g.body.setAngularVelocity(w); } else g.body.setAwake(false);
     }
-    ({ hand, next, dealt, score, drops, top } = s); deal(dealt);
+    ({ hand, next, dealt, score, drops, top } = s); bangs = s.bangs ?? 0; deal(dealt);
+    // Closed while a star stone was about to burst.
+    bang = gems.some((g) => g.kind === STAR) ? BANG : 0;
     chain = late = still = 0; quiet = 9; left = 0; dropping = aiming = false; held = true; wait = 0; fresh = 0;
   }
   const save = () => api.save({ ...snap(), history } satisfies Saved);
@@ -74,7 +78,7 @@ export function start(api: Api): Handle {
   }
   /** Pop: every gem of the smallest kind in the jar bursts. */
   const power = () => api.power({ icon: "bolt", label: "Pop small", need: 12, act: (spend) => {
-    if (over || !gems.length) return;
+    if (over || !gems.length || busy()) return;
     const k = Math.min(...gems.map((g) => g.kind)), hit = gems.filter((g) => g.kind === k);
     history = [...history, snap()].slice(-10);
     for (const g of hit) { const p = g.body.getPosition(); api.burst(...toScreen(p.x, p.y), GEM[k], 0.9); remove(g); }
@@ -84,7 +88,7 @@ export function start(api: Api): Handle {
   } });
   function undo() {
     const s = history.at(-1);
-    if (!s || timer) return;
+    if (!s || timer || busy()) return;
     history = history.slice(0, -1); over = false; dim = 0; restore(s);
     // The clock stays off until the next drop, so a crowded jar gives time to think.
     armed = false; api.sound("undo"); save(); bar(); wake();
@@ -101,28 +105,49 @@ export function start(api: Api): Handle {
     api.sound("deselect", 0.6); api.buzz(6); save(); unsaved = true; bar();
   }
 
+  const busy = () => bang > 0 || gems.some((g) => g.fuse >= 0);
+  /** Lights every gem that passes, the nearest first. */
+  function light(x: number, y: number, which: (g: Gem, d: number) => boolean) {
+    let n = 0;
+    for (const g of gems) { const p = g.body.getPosition(), d = Math.hypot(p.x - x, p.y - y); if (g.fuse < 0 && which(g, d)) { g.fuse = d * 0.07; n++; } }
+    return n;
+  }
   function join(a: Gem, b: Gem) {
     const p = a.body.getPosition(), o = b.body.getPosition(), x = (p.x + o.x) / 2, y = (p.y + o.y) / 2, v = a.body.getLinearVelocity(), u = b.body.getLinearVelocity();
-    const vx = (v.x + u.x) / 2, vy = (v.y + u.y) / 2, k = a.kind + 1, [sx, sy] = toScreen(x, y);
+    const vx = (v.x + u.x) / 2, vy = (v.y + u.y) / 2, k = Math.min(STAR, a.kind + 1), [sx, sy] = toScreen(x, y), gem = GEM[k];
     remove(a); remove(b);
     chain = quiet < 1.1 ? chain + 1 : 1; quiet = 0; still = 0;
-    if (k < KINDS) {
-      const g = add(k, Math.min(W - R[k], Math.max(R[k], x)), Math.min(FLOOR - R[k], y), R[k - 1]);
-      g.grow = 0; g.hit = true; g.pop = 1; g.body.setLinearVelocity(new Vec2(vx * 0.5, Math.min(vy * 0.5, 0) - 0.6)); g.body.setAngularVelocity((u.x - v.x) * 0.2);
-      score += (k * (k + 1)) / 2;
-    } else score += 100;
-    const gem = GEM[Math.min(k, KINDS - 1)];
+    const g = add(k, Math.min(W - R[k], Math.max(R[k], x)), Math.min(FLOOR - R[k], y), R[k - 1]);
+    g.grow = 0; g.hit = true; g.pop = 1; g.body.setLinearVelocity(new Vec2(vx * 0.5, Math.min(vy * 0.5, 0) - 0.6)); g.body.setAngularVelocity((u.x - v.x) * 0.2);
+    score += (k * (k + 1)) / 2;
     api.burst(sx, sy, gem, 0.35 + k * 0.19); api.chime(Math.min(12, k + chain - 1)); api.buzz(Math.min(20, 6 + k * 1.5));
     if (k >= 2) api.reward(gem, k >= 8 ? 3 : k >= 5 ? 2 : 1, sx, sy);
     if (k > 5 && !api.look.calm) shake = (k - 5) * 0.2;
-    if (k >= KINDS) { api.say("Two star stones!", sx, sy, 4); api.sound("diamond"); api.burst(sx, sy, 4, 2.5); }
+    const hit = k >= WAVE && k < STAR ? light(x, y, (e, d) => e !== g && e.kind <= k - 4 && (k === STAR - 1 || d < R[k] + e.size + 0.35 * (k - 4))) : 0;
+    if (k === STAR) { bang = BANG; api.say(`${NAMES[k]}!`, sx, sy, 4); api.sound("surge"); }
     else if (k > top && k >= 4) { api.say(`${NAMES[k]}!`, sx, sy, gem); if (k >= 6) api.sound("surge", 0.7); }
+    else if (hit > 2) api.say("Shockwave!", sx, sy, gem);
     else if (chain >= 3) api.say(`×${chain}`, sx, sy, gem);
-    top = Math.max(top, Math.min(k, KINDS - 1)); bar();
+    top = Math.max(top, k); bar();
+  }
+  /** The star stone goes off and takes the whole jar with it. */
+  function explode() {
+    const star = gems.find((g) => g.kind === STAR);
+    if (!star) return;
+    const p = star.body.getPosition(), [x, y] = toScreen(p.x, p.y);
+    light(p.x, p.y, () => true); bangs++; score += 500;
+    api.burst(x, y, 4, 2.5); api.burst(x, y, GEM[STAR], 2.5); api.sound("diamond"); api.buzz(40); api.reward(4, 8, x, y); api.say("Jar cleared! +500", x, y, 4);
+    if (!api.look.calm) shake = 1.1;
+    bar();
   }
 
   function tick() {
     for (const g of gems) { const p = g.body.getPosition(); g.px = p.x; g.py = p.y; g.pa = g.body.getAngle(); g.age += STEP; if (g.grow < 1) { g.grow = Math.min(1, g.grow + STEP / GROW); fit(g, R[g.kind - 1] + (R[g.kind] - R[g.kind - 1]) * g.grow); } }
+    if (bang > 0 && (bang -= STEP) <= 0) { bang = 0; explode(); }
+    for (const g of gems.filter((e) => e.fuse >= 0)) if ((g.fuse -= STEP) < 0) {
+      const p = g.body.getPosition(); score += g.kind + 1; api.burst(...toScreen(p.x, p.y), GEM[g.kind], 0.5 + g.kind * 0.1); remove(g);
+      gems.forEach((e) => e.body.setAwake(true)); still = 0; unsaved = true; bar();
+    }
     world.step(STEP, 10, 6);
     quiet += STEP;
     const pairs: [Gem, Gem][] = [], used = new Set<Gem>();
@@ -130,10 +155,10 @@ export function start(api: Api): Handle {
       if (!c.isTouching()) continue;
       const a = c.getFixtureA().getBody().getUserData() as Gem | null, b = c.getFixtureB().getBody().getUserData() as Gem | null;
       for (const g of [a, b]) if (g && !g.hit) { g.hit = true; api.sound("select", 0.25 + g.kind * 0.08); }
-      if (a && b && a.kind === b.kind && a.grow >= 1 && b.grow >= 1 && !used.has(a) && !used.has(b)) { used.add(a); used.add(b); pairs.push([a, b]); }
+      if (a && b && a.kind === b.kind && a.kind < STAR && a.fuse < 0 && b.fuse < 0 && a.grow >= 1 && b.grow >= 1 && !used.has(a) && !used.has(b)) { used.add(a); used.add(b); pairs.push([a, b]); }
     }
     for (const [a, b] of pairs) join(a, b);
-    const crowd = armed && !over && !api.host.closest("[inert]") && gems.some((g) => g.hit && g.age > 0.7 && g.body.getPosition().y - g.size < LINE);
+    const crowd = armed && !over && !busy() && !api.host.closest("[inert]") && gems.some((g) => g.hit && g.age > 0.7 && g.body.getPosition().y - g.size < LINE);
     late = crowd ? late + STEP : Math.max(0, late - STEP * 4);
     if (late > PATIENCE) lose();
     // Creep too slow to see would otherwise keep the jar awake.
@@ -142,9 +167,9 @@ export function start(api: Api): Handle {
   }
   function lose() {
     over = true; bar(); api.buzz(20);
-    timer = window.setTimeout(() => { timer = 0; api.end({ won: false, title: "The jar is full", figures: [["Drops", `${drops}`], ["Largest", NAMES[top]]], undo }); }, 700);
+    timer = window.setTimeout(() => { timer = 0; api.end({ won: false, title: "The jar is full", figures: [["Drops", `${drops}`], ["Largest", NAMES[top]], ...(bangs ? [["Jars cleared", `${bangs}`] as [string, string]] : [])], undo }); }, 700);
   }
-  const asleep = () => gems.every((g) => !g.body.isAwake() && g.grow >= 1);
+  const asleep = () => !busy() && gems.every((g) => !g.body.isAwake() && g.grow >= 1);
 
   // ---- drawing ------------------------------------------------------------------------------
 
@@ -207,9 +232,11 @@ export function start(api: Api): Handle {
     for (const g of gems) {
       const p = g.body.getPosition(), x = g.px + (p.x - g.px) * mix, y = g.py + (p.y - g.py) * mix, a = g.pa + (g.body.getAngle() - g.pa) * mix;
       g.pop = Math.max(0, g.pop - dt * 4);
-      const puff = api.look.calm ? 1 : 1 + Math.sin(g.pop * Math.PI) * 0.1;
+      // A star stone about to go off swells and brightens.
+      const hot = g.kind === STAR && bang > 0 ? 1 - bang / BANG : 0, puff = api.look.calm ? 1 : 1 + Math.sin(g.pop * Math.PI) * 0.1 + hot * (0.05 + 0.04 * Math.sin(hot * 40));
       gem(g.kind, ox + x * s, oy + y * s, R[g.kind] * s, a, (g.size / R[g.kind]) * puff);
       if (g.pop > 0) { c.globalAlpha = g.pop * 0.5; c.fillStyle = "#fff"; c.beginPath(); c.arc(ox + x * s, oy + y * s, g.size * s * puff, 0, 7); c.fill(); c.globalAlpha = 1; }
+      if (hot) { c.globalAlpha = hot * 0.75; c.fillStyle = "#fff"; c.beginPath(); c.arc(ox + x * s, oy + y * s, g.size * s * puff, 0, 7); c.fill(); c.globalAlpha = 1; }
     }
     if (over && dim < 1) dim = Math.min(1, dim + dt * 2);
     if (dim) { c.globalAlpha = dim * 0.45; c.fillStyle = S.bottom; c.fillRect(x0, oy, x1 - x0, y1 - oy); c.globalAlpha = 1; }

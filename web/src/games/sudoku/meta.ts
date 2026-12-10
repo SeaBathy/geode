@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 import { ramps } from "../../art";
 
 export const meta: Meta = {
-  id: "sudoku", title: "Sudoku", category: "brain", blurb: "Nine digits, each in its place", mode: "levels",
+  id: "sudoku", title: "Sudoku", category: "brain", blurb: "Nine digits, each in its place", mode: "levels", hints: [3, 8],
   variants: [{ id: "easy", name: "Easy" }, { id: "medium", name: "Medium" }, { id: "hard", name: "Hard" }, { id: "expert", name: "Expert" }],
   how: [
     "Every row, column and box holds the digits 1 to 9, once each.",

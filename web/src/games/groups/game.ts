@@ -82,7 +82,7 @@ export async function start(api: Api): Promise<Handle> {
   const next = () => [0, 1, 2, 3].find((g) => !s.solved.includes(g)) ?? 0;
   const clueWords = () => (s.clue > 1 && !over ? [0, 1, 2, 3].slice(0, s.clue - 1).map((k) => next() * 4 + k) : []);
   /** First the name of the easiest group left, then its words one at a time. */
-  function hint() { if (over || busy || s.clue >= 5) return; s.clue++; note.textContent = `Look for: ${p[next()].name}`; api.sound("hint"); changed(); }
+  function hint() { if (over || busy || s.clue >= 5) return; s.clue++; note.textContent = `Look for: ${p[next()].name}`; api.sound("hint"); api.hinted(); changed(); }
 
   function toggle(i: number) {
     if (over || busy || s.solved.includes(of(i))) return;

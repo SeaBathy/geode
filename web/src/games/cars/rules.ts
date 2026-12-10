@@ -86,7 +86,7 @@ export function vary(s: string, random: () => number) {
 /** Levels past the data file: a known jam changed a few times over, looking at no more than about 30,000 positions. */
 export function make(level: number, known: string[], random: () => number): Park {
   let s = known[Math.floor(random() * known.length)], spent = 0, best: Park | null = null;
-  const least = level % 5 === 1 ? 10 : 15, most = level % 5 === 1 ? 16 : 36;
+  const least = level % 5 === 1 ? 10 : Math.min(24, 17 + Math.floor((level - 240) / 25)), most = level % 5 === 1 ? 16 : 36;
   for (let kept = 0; spent < 30000 && kept < 5;) {
     const { cars, at } = vary(s, random), m = explore(cars, at, 6000);
     spent += m ? m.size + 100 : 6000;

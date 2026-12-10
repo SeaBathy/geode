@@ -79,9 +79,9 @@ export const parse = (s: string): Board => ({ n: Math.sqrt(s.length), region: [.
 
 const SIZES = [[6, 5], [20, 6], [45, 7], [90, 8], [160, 9], [Infinity, 10]];
 export const sizeOf = (level: number) => SIZES.find(([to]) => level <= to)![1];
-/** Level to board: the stock in order, turned or mirrored; after the last one, any of the larger boards. */
+/** Level to board: the stock in order, turned or mirrored; after the last one, the largest boards, with an easier one every fifth level. */
 export function make(level: number, random: () => number, stock: string[]): Board {
-  const b = parse(stock[level <= stock.length ? level - 1 : Math.floor(stock.length * (0.4 + random() * 0.6))]), { n } = b, turn = Math.floor(random() * 8);
+  const b = parse(stock[level <= stock.length ? level - 1 : Math.floor(stock.length * (level % 5 === 1 ? 0.4 + random() * 0.2 : 0.75 + random() * 0.25))]), { n } = b, turn = Math.floor(random() * 8);
   const region = b.region.map((_, i) => { let r = Math.floor(i / n), c = i % n; if (turn & 1) r = n - 1 - r; if (turn & 2) c = n - 1 - c; return b.region[turn & 4 ? c * n + r : r * n + c]; });
   return { n, region };
 }

@@ -42,7 +42,7 @@ export function start(api: Api): Handle {
   const piece = (i: number): Piece => ({ p: s.p[i], x: col(i), y: row(i), ty: row(i), vy: 0, wait: 0, land: 0, born: 1 });
   const place = () => { ice = [...s.frost]; on = s.p.map((q, i) => (q >= 0 ? piece(i) : null)); };
   const px = (x: number) => ox + (x + 0.5) * cell, py = (y: number) => oy + (y + 0.5) * cell;
-  const out = () => phase === "idle" && s.moves <= 0 && !r.won(s);
+  const out = () => phase === "idle" && s.moves <= 0 && !r.won(s) && api.chances > 0;
 
   // ---- layout ---------------------------------------------------------------------------------
 
@@ -133,7 +133,7 @@ export function start(api: Api): Handle {
     c.fillStyle = S.panel; c.strokeStyle = S.line; c.lineWidth = 2; c.beginPath(); c.roundRect(b.x - 18, b.y - 66, b.w + 36, 138, 20); c.fill(); c.stroke();
     c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = S.text; c.font = "700 24px Figtree"; c.fillText("Out of moves", b.x + b.w / 2, b.y - 34);
     c.fillStyle = S.accent; c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 16); c.fill();
-    c.fillStyle = S.onAccent; c.font = "700 20px Figtree"; c.fillText("Five more, free", b.x + b.w / 2, b.y + b.h / 2 + 1);
+    c.fillStyle = S.onAccent; c.font = "700 20px Figtree"; c.fillText(`Five more (${api.chances} left)`, b.x + b.w / 2, b.y + b.h / 2 + 1);
     c.restore();
   }
 
@@ -275,6 +275,7 @@ export function start(api: Api): Handle {
     bar();
     if (want) { const [a, b] = want; want = null; if (s.moves > 0 && r.legal(L, s.p, a, b)) swap(a, b); }
     if (s.moves === 0 && !r.won(s)) api.sound("hint", 0.6);
+    lost();
   }
   /** Unused moves become line and blast gems, then all go off together. */
   function finish(dt: number) {
@@ -329,14 +330,17 @@ export function start(api: Api): Handle {
     api.burst(px(col(i)), py(row(i)), 4, 1.8); if (!api.look.calm) shake = 0.6;
     fuse!(); fuse = null; power(); go({ set }); wake();
   }
-  function more() { s.moves += 5; extra += 5; tick = 1; api.save({ s, log, extra }); api.sound("surge", 0.6); api.buzz(12); bar(); wake(); }
+  /** No moves and no second chances: the level is lost. */
+  function lost() { if (s.moves > 0 || r.won(s) || api.chances > 0 || phase === "over") return; phase = "over"; api.sound("blocked"); setTimeout(() => api.end({ won: false, title: "Out of moves", text: "So close. Have another go.", more: { label: "Five more moves", act: () => { phase = "idle"; five(); } } }), 700); }
+  function more() { if (api.chance()) five(); }
+  function five() { s.moves += 5; extra += 5; tick = 1; api.save({ s, log, extra }); api.sound("surge", 0.6); api.buzz(12); bar(); wake(); }
 
   function bar() {
     const free = () => phase === "idle";
     api.status("");
     api.tools([
       { icon: "undo", label: "Undo", off: !log.length, act: () => { if (!free() || !log.length) return; s = log.at(-1)!; log = log.slice(0, -1); hint = null; picked = -1; s.moves = max(s.moves, 1); shown = [...s.need]; flights = []; place(); on.forEach((v) => v && (v.born = api.look.calm ? 1 : 0.55)); api.sound("undo"); api.save({ s, log, extra }); bar(); wake(); } },
-      { icon: "hint", label: "Hint", act: () => { if (!free() || out()) return; hint = r.best(L, s); picked = -1; api.sound("hint"); clearTimeout(idleTimer); idleTimer = window.setTimeout(() => { hint = null; wake(); }, 4000); wake(); } },
+      { icon: "hint", label: "Hint", act: () => { if (!free() || out()) return; hint = r.best(L, s); picked = -1; api.sound("hint"); api.hinted(); clearTimeout(idleTimer); idleTimer = window.setTimeout(() => { hint = null; wake(); }, 4000); wake(); } },
       { icon: "shuffle", label: "Shuffle", act: () => { if (!free() || out()) return; log = [...log, snap()].slice(-120); hint = null; picked = -1; mixUp(); api.save({ s, log, extra }); bar(); } },
     ]);
   }
@@ -380,7 +384,7 @@ export function start(api: Api): Handle {
   }
   canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
 
-  place(); layout(); bar(); power();
+  place(); layout(); bar(); power(); lost();
   if (r.won(s)) settle();
   else if (fresh && !api.look.calm) { on.forEach((v, i) => { if (v) { v.y -= L.h + 1; v.wait = (L.h - row(i)) * 0.03 + col(i) * 0.025; } }); phase = "fall"; }
 

@@ -178,13 +178,15 @@ export function start(api: Api): Handle {
   }
   function hint() {
     if (over || drag) return;
-    const before = g, wrong = g.flatMap((v, q) => ((v === 1 && art[q] < 0) || (v === 2 && art[q] >= 0) ? [q] : []));
-    api.sound("hint"); hints++; told = true;
-    if (wrong.length) { g = [...g]; for (const q of wrong) { g[q] = 0; bad[q] = 1.6; } api.notice(wrong.length === 1 ? "One square was wrong. It is clear again." : `${wrong.length} squares were wrong. They are clear again.`); commit(before, wrong[0]); return; }
+    const before = g, all = g.flatMap((v, q) => ((v === 1 && art[q] < 0) || (v === 2 && art[q] >= 0) ? [q] : []));
+    // Only a few at a time, or filling in everything and asking once would solve it.
+    const wrong = all.slice(0, 3), given = () => { api.sound("hint"); api.hinted(); hints++; told = true; };
+    if (wrong.length) { given(); g = [...g]; for (const q of wrong) { g[q] = 0; bad[q] = 1.6; } api.notice(wrong.length === 1 ? "One square was wrong. It is clear again." : `${wrong.length} squares were wrong. They are clear again.`); commit(before, wrong[0]); return; }
     // The line that gives away the most next.
     let best = -1, most = 0, found: Cell[] = [];
     for (let l = 0; l < count; l++) { const s = settle(clueOf(p, l), lines[l].map((q) => g[q])); if (!s) continue; const k = s.reduce<number>((n, v, i) => n + (v !== g[lines[l][i]] ? (v === 1 ? 1 : 0.01) : 0), 0); if (k > most) { most = k; best = l; found = s; } }
-    if (best < 0) { told = false; return; }
+    if (best < 0) return;
+    given();
     g = [...g]; lines[best].forEach((q, i) => (g[q] = found[i])); flash[best] = 1;
     api.notice(`${best < h ? `Row ${best + 1}` : `Column ${best - h + 1}`}: its clue settles these squares.`); commit(before, lines[best][lines[best].length >> 1]);
   }

@@ -22,13 +22,17 @@ export interface Meta {
   how: string[];
   /** levels: numbered, each can be won. endless: play for a best score. versus: against the computer. */
   mode: "levels" | "endless" | "versus";
+  /** How often a button can be used in one attempt, for games where it would otherwise win by itself, such as { undo: 3 }. The shell counts. Leave it out for logic puzzles. */
+  limits?: Partial<Record<ToolIcon, number>>;
+  /** Hints on one puzzle in a day: how many are free, and how many there are at all. The rest cost gems. Keep the total well below what would solve a level. [3, 6] if left out. */
+  hints?: [free: number, most: number];
   /** Optional choices such as difficulty or number of suits. Each keeps its own level and best. The first is the default. */
   variants?: Variant[];
   /** Draws the hub picture into a 100 x 100 square that is already clipped to rounded corners. */
   icon(c: CanvasRenderingContext2D): void;
 }
 
-export interface Tool { icon: ToolIcon; label: string; act(): void; off?: boolean; strong?: boolean }
+export interface Tool { icon: ToolIcon; label: string; act(): void; off?: boolean; strong?: boolean; /** Set by the shell: gems this press costs. */ cost?: number }
 /** A special move, charged by playing well: every gem earned in this game adds one. Free, like everything else. */
 export interface Power {
   icon: ToolIcon; label: string;
@@ -51,8 +55,10 @@ export interface End {
   figures?: [label: string, value: string][];
   /** The third star. Say whether this was as good as it gets, if the game can tell; otherwise it goes to a win without undo. */
   perfect?: boolean;
-  /** Offers "Undo last move" on a lost game. Nothing here is ever paid for, so be generous. */
+  /** Offers "Undo last move" on a lost game, while there are second chances left. The shell spends one. */
   undo?(): void;
+  /** A way to carry on a lost game, such as five more moves. Only offered for gems, at a price that doubles each time, once the second chances are gone. */
+  more?: { label: string; act(): void };
 }
 
 export interface Api {
@@ -81,6 +87,16 @@ export interface Api {
   notice(text: string): void;
   /** Buttons in the bottom bar, one to four. Call again whenever one changes. */
   tools(list: Tool[]): void;
+
+  /** Second chances left in this attempt: it starts at two. Every rescue (more moves, another try, taking back a disaster) costs one. With none left, the game is lost: call end. */
+  readonly chances: number;
+  /** Spends one. False if there was none. Call save() afterwards as usual. */
+  chance(): boolean;
+
+  /** Call once whenever a hint has really been shown or played, also if the answer took a while. Never for "no hint found". The shell counts it and takes the gems; asking again on the same board is free. */
+  hinted(): void;
+  /** Presses one of your buttons, for keyboard shortcuts: never call hint or undo directly, or they go uncounted. */
+  press(icon: ToolIcon): void;
 
   /** One power button at most, shown beside the tools. Call again when armed changes; null removes it. */
   power(p: Power | null): void;
