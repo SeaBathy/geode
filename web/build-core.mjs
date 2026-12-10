@@ -1,7 +1,8 @@
 // Compiles the mahjong rules from Kotlin to JavaScript. Run with: npm run core
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const cwd = fileURLToPath(new URL("..", import.meta.url)), task = ":core:jsBrowserProductionLibraryDistribution";
-if (process.platform === "win32") execFileSync("cmd.exe", ["/c", ".\gradlew.bat", task], { cwd, stdio: "inherit" });
-else execFileSync("sh", ["./gradlew", task], { cwd, stdio: "inherit" });
+const root = fileURLToPath(new URL("..", import.meta.url)), win = process.platform === "win32";
+const done = spawnSync(win ? `"${join(root, "gradlew.bat")}" :core:jsBrowserProductionLibraryDistribution` : "sh ./gradlew :core:jsBrowserProductionLibraryDistribution", { cwd: root, stdio: "inherit", shell: true });
+process.exit(done.status ?? 1);
