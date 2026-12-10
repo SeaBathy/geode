@@ -1,11 +1,11 @@
 {
   "name": "geode-web",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
-    "core": "cd .. && node -e \"require('child_process').execSync((process.platform==='win32'?'gradlew.bat':'sh gradlew')+' :core:jsBrowserProductionLibraryDistribution',{stdio:'inherit'})\"",
+    "core": "node build-core.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "android": "tsc --noEmit && vite build --mode android --outDir ../arcade/src/main/assets/site --emptyOutDir",
