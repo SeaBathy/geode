@@ -1,0 +1,3 @@
+// Makes many levels and checks each can be solved and how many turns it needs. Run from this folder: node check.mjs
+import { lie, make, off, solved } from "./rules.ts";
+for (const lv of [1, 7, 20, 40, 80]) { let most = 0, t = performance.now(); for (let k = 0; k < 50; k++) { const l = make(lv, k * 77 + lv), spun = l.pipes.map((_, i) => off(l, i, 0)); if (!solved(l, lie(l, spun))) throw new Error("unsolvable " + lv); most = Math.max(most, spun.reduce((a, b) => a + b, 0)); } console.log("level", lv, `${make(lv, 1).w}x${make(lv, 1).h}`, "most turns", most, "ms each", ((performance.now() - t) / 50).toFixed(1)); }

@@ -10,6 +10,10 @@ const voices = {
   boom: { wave: "sine", from: 140, to: 36, ms: 420, gain: 0.6, noise: 0.8, dark: 900 }, whoosh: { wave: "sine", from: 200, to: 260, ms: 190, gain: 0.02, noise: 0.5, dark: 1500 },
   coin: { wave: "sine", from: 1180, to: 1560, ms: 110, gain: 0.22 }, power: { wave: "triangle", from: 330, to: 1320, ms: 380, gain: 0.28 },
   bounce: { wave: "sine", from: 420, to: 520, ms: 60, gain: 0.25 }, lose: { wave: "triangle", from: 380, to: 95, ms: 520, gain: 0.35 },
+  pluck: { wave: "triangle", from: 660, to: 640, ms: 160, gain: 0.3 }, click: { wave: "square", from: 1800, to: 1200, ms: 22, gain: 0.08 },
+  zap: { wave: "sawtooth", from: 1400, to: 220, ms: 140, gain: 0.1 }, sparkle: { wave: "sine", from: 1800, to: 2600, ms: 220, gain: 0.16 },
+  pop: { wave: "sine", from: 900, to: 300, ms: 70, gain: 0.35 }, thud: { wave: "sine", from: 120, to: 55, ms: 200, gain: 0.6, noise: 0.25, dark: 400 },
+  chirp: { wave: "sine", from: 700, to: 1500, ms: 90, gain: 0.22 }, rise: { wave: "triangle", from: 220, to: 880, ms: 600, gain: 0.22 },
 } satisfies Record<string, Voice>;
 export type ToneName = keyof typeof voices;
 

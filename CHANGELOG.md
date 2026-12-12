@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 (all games)
+
+Six new games: Sky Bridge, Colour Gate, Pipe Turn, Slide Tiles, Code Breaker and Mill (also for two players on one phone).
+Eight new sound effects for the arcade games.
+
 ## 1.0.6 (all games)
 
 Five new games: Pairs, Mancala, Dots and Boxes, Five in a Row and Fleet Hunt. Mancala, Dots and Boxes and Five in a Row can be played by two people on one phone too.
