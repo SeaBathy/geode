@@ -53,7 +53,7 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; ring = Math.max(0, ring - dt * 2);
     if (flying) { flying.k = Math.min(1, flying.k + dt * 4); if (flying.k >= 1) landed(); }
-    draw(); if (aim || flying || ring > 0) frame = requestAnimationFrame(tick);
+    draw(); if ((aim || flying || ring > 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function landed() {
     const d = flying!.to; flying = null; ring = 1; const [x, y] = toScreen(d.x, d.y), { label } = r.score(d.x, d.y);

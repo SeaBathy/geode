@@ -70,7 +70,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     if (flow && (flow.t += dt / (api.look.calm ? 0.1 : 0.14 + flow.k * 0.05)) >= 1) { const { b } = flow; flow = null; landed(b); }
     draw(dt);
-    if (moving()) frame = requestAnimationFrame(step);
+    if ((moving()) && !frame) frame = requestAnimationFrame(step);
   }
 
   function landed(b: number) {

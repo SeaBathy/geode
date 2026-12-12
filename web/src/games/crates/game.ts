@@ -45,7 +45,7 @@ export function start(api: Api): Handle {
     const glide = (p: { x: number; y: number }, gx: number, gy: number) => { const dx = gx - p.x, dy = gy - p.y; if (Math.abs(dx) + Math.abs(dy) > 0.01) { moving = true; p.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); p.y += Math.sign(dy) * Math.min(Math.abs(dy), sp); } else { p.x = gx; p.y = gy; } };
     glide(pos, tx, ty); crates.forEach((cr, j) => glide(cpos[j], cr % L.w, Math.floor(cr / L.w)));
     stepT -= dt; if (!moving && queue.length && stepT <= 0) { go(queue.shift()!); stepT = 0.02; moving = true; }
-    draw(); if (moving || queue.length || hint >= 0) frame = requestAnimationFrame(tick);
+    draw(); if ((moving || queue.length || hint >= 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function go(d: number) {
     if (over) return;

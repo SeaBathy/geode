@@ -1,8 +1,8 @@
 # Geode
 
-110 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
+115 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
 
-No ads, no purchases, no accounts, no tracking. The Android app has no internet permission at all, and the web version works offline after the first visit.
+No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the Android app's only network use is the Play together games, which talk straight to friends' phones on the same Wi-Fi or a phone's hotspot. The web version works offline after the first visit.
 
 <p>
 <img src="docs/hub.png" width="19%"> <img src="docs/play.png" width="19%"> <img src="docs/gems-game.png" width="19%"> <img src="docs/solitaire.png" width="19%"> <img src="docs/arrows.png" width="19%">
@@ -12,6 +12,7 @@ No ads, no purchases, no accounts, no tracking. The Android app has no internet 
 
 | Shelf | Games |
 |---|---|
+| Play together | Gem Gulp, Crystal Clash, Gem Volley, Twin Snap, Crystal Crew |
 | Arcade | Crystal Tower, Bubble Bastion, Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak, Crystal Pinball, Sky Shield, Air Puck, Sky Bridge, Colour Gate, Rock Drift, Moon Lander, Gem Archery, Gem Tap, Odd Gem, Darts, Echo, Cave Claw, Canyon Rally, Crystal Bowl, Balloon Rise, Light Trails, Crater Duel, Duel Pack |
 | Match and merge | Mahjong, Gem Match, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
 | Sort and escape | Colour Pour, Hex Stack, Slide Out, Arrow Escape, Car Jam, Path Link, Bus Bay, Pixel Pop, Pipe Turn, Slide Tiles |
@@ -21,6 +22,7 @@ No ads, no purchases, no accounts, no tracking. The Android app has no internet 
 
 - **Kind by design.** No lives, no waiting, nothing to unlock. Most games give you a few free hints and two second chances a level. A little more help costs gems you have earned, and no amount of gems can buy a whole win.
 - **Today's three.** Three games a day, the same for everyone. Clearing any game keeps your day streak, and every seventh day earns a rest day.
+- **Play together, each on your own phone.** Gem Gulp, Crystal Clash, Gem Volley, Twin Snap and Crystal Crew: one phone hosts, friends on the same Wi-Fi or the host's hotspot tap Join. No internet, no accounts. Each also has a practice mode against computer players.
 - **Play friends on one phone.** Chess, Checkers, Reversi, Four in a Line, Mancala, Dots and Boxes, Five in a Row, Mill, Nine Boards, Crazy Eights, Dominoes, Backgammon and Air Puck have a two-player mode. Race Home, Snakes and Ladders, Liar's Dice, Light Trails and Crater Duel take up to four players, and Duel Pack is two players head to head. Who's Out?, Guess It! and Sketch Guess are party games for a group.
 - **Medals to chase.** Every endless arcade game has bronze, silver, gold and crystal medals, each paying gems once.
 - **Hard in the end.** Puzzles keep getting bigger and trickier to level 200 and beyond, with an easier one now and then. Higher levels pay more gems.

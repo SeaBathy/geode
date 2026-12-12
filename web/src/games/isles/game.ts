@@ -56,7 +56,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; let more = hint >= 0;
     for (let i = 0; i < I; i++) if (pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 4); more = true; }
     if (wave >= 0) { wave += dt * 9; for (let i = 0; i < I; i++) { const d = P.isles[i].x + P.isles[i].y; if (Math.abs(d - wave) < 0.5 && pop[i] >= 1) pop[i] = 0.01; } if (wave > P.N * 2 + 2) wave = -1; more = true; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   /** One more bridge on edge k: none, one, two, then none again. */
   function cycle(k: number) {

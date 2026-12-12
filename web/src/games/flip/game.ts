@@ -39,7 +39,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; let more = false;
     for (let i = 0; i < n; i++) if (turn[i] < 1) { turn[i] = Math.min(1, turn[i] + dt * 4); if (turn[i] >= 1) shown[i] = g[i]; more = true; }
     if (wave >= 0) { wave += dt * 8; for (let i = 0; i < n; i++) if (Math.abs((i % N) + Math.floor(i / N) - wave) < 0.5 && turn[i] >= 1) { shown[i] = g[i] ^ 1; turn[i] = 0.5; } if (wave > N * 2 + 2) wave = -1; more = true; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   function tap(i: number) {
     if (over) return;

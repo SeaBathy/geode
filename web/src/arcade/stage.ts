@@ -50,7 +50,7 @@ export function stage(api: Api, o: StageOptions): Stage {
     c.setTransform(s, 0, 0, s, left * dpr + Math.sin(now * 0.09) * k, top * dpr + Math.cos(now * 0.113) * k);
     o.draw(c, rest / STEP, held ? 0 : dt);
     // While paused the watcher below starts it again.
-    if (!held && (jolt > 0 || !o.sleep())) frame = requestAnimationFrame(run);
+    if ((!held && (jolt > 0 || !o.sleep())) && !frame) frame = requestAnimationFrame(run);
   }
   const wake = () => { if (!frame && alive) { last = performance.now(); frame = requestAnimationFrame(run); } };
   // The shell marks a covered game inert.

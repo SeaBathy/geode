@@ -79,7 +79,7 @@ export function start(api: Api): Handle {
       if (turn[i] !== want) { turn[i] += Math.sign(want - turn[i]) * dt * (api.look.calm ? 30 : 5); if (Math.abs(turn[i] - want) < 0.05) turn[i] = want; more = true; }
       if (s.gone.includes(i) && turn[i] >= 1 && fade[i] < 1) { fade[i] = Math.min(1, fade[i] + dt * 2.5); more = true; }
     }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   function tap(i: number) {
     if (over || pair || s.gone.includes(i) || i === s.up || turn[i] > 0.01 && turn[i] < 0.99) return;

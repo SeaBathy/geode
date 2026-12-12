@@ -56,7 +56,7 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
     for (let i = 0; i < 64; i++) if (turn[i] < 1) { turn[i] = Math.min(1, turn[i] + dt * (api.look.calm ? 20 : 4.5)); more = true; if (turn[i] >= 1) was[i] = b[i]; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
 
   function move(i: number) {

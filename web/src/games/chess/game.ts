@@ -129,7 +129,7 @@ export function start(api: Api): Handle {
     if (tail) { c.textAlign = "right"; c.fillStyle = S.accent; c.fillText(tail, bx + q * 8 - 4, y); }
   }
   function wake(ms = 0) { until = Math.max(until, performance.now() + ms); frame ||= requestAnimationFrame(step); }
-  function step(now: number) { frame = 0; draw(now); if (now < until) frame = requestAnimationFrame(step); }
+  function step(now: number) { frame = 0; draw(now); if ((now < until) && !frame) frame = requestAnimationFrame(step); }
 
   // ---- playing --------------------------------------------------------------------------------
 

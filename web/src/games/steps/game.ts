@@ -51,7 +51,7 @@ export async function start(api: Api): Promise<Handle> {
     }));
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(t: number) { const dt = Math.min(0.05, (t - last) / 1000); last = t; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 4); draw(); if (shake > 0 || popT < 1) frame = requestAnimationFrame(tick); }
+  function tick(t: number) { const dt = Math.min(0.05, (t - last) / 1000); last = t; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 4); draw(); if ((shake > 0 || popT < 1) && !frame) frame = requestAnimationFrame(tick); }
   function type(ch: string) {
     if (over) return;
     if (pos < 0) { api.notice("Tap a letter of your word first, then the new letter."); api.sound("blocked", 0.4); return; }

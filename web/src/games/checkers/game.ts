@@ -62,7 +62,7 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
     if (hop) { hop.t += dt / ((api.look.calm ? 0.05 : 0.22) * (hop.m.length - 1)); if (hop.t >= 1) { const h = hop; hop = null; h.done(); } }
-    draw(); if (hop) frame = requestAnimationFrame(tick);
+    draw(); if ((hop) && !frame) frame = requestAnimationFrame(tick);
   }
 
   function move(m: r.Move) {

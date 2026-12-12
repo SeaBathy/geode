@@ -61,7 +61,7 @@ export function start(api: Api): Handle {
     for (const b of buttons) { c.fillStyle = mix(S.panel, ramps[b.gem ?? 4][1], 0.35); c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 12); c.fill(); c.fillStyle = S.text; c.font = `700 ${b.label.length > 12 ? 14 : 17}px Figtree`; c.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1); }
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flash = Math.max(0, flash - dt * 3); draw(); if (flash > 0) frame = requestAnimationFrame(tick); }
+  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flash = Math.max(0, flash - dt * 3); draw(); if ((flash > 0) && !frame) frame = requestAnimationFrame(tick); }
   canvas.addEventListener("pointerdown", (e) => {
     if (over || api.paused) return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.x, y = e.clientY - b.y;
     if (phase === "play") { answer(x > W / 2); return; }

@@ -1,6 +1,10 @@
 package io.github.seabathy.geode.arcade
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.net.wifi.WifiManager
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
@@ -25,12 +29,29 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 
-/** Shows the games packed in assets/site. Nothing is ever fetched from anywhere else. */
+/** Shows the games packed in assets/site. Nothing is ever fetched from anywhere else; the only network use is
+ *  play between phones on the same local network (see [Lan]). */
 class MainActivity : ComponentActivity() {
     private lateinit var frame: FrameLayout
     private lateinit var web: WebView
     private var chosen: ValueCallback<Array<Uri>>? = null
     private var toSave: String? = null
+    private var multicast: WifiManager.MulticastLock? = null
+    /** Play between phones nearby. Its events go to the page as window.geodeLanEvent(...). */
+    private val lan = Lan { e ->
+        val o = JSONObject()
+        when (e) {
+            is Lan.Event.Join -> o.put("type", "peerJoin").put("peer", e.peer)
+            is Lan.Event.Leave -> o.put("type", "peerLeave").put("peer", e.peer).put("reason", e.reason)
+            is Lan.Event.Message -> o.put("type", "message").put("peer", e.peer).put("data", e.data)
+            is Lan.Event.Closed -> o.put("type", "closed").put("reason", e.reason)
+            is Lan.Event.Beacon -> o.put("type", "beacon").put("ip", e.ip).put("data", e.data)
+            Lan.Event.Connected -> o.put("type", "connected")
+            is Lan.Event.ConnectFailed -> o.put("type", "connectFailed").put("reason", e.reason)
+        }
+        val js = "window.geodeLanEvent&&window.geodeLanEvent($o)"
+        runOnUiThread { if (::web.isInitialized) web.evaluateJavascript(js, null) }
+    }
 
     private val open = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         chosen?.onReceiveValue(if (uri == null) null else arrayOf(uri))
@@ -75,11 +96,14 @@ class MainActivity : ComponentActivity() {
             setSupportZoom(false)
         }
         web.addJavascriptInterface(Bridge(), "GeodeApp")
+        web.addJavascriptInterface(LanBridge(), "GeodeLan")
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.host != HOST
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 // Android may end the page to free memory. Progress is saved after every move, so just start it again.
+                // A match between phones can't survive that: close it, so the others see this phone leave.
+                lan.stopHost(); lan.disconnect("restarted"); lan.findStop()
                 frame.removeView(view)
                 view.destroy()
                 start()
@@ -99,7 +123,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() { super.onPause(); web.onPause() }
     override fun onResume() { super.onResume(); web.onResume() }
-    override fun onDestroy() { super.onDestroy(); frame.removeAllViews(); web.destroy() }
+    override fun onDestroy() { super.onDestroy(); lan.shutdown(); releaseMulticast(); frame.removeAllViews(); web.destroy() }
+
+    private fun releaseMulticast() { runCatching { multicast?.let { if (it.isHeld) it.release() } }; multicast = null }
 
     /** What a web page can't do for itself. Only the packed games can reach it. */
     private inner class Bridge {
@@ -111,6 +137,27 @@ class MainActivity : ComponentActivity() {
             val s = if (light) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
             enableEdgeToEdge(s, s)
         }
+    }
+
+    /** Play between phones on the same Wi-Fi or hotspot. */
+    private inner class LanBridge {
+        @JavascriptInterface fun hostStart(beacon: String): String = try {
+            JSONObject().put("addresses", JSONArray(lan.hostStart(beacon))).toString()
+        } catch (e: Exception) { JSONObject().put("error", e.message ?: "could not host").toString() }
+        @JavascriptInterface fun hostStop() = lan.stopHost()
+        @JavascriptInterface fun setBeacon(beacon: String) = lan.setBeacon(beacon)
+        @JavascriptInterface fun broadcast(data: String) = lan.broadcast(data)
+        @JavascriptInterface fun send(peer: Int, data: String) = lan.send(peer, data)
+        @JavascriptInterface fun connect(host: String) = lan.connect(host)
+        @JavascriptInterface fun disconnect() = lan.disconnect()
+        @JavascriptInterface fun discoverStart() {
+            // Some phones drop broadcasts unless the app holds this while listening.
+            releaseMulticast()
+            runCatching { (applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createMulticastLock("geode-find")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()?.let { multicast = it }
+            lan.findStart()
+        }
+        @JavascriptInterface fun discoverStop() { lan.findStop(); releaseMulticast() }
+        @JavascriptInterface fun addresses(): String = JSONArray(Lan.addresses()).toString()
     }
 
     private companion object { const val HOST = "appassets.androidplatform.net" }

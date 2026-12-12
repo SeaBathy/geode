@@ -266,7 +266,7 @@ export function start(api: Api): Handle {
     const rest = asleep();
     if (rest && unsaved && !over && late === 0) { unsaved = false; save(); }
     draw(dt);
-    if ((!over && (!rest || late > 0 || crowded() || !held || dropping || shown !== aim || fresh < 1)) || (over && dim < 1) || shake > 0 || gems.some((g) => g.pop > 0)) frame = requestAnimationFrame(run);
+    if (((!over && (!rest || late > 0 || crowded() || !held || dropping || shown !== aim || fresh < 1)) || (over && dim < 1) || shake > 0 || gems.some((g) => g.pop > 0)) && !frame) frame = requestAnimationFrame(run);
   }
   const crowded = () => armed && !over && gems.some((g) => g.body.getPosition().y - g.size < LINE);
 

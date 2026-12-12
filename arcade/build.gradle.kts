@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.seabathy.geode.arcade"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.1.0"
+        versionCode = 12
+        versionName = "1.1.1"
     }
     signingConfigs {
         if (signing.containsKey("storeFile")) create("release") {
@@ -48,6 +48,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     implementation("androidx.activity:activity:1.12.2")
     implementation("androidx.webkit:webkit:1.14.0")
+    testImplementation("junit:junit:4.13.2")
 }
 
 val checkSite by tasks.registering {

@@ -55,7 +55,7 @@ export function start(api: Api): Handle {
       px = ax + (bx - ax) * kk; py = ay + (by - ay) * kk;
       if (anim.k >= anim.path.length) { anim = null; px = p % P.w; py = Math.floor(p / P.w); bump = 1; api.tone("thud", 1.5, 0.4); stopped(); }
     }
-    draw(); if (anim || bump > 0 || pop.size || hint >= 0) frame = requestAnimationFrame(tick);
+    draw(); if ((anim || bump > 0 || pop.size || hint >= 0) && !frame) frame = requestAnimationFrame(tick);
   }
   const bits = (m: number) => { let k = 0; while (m) { m &= m - 1; k++; } return k; };
   function go(d: number) {

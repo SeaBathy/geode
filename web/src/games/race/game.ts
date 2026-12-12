@@ -70,7 +70,7 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt);
     if (hop) { hop.k += dt / Math.max(0.25, 0.09 * Math.max(1, hop.to - Math.max(0, hop.from))); if (hop.k >= 1) { hop = null; next(); } }
-    draw(); if (hop || spin > 0) frame = requestAnimationFrame(tick);
+    draw(); if ((hop || spin > 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function act(m: number) {
     if (!r.legal(s, m)) return;

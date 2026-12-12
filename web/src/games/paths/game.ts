@@ -102,7 +102,7 @@ export function start(api: Api): Handle {
     for (let q = 0; q < n * n; q++) { const want = who[q] < 0 ? 0 : 1; if (want) tintBy[q] = who[q]; if (tint[q] !== want) { tint[q] += (want - tint[q]) * Math.min(1, dt * 14); if (Math.abs(want - tint[q]) < 0.02) tint[q] = want; busy = true; } }
     if (finale >= 0) { const f = finale; finale += dt; for (let i = 0; i < k; i++) if (f <= i * 0.07 && finale > i * 0.07) { pulse[i] = 1; const [x, y] = spot(answer[i][answer[i].length >> 1]); api.burst(x, y, gems[i], 0.7); } busy ||= finale < 1; }
     draw();
-    if (busy) frame = requestAnimationFrame(step);
+    if ((busy) && !frame) frame = requestAnimationFrame(step);
   }
 
   function bar() {

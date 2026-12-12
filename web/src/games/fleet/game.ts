@@ -56,7 +56,7 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
     if (splash) { splash.t += dt; if (splash.t > 0.5) splash = null; }
-    draw(); if (splash) frame = requestAnimationFrame(tick);
+    draw(); if ((splash) && !frame) frame = requestAnimationFrame(tick);
   }
   function shoot(i: number) {
     k.myShots = [...k.myShots, i]; theirs = { ...theirs, shots: k.myShots };

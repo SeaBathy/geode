@@ -47,7 +47,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
     for (let i = 0; i < n; i++) if (pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 5); more = true; }
     if (wave >= 0) { wave += dt * 9; for (let i = 0; i < n; i++) if (P.white[i] && Math.abs((i % P.w) + Math.floor(i / P.w) - wave) < 0.5 && pop[i] >= 1) pop[i] = 0.01; if (wave > P.w + P.h + 2) wave = -1; more = true; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   function put(v: number) {
     if (over || sel < 0 || P.given[sel] || g[sel] === v) return;

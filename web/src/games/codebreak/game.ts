@@ -52,7 +52,7 @@ export function start(api: Api): Handle {
     c.beginPath(); c.roundRect(check.x, check.y, check.w, check.h, 23); c.fillStyle = full && !over ? S.accent : S.panel; c.fill(); c.fillStyle = full && !over ? S.onAccent : S.soft; c.font = "700 17px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Check", check.x + check.w / 2, check.y + check.h / 2);
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now2: number) { const dt = Math.min(0.05, (now2 - last) / 1000); last = now2; frame = 0; let more = false; if (flip < 1) { flip = Math.min(1, flip + dt * 4); more = true; } if (over && reveal < 1) { reveal = Math.min(1, reveal + dt); more = true; } draw(); if (more) frame = requestAnimationFrame(tick); }
+  function tick(now2: number) { const dt = Math.min(0.05, (now2 - last) / 1000); last = now2; frame = 0; let more = false; if (flip < 1) { flip = Math.min(1, flip + dt * 4); more = true; } if (over && reveal < 1) { reveal = Math.min(1, reveal + dt); more = true; } draw(); if ((more) && !frame) frame = requestAnimationFrame(tick); }
   function put(col: number) { if (over) return; const i = now.indexOf(-1); if (i < 0) return; if (!p.repeat && now.includes(col)) { api.sound("blocked", 0.5); api.notice("Each colour appears once in this code."); return; } now[i] = col; api.tone("pop", 0.8 + col * 0.08, 0.5); api.buzz(4); keep(); wake(); }
   function submit() {
     if (over || now.some((v) => v < 0)) return;

@@ -75,7 +75,7 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt);
     if (hop) { const before = Math.floor(hop.k); hop.k += dt * (human(hop.p) ? 7 : 11); if (Math.floor(hop.k) > before && Math.floor(hop.k) < hop.path.length) api.tone("click", 1.4, 0.15); if (hop.k >= hop.path.length) { shown[hop.p] = hop.path[hop.path.length - 1]; hop = null; next(); } }
-    draw(); if (hop || spin > 0) frame = requestAnimationFrame(tick);
+    draw(); if ((hop || spin > 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function act(m: number) {
     if (!r.legal(st, m)) return;

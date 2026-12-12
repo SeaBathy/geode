@@ -9,7 +9,7 @@ export function start(api: Api): Handle {
   const P = r.make(api.daily ? 20 : api.level, Math.floor(api.random() * 1e9)), V = P.pts.length;
   const ok = (v: any) => v && Array.isArray(v.pts) && v.pts.length === V && v.pts.every((p: any) => Array.isArray(p) && p.length === 2 && p.every((x: any) => typeof x === "number" && x >= 0 && x <= 1)) && Number.isInteger(v.moves);
   let pts: Pt[] = ok(api.saved) ? api.saved.pts.map((p: Pt) => [p[0], p[1]] as Pt) : P.pts.map((p) => [p[0], p[1]] as Pt);
-  let moves = ok(api.saved) ? api.saved.moves : 0, over = false, frame = 0, last = 0, timer = 0, held = -1, hint = -1, t = 0, glow = 0, wave = -1;
+  let moves = ok(api.saved) ? api.saved.moves : 0, overAt = 0, over = false, frame = 0, last = 0, timer = 0, held = -1, hint = -1, t = 0, glow = 0, wave = -1;
   let bad = r.tangled(pts, P.edges);
   const gem = (i: number) => [0, 1, 2, 4, 5][i % 5];
 
@@ -38,7 +38,8 @@ export function start(api: Api): Handle {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; glow = Math.max(0, glow - dt * 2);
     if (wave >= 0) { wave += dt * 2.5; if (wave > 2.6) wave = -1; }
-    draw(); if (over || hint >= 0 || glow > 0 || wave >= 0) frame = requestAnimationFrame(tick);
+    draw(); // The rainbow after a win runs for two seconds, not forever behind the results.
+    if (((over && t - overAt < 2) || hint >= 0 || glow > 0 || wave >= 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function check() {
     const n = bad.size; bad = r.tangled(pts, P.edges);
@@ -46,7 +47,7 @@ export function start(api: Api): Handle {
     if (n - bad.size >= 3) api.say(`${n - bad.size} free`, ...host(pts[held >= 0 ? held : 0]), gem(held >= 0 ? held : 0));
     bar();
     if (!bad.size && !over) {
-      over = true; wave = 0; api.sound("surge"); api.chime(11); for (let q = 0; q < 5; q++) setTimeout(() => api.burst(api.width * (0.15 + q * 0.17), api.height / 2, gem(q), 1.1), q * 80);
+      over = true; overAt = t; wave = 0; api.sound("surge"); api.chime(11); for (let q = 0; q < 5; q++) setTimeout(() => api.burst(api.width * (0.15 + q * 0.17), api.height / 2, gem(q), 1.1), q * 80);
       api.reward(4, 1 + Math.floor(V / 7), api.width / 2, api.height / 2);
       timer = window.setTimeout(() => api.end({ won: true, figures: [["Gems", `${V}`], ["Moves", `${moves}`]], perfect: moves <= V }), 1500);
     }

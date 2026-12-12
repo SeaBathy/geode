@@ -51,7 +51,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
     b.forEach((t, i) => { const want: [number, number] = [i % N, Math.floor(i / N)], at = shown.get(t)!; if (Math.abs(at[0] - want[0]) + Math.abs(at[1] - want[1]) > 0.001) { const k = Math.min(1, dt * (api.look.calm ? 60 : 16)); shown.set(t, [at[0] + (want[0] - at[0]) * k, at[1] + (want[1] - at[1]) * k]); more = true; } else shown.set(t, want); });
     if (glow > 0) { glow = Math.max(0, glow - dt); more = true; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   /** Slides every tile between the one tapped and the gap. */
   function tap(i: number) {

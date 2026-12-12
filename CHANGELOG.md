@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.1 (all games)
+
+Play together, each on your own phone: five new games played between phones on the same Wi-Fi or a phone's hotspot. One phone hosts, the others tap Join. Nothing goes online, there are no accounts, and every game also has a practice mode against computer players.
+- Gem Gulp: eat gems, grow, swallow anyone smaller.
+- Crystal Clash: bump everyone off a shrinking platform.
+- Gem Volley: bat gems off the top of your screen onto a friend's.
+- Twin Snap: race to spot the one symbol your card shares with the middle card.
+- Crystal Crew: shout out orders for each other's control panels.
+
+The Android app now has the network permission, used only for this local play.
+
+Fixes from a review of every game:
+- Animations could start a second copy of themselves and keep multiplying, using more and more power the longer you played. This affected most action games (through the shared game stage) and about 50 others. Fixed everywhere.
+- Crystal Bowl kept drawing while paused mid-roll, and Untangle's winning rainbow kept going behind the results. Both now rest.
+- A new long-play check runs every game for a minute and makes sure a resting game really rests.
+
 ## 1.1.0 (all games)
 
 Eighteen new games, 110 in all, with a focus on playing together on one phone:

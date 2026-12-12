@@ -143,7 +143,7 @@ export function start(api: Api): Handle {
     for (let l = 0; l < count; l++) if (flash[l] > 0) { flash[l] = Math.max(0, flash[l] - dt * 2.1); busy = true; }
     if (reveal >= 0 && reveal < 1.2) { reveal += api.look.calm ? dt * 2 : dt; busy = true; }
     draw();
-    if (busy) frame = requestAnimationFrame(step);
+    if ((busy) && !frame) frame = requestAnimationFrame(step);
   }
 
   function bar() {

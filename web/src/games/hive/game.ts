@@ -81,7 +81,7 @@ export async function start(api: Api): Promise<Handle> {
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
     shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 7); noteT = Math.max(0, noteT - dt);
-    draw(); if (shake > 0 || popT < 1 || noteT > 0) frame = requestAnimationFrame(tick);
+    draw(); if ((shake > 0 || popT < 1 || noteT > 0) && !frame) frame = requestAnimationFrame(tick);
   }
   const keep = () => api.save({ ...s, typed });
   const say = (t: string) => { note = t; noteT = 1.4; wake(); };

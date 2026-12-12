@@ -43,7 +43,7 @@ export async function start(api: Api): Promise<Handle> {
     }));
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 5); draw(); if (shake > 0 || popT < 1) frame = requestAnimationFrame(tick); }
+  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 5); draw(); if ((shake > 0 || popT < 1) && !frame) frame = requestAnimationFrame(tick); }
   function guess(ch: string) {
     if (over || tried.includes(ch)) return;
     tried += ch; api.save({ tried, extra });

@@ -192,7 +192,7 @@ export function start(api: Api): Handle {
     }
     if (leaving.some((v) => v.t >= 1)) { leaving = leaving.filter((v) => v.t < 1); if (done(s) && !leaving.length) finish(); }
     draw();
-    if (busy || leaving.length) frame = requestAnimationFrame(step);
+    if ((busy || leaving.length) && !frame) frame = requestAnimationFrame(step);
   }
   /** Where a leaving block meets its gate, in pixels. */
   function mouth(v: { i: number; x: number; y: number; gate: Gate }): P {

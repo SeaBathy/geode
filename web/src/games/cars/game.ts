@@ -67,7 +67,7 @@ export function start(api: Api): Handle {
     if (glow > 0) { glow = Math.max(0, glow - dt * 2); busy = true; }
     if (away >= 0 && away < 1) { away += dt; busy = true; }
     draw();
-    if (busy) frame = requestAnimationFrame(step);
+    if ((busy) && !frame) frame = requestAnimationFrame(step);
   }
 
   function bar() {

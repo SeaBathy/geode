@@ -47,7 +47,8 @@ export function Hub() {
       {opening.value && <div class="modal"><RockSheet close={() => (opening.value = false)} /></div>}
       {recent.length > 0 && <section><h3>Carry on</h3><div class="strip">{recent.map((g) => <button key={g.id} class="panel" onClick={() => open(g)}><Picture g={g} size={44} /><span><b>{g.title}</b><small>{line(g)}</small></span></button>)}</div></section>}
       {fav.length > 0 && <section><h3>Favourites</h3><div class="shelf">{fav.map(tile)}</div></section>}
-      {shelves.map(([c, name]) => { const here = all.filter((g) => g.category === c); return here.length > 0 && <section key={c}><h3>{name}</h3><div class="shelf">{here.map(tile)}</div></section>; })}
+      {all.some((g) => g.together) && <section><h3>Play together</h3><div class="shelf">{all.filter((g) => g.together).map(tile)}</div></section>}
+      {shelves.map(([c, name]) => { const here = all.filter((g) => g.category === c && !g.together); return here.length > 0 && <section key={c}><h3>{name}</h3><div class="shelf">{here.map(tile)}</div></section>; })}
     </main>
   );
 }

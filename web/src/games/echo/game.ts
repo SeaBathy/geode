@@ -50,7 +50,7 @@ export function start(api: Api): Handle {
         else { phase = "input"; at = 0; bar(); }
       }
     }
-    draw(); if (phase === "show" || phase === "wait" || litT > 0 || glow > 0) frame = requestAnimationFrame(tick);
+    draw(); if ((phase === "show" || phase === "wait" || litT > 0 || glow > 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function round() { phase = "wait"; clock = 0.7; at = 0; wrongPad = -1; wake(); }
   function tap(i: number) {

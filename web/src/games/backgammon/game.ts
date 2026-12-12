@@ -76,7 +76,7 @@ export function start(api: Api): Handle {
   /** The board with this turn's moves so far. */
   function play(): r.State { let x = rolled!; for (const m of part) x = r.apply(x, m, r.dieFor(x, m)); return x; }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt); draw(); if (spin > 0) frame = requestAnimationFrame(tick); }
+  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt); draw(); if ((spin > 0) && !frame) frame = requestAnimationFrame(tick); }
   function doRoll() {
     rolled = r.roll(s); part = []; picked = null; hint = null; legal = r.turns(rolled); spin = 0.5; api.tone("pluck", 0.7, 0.5); api.sound("shuffle", 0.4); wake();
     timer = window.setTimeout(() => {

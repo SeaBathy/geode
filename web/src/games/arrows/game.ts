@@ -115,7 +115,7 @@ export function start(api: Api): Handle {
     struck.forEach((v, i) => { if (v <= dt * 3) struck.delete(i); else struck.set(i, v - dt * 3); });
     if (finale >= 0) finale = Math.min(1, finale + dt / 0.8);
     draw();
-    if (intro < 1 || leaving.size || bump.size || struck.size || (hint >= 0 && hintT < 4) || (finale >= 0 && finale < 1)) frame = requestAnimationFrame(step);
+    if ((intro < 1 || leaving.size || bump.size || struck.size || (hint >= 0 && hintT < 4) || (finale >= 0 && finale < 1)) && !frame) frame = requestAnimationFrame(step);
     else if (hint >= 0) { hint = -1; draw(); }
   }
 

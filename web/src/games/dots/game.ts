@@ -50,7 +50,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
     for (let b = 0; b < pop.length; b++) if (pop[b] > 0) { pop[b] = Math.max(0, pop[b] - dt * 4); more = true; }
     if (flashT > 0) { flashT -= dt; more = true; if (flashT <= 0) flash = -1; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   function play(l: number) {
     const by = who, res = r.draw(g, s, l, who); s = res.s; k.moves.push(l); flash = l; flashT = 0.35; hint = -1;

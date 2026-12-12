@@ -79,7 +79,10 @@ export function start(api: Api): Handle {
       if (!roll.ball.gone) { const [x, y] = proj(roll.ball.x, roll.ball.y); trail.push([x, y]); if (trail.length > 40) trail.shift(); }
       if (!moving) { settle += dt; if (settle > 0.6) done(); }
     }
-    draw(); if (roll || flashT > 0) frame = requestAnimationFrame(tick);
+    draw();
+    // Paused mid-roll: look again now and then rather than drawing the same picture every frame.
+    if (api.paused && roll) { if (!frame) frame = window.setTimeout(() => { frame = 0; wake(); }, 250) as unknown as number; return; }
+    if ((roll || flashT > 0) && !frame) frame = requestAnimationFrame(tick);
   }
   function done() {
     const R = roll!; roll = null; settle = 0; trail = [];
@@ -107,7 +110,7 @@ export function start(api: Api): Handle {
   layout(); api.score(r.total(s));
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || roll || flashT > 0.2) return null;
       const [x, a] = r.aim(s), sx = W / 2 + x * near, sy = bottom - 20, dx = Math.tan(a / 0.18) * 160;

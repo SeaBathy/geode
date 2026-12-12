@@ -68,7 +68,7 @@ export function start(api: Api): Handle {
         if (sowing.k >= sowing.path.length) { const f = sowing.then; sowing = null; f(); }
       }
     }
-    draw(); if (sowing) frame = requestAnimationFrame(tick);
+    draw(); if ((sowing) && !frame) frame = requestAnimationFrame(tick);
   }
   function play(p: number) {
     const by = who, res = r.sow(b, p);

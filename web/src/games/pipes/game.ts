@@ -38,7 +38,7 @@ export function start(api: Api): Handle {
     }
     if (wave >= 0) { wave += dt * 9; const done = [...lit].map((i) => Math.hypot(i % l.w - (l.source % l.w), Math.floor(i / l.w) - Math.floor(l.source / l.w))); lit.forEach((i, _) => { const d = Math.hypot(i % l.w - (l.source % l.w), Math.floor(i / l.w) - Math.floor(l.source / l.w)); if (Math.abs(d - wave) < 0.5) glow[i] = 1; }); if (wave > Math.max(...done) + 1) wave = -1; more = true; }
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint = -1; more = true; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   function spin(i: number) {
     if (over) return;

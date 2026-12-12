@@ -60,7 +60,7 @@ export function start(api: Api): Handle {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
     spin = spin.map((t, i) => { if (t <= 0) return 0; const n = Math.max(0, t - dt); if (n === 0) { api.sound("select", 0.5 + i * 0.05); } more = true; return n; });
     if (flashT > 0) { flashT = Math.max(0, flashT - dt * 1.5); more = true; }
-    draw(); if (more) frame = requestAnimationFrame(tick);
+    draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }
   function roll() {
     if (over || s.rolls >= 3 || spin.some((t) => t > 0)) return;

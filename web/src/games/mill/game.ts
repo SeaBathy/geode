@@ -49,7 +49,7 @@ export function start(api: Api): Handle {
     api.status(say);
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flash = Math.max(0, flash - dt * 1.5); draw(); if (flash > 0) frame = requestAnimationFrame(tick); }
+  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flash = Math.max(0, flash - dt * 1.5); draw(); if ((flash > 0) && !frame) frame = requestAnimationFrame(tick); }
   function play(m: r.Move) {
     const by = s.who; s = r.play(s, m); k.moves.push(m); from = -1; pending = null; hint = null;
     const [x, y] = at(m.to);

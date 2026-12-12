@@ -19,6 +19,8 @@ export interface Meta {
   category: Category;
   /** One short line for the hub. */
   blurb: string;
+  /** Played between phones nearby: shown on the Play together shelf. */
+  together?: boolean;
   /** Two to five plain sentences for the How to play sheet. */
   how: string[];
   /** levels: numbered, each can be won. endless: play for a best score. versus: against the computer. */

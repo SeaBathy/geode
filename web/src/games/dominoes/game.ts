@@ -68,7 +68,7 @@ export function start(api: Api): Handle {
     }
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; popT = Math.min(1, popT + dt * 4); draw(); if (popT < 1) frame = requestAnimationFrame(tick); }
+  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; popT = Math.min(1, popT + dt * 4); draw(); if ((popT < 1) && !frame) frame = requestAnimationFrame(tick); }
 
   function act(m: number) {
     if (!r.legal(s, m)) return;

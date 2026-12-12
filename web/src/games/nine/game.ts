@@ -44,7 +44,7 @@ export function start(api: Api): Handle {
     c.fillText(over ? "" : thinking ? "Thinking…" : friend ? `${NAMES[s.turn]} to play` : s.turn === 1 ? "Your move" : "", api.width / 2, oy - 22);
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false; for (let i = 0; i < 81; i++) if (pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 4); more = true; } draw(); if (more) frame = requestAnimationFrame(tick); }
+  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false; for (let i = 0; i < 81; i++) if (pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 4); more = true; } draw(); if ((more) && !frame) frame = requestAnimationFrame(tick); }
   function move(i: number) {
     const by = s.turn, before = s.boards.slice(); s = r.play(s, i); k.moves.push(i); lastMove = i; pop[i] = 0.01; hint = -1; api.save(k);
     api.tone("pop", by === 1 ? 1 : 0.85, 0.5); api.buzz(4);

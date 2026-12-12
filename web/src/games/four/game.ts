@@ -152,7 +152,7 @@ export function start(api: Api): Handle {
     const goal = aim < 0 ? slideX : aim; slideX += (goal - slideX) * Math.min(1, dt * 30); if (Math.abs(goal - slideX) < 0.01) slideX = goal;
     if (won.length && over && glow < 1.6) glow += dt;
     bar(); draw();
-    if (fall || shown < s.moves.length || slideX !== goal || (won.length && glow < 1.6)) frame = requestAnimationFrame(step);
+    if ((fall || shown < s.moves.length || slideX !== goal || (won.length && glow < 1.6)) && !frame) frame = requestAnimationFrame(step);
   }
 
   function landed(col: number, row: number, k: number) {

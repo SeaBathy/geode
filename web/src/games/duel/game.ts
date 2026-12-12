@@ -130,7 +130,7 @@ export function start(api: Api): Handle {
       }
       computer(dt);
     }
-    draw(); if (phase === "play" || phase === "intro") frame = requestAnimationFrame(tick);
+    draw(); if ((phase === "play" || phase === "intro") && !frame) frame = requestAnimationFrame(tick);
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (api.paused || phase === "over") return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.x, y = e.clientY - b.y, p = y >= H / 2 ? 0 : 1;

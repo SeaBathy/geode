@@ -102,7 +102,7 @@ export function start(api: Api): Handle {
     });
   }
   function wake(ms = 0) { until = Math.max(until, performance.now() + ms); frame ||= requestAnimationFrame(step); }
-  function step(now: number) { frame = 0; draw(now); if (now < until) frame = requestAnimationFrame(step); }
+  function step(now: number) { frame = 0; draw(now); if ((now < until) && !frame) frame = requestAnimationFrame(step); }
 
   // ---- playing --------------------------------------------------------------------------------
 

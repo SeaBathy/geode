@@ -117,7 +117,7 @@ export function start(api: Api): Handle {
     if (anim) { anim.t += api.look.calm ? dt * 1.6 : dt; if (anim.t >= MOVE && !anim.landed) land(); if (anim.t >= MOVE + POP) anim = null; }
     nudge.t = Math.max(0, nudge.t - dt * 6); deal = Math.max(0, deal - dt * 5); if (wave && (wave.t += dt) > 1) wave = null;
     draw();
-    if (anim || nudge.t > 0 || wave || deal > 0) frame = requestAnimationFrame(step);
+    if ((anim || nudge.t > 0 || wave || deal > 0) && !frame) frame = requestAnimationFrame(step);
   }
 
   let peak = 0;
