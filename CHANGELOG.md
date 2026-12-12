@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (all games)
+
+Two players on one phone: Chess, Checkers, Reversi and Four in a Line take turns, and Air Puck has a player at each end. Choose Two players in the pause menu. Games between friends pay no gems.
+
 ## 1.0.4 (all games)
 
 Seven new games: FreeCell (every deal proven winnable), Checkers and Reversi against the computer at three strengths, Five Dice, Letter Hive, Sky Shield and Air Puck.

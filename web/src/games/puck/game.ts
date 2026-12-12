@@ -7,8 +7,10 @@ import * as r from "./rules";
 const LIFT = 0.9;
 
 export function start(api: Api): Handle {
+  /** Two people, one at each end of the phone. */
+  const friend = api.variant === "friend";
   const skill = (["easy", "medium", "hard"].includes(api.variant) ? api.variant : "easy") as r.Skill;
-  let s: r.State = r.ok(api.saved) ? api.saved : r.begin(), finger: [number, number] | null = null, ready = true, over = false, timer = 0, flash = 0, flashMine = true, glow = 0;
+  let s: r.State = r.ok(api.saved) ? api.saved : r.begin(), finger: [number, number] | null = null, other: [number, number] | null = null, ready = true, over = false, timer = 0, flash = 0, flashMine = true, glow = 0;
   let trail: [number, number][] = [], bits: { x: number; y: number; vx: number; vy: number; life: number; g: number }[] = [];
 
   const st = stage(api, {
@@ -17,7 +19,7 @@ export function start(api: Api): Handle {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; } bits = bits.filter((b) => b.life > 0);
       flash = Math.max(0, flash - dt * 1.5); glow = Math.max(0, glow - dt * 3);
       if (over || ready) return;
-      const ev: r.Event[] = []; r.step(s, dt, finger, skill, ev);
+      const ev: r.Event[] = []; r.step(s, dt, finger, skill, ev, friend ? other : undefined);
       trail.push([s.puck.x, s.puck.y]); if (trail.length > 12) trail.shift();
       for (const e of ev) {
         if (e.type === "hit") { api.tone("hit", e.who > 0 ? 1.3 : 0.9, Math.min(1, 0.25 + e.speed / 25)); if (e.who > 0) { api.buzz(Math.min(16, 4 + e.speed / 2)); glow = Math.min(1, e.speed / 18); } if (e.speed > 18) st.shake(0.25); }
@@ -34,12 +36,14 @@ export function start(api: Api): Handle {
     flash = 1; flashMine = mine; trail = [];
     const [x, y] = st.toHost(r.W / 2, mine ? 1.2 : r.H - 1.2);
     for (let k = 0; k < 30; k++) { const a = Math.random() * 6.3, v = 2 + Math.random() * 6; bits.push({ x: r.W / 2, y: mine ? 0.3 : r.H - 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6, g: mine ? 0 : 2 }); }
-    if (mine) { api.chime(6 + s.mine); api.burst(x, y, 0, 1.6); api.reward(0, 2, x, y); api.say("Goal!", x, y + 50, 0); api.sound("surge", 0.7); api.buzz(30); st.slow(0.3, 250); }
+    if (friend) { api.chime(6 + s.mine + s.theirs); api.burst(x, y, mine ? 0 : 2, 1.6); api.say(mine ? "Blue scores!" : "Red scores!", x, y + (mine ? 50 : -50), mine ? 0 : 2); api.buzz(30); }
+    else if (mine) { api.chime(6 + s.mine); api.burst(x, y, 0, 1.6); api.reward(0, 2, x, y); api.say("Goal!", x, y + 50, 0); api.sound("surge", 0.7); api.buzz(30); st.slow(0.3, 250); }
     else { api.tone("lose", 1.4, 0.4); api.buzz(14); }
     api.score(s.mine); api.save(s);
   }
   function finish(won: boolean) {
     over = true; api.save(s);
+    if (friend) { api.sound("surge"); timer = window.setTimeout(() => api.end({ won: false, title: won ? "Blue wins!" : "Red wins!", figures: [["Blue", `${s.mine}`], ["Red", `${s.theirs}`]] }), 900); return; }
     if (won) { api.reward(0, skill === "hard" ? 6 : skill === "medium" ? 4 : 2, api.width / 2, api.height / 2); api.sound("surge"); }
     timer = window.setTimeout(() => api.end(won ? { won: true, title: "You win", figures: [["Score", `${s.mine} – ${s.theirs}`]], perfect: s.theirs === 0 } : { won: false, title: "The computer wins", figures: [["Score", `${s.mine} – ${s.theirs}`]] }), 900);
   }
@@ -59,13 +63,15 @@ export function start(api: Api): Handle {
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.07, b.y - 0.07, 0.14, 0.14); } c.globalAlpha = 1;
     c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 1.3px Figtree"; c.fillStyle = S.light ? "rgba(30,60,80,.35)" : "rgba(255,255,255,.3)";
     c.fillText(`${s.theirs}`, r.W / 2, r.H / 2 - 1.2); c.fillText(`${s.mine}`, r.W / 2, r.H / 2 + 1.3);
-    if (ready && !over) { c.font = "700 0.6px Figtree"; c.fillStyle = S.light ? "#1B3B35" : "#fff"; c.fillText(s.mine || s.theirs ? "Touch to carry on" : "Touch your half to start", r.W / 2, r.H * 0.68); }
+    if (ready && !over) { c.font = "700 0.6px Figtree"; c.fillStyle = S.light ? "#1B3B35" : "#fff"; c.fillText(s.mine || s.theirs ? "Touch to carry on" : friend ? "Each player touches their own half" : "Touch your half to start", r.W / 2, r.H * 0.68); }
     if (!ready && s.wait > 0 && !over && !s.mine && !s.theirs) { c.font = "700 0.6px Figtree"; c.fillStyle = S.light ? "#1B3B35" : "#fff"; c.fillText("Slide your finger to move", r.W / 2, r.H * 0.8); }
   }
-  const place = (e: PointerEvent) => { const [x, y] = st.toWorld(e); finger = [x, y - LIFT]; };
-  st.canvas.addEventListener("pointerdown", (e) => { if (over || api.paused) return; st.canvas.setPointerCapture?.(e.pointerId); place(e); ready = false; st.wake(); });
-  st.canvas.addEventListener("pointermove", (e) => { if (finger) place(e); });
-  const lift = () => { finger = null; };
+  /** Which finger plays which end: the bottom is yours, the top the computer's, or a friend's. */
+  const owner = new Map<number, "me" | "them">();
+  const place = (e: PointerEvent) => { const [x, y] = st.toWorld(e), side = owner.get(e.pointerId); if (side === "them") other = [x, y + LIFT]; else if (side === "me") finger = [x, y - LIFT]; };
+  st.canvas.addEventListener("pointerdown", (e) => { if (over || api.paused) return; try { st.canvas.setPointerCapture(e.pointerId); } catch { /* the pointer has gone */ } const top = friend && st.toWorld(e)[1] < r.H / 2; if (!friend || !top) owner.set(e.pointerId, "me"); else owner.set(e.pointerId, "them"); place(e); ready = false; st.wake(); });
+  st.canvas.addEventListener("pointermove", (e) => place(e));
+  const lift = (e: PointerEvent) => { const side = owner.get(e.pointerId); owner.delete(e.pointerId); if (side === "them") other = null; else finger = null; };
   st.canvas.addEventListener("pointerup", lift); st.canvas.addEventListener("pointercancel", lift);
   api.score(s.mine); api.status("");
 

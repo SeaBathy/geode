@@ -21,6 +21,7 @@ No ads, no purchases, no accounts, no tracking. The Android app has no internet 
 
 - **Kind by design.** No lives, no waiting, nothing to unlock. Most games give you a few free hints and two second chances a level. A little more help costs gems you have earned, and no amount of gems can buy a whole win.
 - **Today's three.** Three games a day, the same for everyone. Clearing any game keeps your day streak, and every seventh day earns a rest day.
+- **Play a friend.** Chess, Checkers, Reversi, Four in a Line and Air Puck have a two-player mode on one phone.
 - **Medals to chase.** Every endless arcade game has bronze, silver, gold and crystal medals, each paying gems once.
 - **Hard in the end.** Puzzles keep getting bigger and trickier to level 200 and beyond, with an easier one now and then. Higher levels pay more gems.
 - **Reasons to play one more.** Crack open geodes, pick from three quests a day, charge up power-ups by playing well, and go back for three stars on any level. One switch turns the extras off.

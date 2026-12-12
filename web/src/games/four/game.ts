@@ -28,6 +28,8 @@ interface Saved { moves: number[]; first: number }
 const valid = (s: any): s is Saved => !!s && (s.first === ME || s.first === IT) && Array.isArray(s.moves) && s.moves.length <= 42 && s.moves.every((m: unknown, i: number) => Number.isInteger(m) && (m as number) >= 0 && (m as number) < COLS && s.moves.slice(0, i).filter((k: unknown) => k === m).length < ROWS && !line(s.moves.slice(0, i)).length);
 
 export function start(api: Api): Handle {
+  /** Two people on one phone: no computer, no gems. */
+  const friend = api.variant === "friend";
   const skill = (["easy", "medium", "hard"].includes(api.variant) ? api.variant : "easy") as Skill;
   // Rounds played so far decide who starts: the player, then the computer, and so on.
   let s: Saved = valid(api.saved) ? api.saved : { moves: [], first: runOf(runKey("four", api.variant)).plays % 2 ? IT : ME };
@@ -35,7 +37,7 @@ export function start(api: Api): Handle {
   let shown = s.moves.length, fall: { col: number; row: number; who: number; y: number; v: number; hits: number } | null = null, pause = 0;
   let aim = -1, aiming = false, slideX = 3, hint = -1, over = false, won: number[] = [], glow = 0, frame = 0, timer = 0, ask = 0, asked = 0, shut = 0, tools = "";
   const who = (i: number) => (i + s.first) % 2, height = (c: number, upTo = s.moves.length) => s.moves.slice(0, upTo).filter((m) => m === c).length;
-  const ended = () => s.moves.length === 42 || line(s.moves).length > 0, mine = () => !over && !ended() && who(s.moves.length) === ME, ready = () => mine() && shown === s.moves.length && !fall;
+  const ended = () => s.moves.length === 42 || line(s.moves).length > 0, mine = () => !over && !ended() && (friend || who(s.moves.length) === ME), ready = () => mine() && shown === s.moves.length && !fall;
 
   let worker: Worker | null = null;
   try {
@@ -44,7 +46,7 @@ export function start(api: Api): Handle {
     worker.onerror = () => { worker = null; if (asked) { const id = asked; answer(id, choose(s.moves, skill)); } };
   } catch { /* no workers here: think on the main thread */ }
   function consult() {
-    if (over || ended() || who(s.moves.length) === ME) return;
+    if (friend || over || ended() || who(s.moves.length) === ME) return;
     asked = ++ask;
     if (worker) worker.postMessage({ id: asked, moves: s.moves, skill });
     else { const id = asked; shut = window.setTimeout(() => answer(id, choose(s.moves, skill)), 30); }
@@ -56,15 +58,15 @@ export function start(api: Api): Handle {
     api.save(s); bar(); consult(); wake();
   }
   function undo() {
-    if (timer || !s.moves.some((_, i) => who(i) === ME)) return;
+    if (timer || !s.moves.some((_, i) => friend || who(i) === ME)) return;
     const m = [...s.moves];
-    while (who(m.length - 1) !== ME) m.pop();
+    while (!friend && who(m.length - 1) !== ME) m.pop();
     m.pop();
     s = { ...s, moves: m }; shown = m.length; fall = null; pause = 0; over = false; won = []; glow = 0; hint = -1; asked = 0;
     api.sound("undo"); api.save(s); bar(); wake();
   }
   function bar() {
-    const turn = over || ended() ? "" : ready() ? "Your turn" : "", can = !over && s.moves.some((_, i) => who(i) === ME), key = `${turn}${can}${over}`;
+    const turn = over || ended() ? "" : friend ? (who(s.moves.length) === ME ? "Red to play" : "Gold to play") : ready() ? "Your turn" : "", can = !over && s.moves.some((_, i) => friend || who(i) === ME), key = `${turn}${can}${over}`;
     api.status(turn);
     if (key === tools) return;
     tools = key;
@@ -156,7 +158,7 @@ export function start(api: Api): Handle {
   function landed(col: number, row: number, k: number) {
     const [x, y] = mid(col, row), sofar = s.moves.slice(0, shown);
     if (shown === s.moves.length && ended()) { finish(); return; }
-    if (k !== ME) return;
+    if (k !== ME || friend) return;
     // A gem for a block. Swap the last disc's owner by playing a stone elsewhere first.
     const before = sofar.slice(0, -1), other = [0, 1, 2, 3, 4, 5, 6].find((q) => q !== col && height(q, shown) < ROWS);
     if (other !== undefined && line([...before, other, col]).length) { api.burst(x, y, GEM[ME], 0.7); api.reward(GEM[ME], 1, x, y); api.chime(4); api.say("Blocked", x, y - u * 0.4, GEM[ME]); } else api.burst(x, y, GEM[ME], 0.25);
@@ -164,10 +166,11 @@ export function start(api: Api): Handle {
   function finish() {
     if (over) return;
     over = true; won = line(s.moves); glow = 0; bar(); wake();
-    const win = won.length > 0 && who(s.moves.length - 1) === ME, moves = `${s.moves.filter((_, i) => who(i) === ME).length}`;
+    const win = !friend && won.length > 0 && who(s.moves.length - 1) === ME, moves = `${s.moves.filter((_, i) => who(i) === ME).length}`;
     won.forEach((q, i) => setTimeout(() => { if (!timer) return; const [x, y] = mid(Math.floor(q / 7), q % 7); if (win) { api.burst(x, y, GEM[ME], 1.1 + i * 0.2); api.chime(5 + i * 2); api.buzz(14); api.reward(GEM[ME], skill === "hard" ? 4 : skill === "medium" ? 2 : 1, x, y); } else api.burst(x, y, GEM[IT], 0.35); }, 120 + i * 130));
     timer = window.setTimeout(() => {
       timer = 0;
+      if (friend) { api.end({ won: false, title: won.length ? (who(s.moves.length - 1) === ME ? "Red wins!" : "Gold wins!") : "A draw", figures: [["Discs", `${s.moves.length}`]] }); return; }
       api.end(win ? { won: true, figures: [["Discs", moves]] } : won.length ? { won: false, title: "The computer wins", text: "Take back a move and try another way.", figures: [["Discs", moves]], undo } : { won: false, title: "A draw", text: "The board is full and nobody has four.", undo });
     }, won.length ? 1400 : 600);
   }

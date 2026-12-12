@@ -11,9 +11,11 @@ const choices: PieceSymbol[] = ["q", "r", "b", "n"], code = (m: Move) => m.from 
 const parts = (m: string) => ({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] || "q" });
 
 export function start(api: Api): Handle {
+  /** Two people on one phone: white at the bottom, no computer, no gems. */
+  const friend = api.variant === "friend";
   let game = new Chess(), me: Color = "w";
   // White and Black take turns from one finished game to the next.
-  try { if (localStorage.getItem(LAST) === "w") me = "b"; } catch { /* private window: always White */ }
+  try { if (!friend && localStorage.getItem(LAST) === "w") me = "b"; } catch { /* private window: always White */ }
   const v = api.saved as Saved | null;
   if (v && (v.me === "w" || v.me === "b") && Array.isArray(v.moves)) try { for (const m of v.moves) game.move(parts(m)); me = v.me; } catch { game = new Chess(); }
   const foe: Color = me === "w" ? "b" : "w", name = ({ beginner: "Beginner", casual: "Casual", club: "Club", strong: "Strong" } as Record<string, string>)[api.variant] ?? "Computer";
@@ -48,7 +50,7 @@ export function start(api: Api): Handle {
   /** Drops a question that no longer matters. The worker can't be interrupted, so it is replaced. */
   function forget() { clearTimeout(reply); if (waiting) { clearTimeout(waiting.guard); waiting = null; hire(); } }
   function answer() {
-    if (over || game.turn() !== foe) return;
+    if (friend || over || game.turn() !== foe) return;
     const asked = performance.now(); bar();
     consult(api.variant, (m) => {
       // A moment's pause even when the answer is instant, so the eye can follow.
@@ -110,12 +112,12 @@ export function start(api: Api): Handle {
       c.fillStyle = S.shade; c.globalAlpha = 0.6; c.beginPath(); c.roundRect(bx, by, B, B, 6); c.fill(); c.globalAlpha = 1;
       c.fillStyle = S.panel; c.beginPath(); c.roundRect(bx + q * 1.1, by + q * 2.45, q * 5.8, q * 2.5, 12); c.fill(); c.strokeStyle = S.line; c.lineWidth = 2; c.stroke();
       c.fillStyle = S.text; c.font = `700 ${Math.max(16, Math.min(22, q * 0.4))}px Figtree, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Choose a piece", bx + q * 4, by + q * 2.92);
-      choices.forEach((t, k) => { const [x, y] = offer(k); c.fillStyle = k ? deep : S.accent; c.beginPath(); c.roundRect(x - q * 0.6, y - q * 0.6, q * 1.2, q * 1.2, 8); c.fill(); piece(c, t, me === "w", x, y, q * 1.05); });
+      choices.forEach((t, k) => { const [x, y] = offer(k); c.fillStyle = k ? deep : S.accent; c.beginPath(); c.roundRect(x - q * 0.6, y - q * 0.6, q * 1.2, q * 1.2, 8); c.fill(); piece(c, t, mover() === "w", x, y, q * 1.05); });
     }
   }
   /** Who is playing, what they have captured, and by how much they lead. */
   function taken(who: Color, log: Move[], above: boolean) {
-    const S = api.look.scheme, got = log.filter((m) => m.color === who && m.captured).map((m) => m.captured!).sort((a, b) => worth[b] - worth[a]), lead = game.board().flat().reduce((n, p) => n + (p ? worth[p.type] * (p.color === who ? 1 : -1) : 0), 0), text = above ? name : "You", tail = lead > 0 ? `+${lead}` : "";
+    const S = api.look.scheme, got = log.filter((m) => m.color === who && m.captured).map((m) => m.captured!).sort((a, b) => worth[b] - worth[a]), lead = game.board().flat().reduce((n, p) => n + (p ? worth[p.type] * (p.color === who ? 1 : -1) : 0), 0), text = friend ? (above ? "Black" : "White") : above ? name : "You", tail = lead > 0 ? `+${lead}` : "";
     c.textBaseline = "middle"; c.textAlign = "left"; c.fillStyle = S.text; c.font = "700 17px Figtree, sans-serif";
     if (side) {
       const x = bx + q * 8 + 16, y = above ? by + 14 : by + q * 8 - 14, dir = above ? 1 : -1;
@@ -131,12 +133,14 @@ export function start(api: Api): Handle {
 
   // ---- playing --------------------------------------------------------------------------------
 
-  const mine = () => !over && game.turn() === me;
+  const mine = () => !over && (friend || game.turn() === me);
+  /** Whose pieces a touch may move. */
+  const mover = () => (friend ? game.turn() : me);
   function bar() {
     const n = game.history().length;
-    api.status(over ? "" : !mine() ? "Thinking" : game.inCheck() ? "Check. Your move" : "Your move");
+    api.status(over ? "" : friend ? `${game.inCheck() ? "Check. " : ""}${game.turn() === "w" ? "White" : "Black"} to play` : !mine() ? "Thinking" : game.inCheck() ? "Check. Your move" : "Your move");
     api.tools([
-      { icon: "undo", label: "Undo", off: n < (me === "w" ? 1 : 2), act: () => { if (!over) undo(); } },
+      { icon: "undo", label: "Undo", off: n < (friend || me === "w" ? 1 : 2), act: () => { if (!over) undo(); } },
       { icon: "hint", label: "Hint", off: !mine(), act: () => { if (!mine() || waiting || asking) return; drop(); api.sound("hint"); consult("club", (m) => { if (mine()) { hint = [m.slice(0, 2), m.slice(2, 4)]; api.hinted(); wake(); } }); } },
     ]);
   }
@@ -145,7 +149,7 @@ export function start(api: Api): Handle {
   function pick(s: Square) { picked = s; targets = game.moves({ square: s, verbose: true }).filter((m, i, all) => all.findIndex((x) => x.to === m.to) === i); api.sound("select", 0.7); api.buzz(5); wake(); }
 
   function play(m: string, slide: boolean) {
-    const now = performance.now(), from = middle(m.slice(0, 2)), done = game.move(parts(m)), mineNow = done.color === me, [x, y] = middle(done.to);
+    const now = performance.now(), from = middle(m.slice(0, 2)), done = game.move(parts(m)), mineNow = !friend && done.color === me, [x, y] = middle(done.to);
     hint = null; asking = null; drop(); slides.clear();
     if (slide) slides.set(done.to, { x: from[0], y: from[1], at: now });
     if (done.isKingsideCastle() || done.isQueensideCastle()) { const r = done.to[1], k = done.isKingsideCastle(), [a, b] = middle((k ? "h" : "a") + r); slides.set((k ? "f" : "d") + r, { x: a, y: b, at: now }); }
@@ -156,10 +160,15 @@ export function start(api: Api): Handle {
     else { api.sound(done.captured ? "deselect" : "select"); api.buzz(8); }
     if (game.isGameOver()) return finish();
     if (game.inCheck()) api.say("Check", ...middle(kingOf(game.turn())), mineNow ? 4 : 2);
-    bar(); if (!mineNow) return;
+    bar(); if (friend || !mineNow) return;
     answer();
   }
   function finish() {
+    if (friend) {
+      const mate = game.isCheckmate(), winner = game.turn() === "w" ? "Black" : "White"; over = true; bar();
+      if (mate) { fallen = performance.now() + 220; wake(800); const [x, y] = middle(kingOf(game.turn())); api.burst(x, y, 4, 1.8); api.say("Checkmate", x, y - q, 4); }
+      ending = window.setTimeout(() => api.end({ won: false, title: mate ? `${winner} wins!` : "A draw", figures: [["Moves", `${Math.ceil(game.history().length / 2)}`]] }), 1000); return;
+    }
     const mate = game.isCheckmate(), won = mate && game.turn() === foe, moves = Math.ceil(game.history().length / 2), [x, y] = middle(kingOf(game.turn()));
     over = true; bar();
     try { localStorage.setItem(LAST, me); } catch { /* fine */ }
@@ -172,11 +181,11 @@ export function start(api: Api): Handle {
   }
   /** Back to before your last move, whether or not the reply has come. */
   function undo() {
-    if (game.history().length < (me === "w" ? 1 : 2)) { if (game.turn() === me) return; }
+    if (game.history().length < (friend || me === "w" ? 1 : 2)) { if (friend || game.turn() === me) return; }
     forget(); slides.clear(); ghost = null; hint = null; asking = null; drop();
-    do { const m = game.undo(); if (!m) break; const [x, y] = middle(m.to); slides.delete(m.to); slides.set(m.from, { x, y, at: performance.now() }); } while (game.turn() !== me);
+    do { const m = game.undo(); if (!m) break; const [x, y] = middle(m.to); slides.delete(m.to); slides.set(m.from, { x, y, at: performance.now() }); } while (!friend && game.turn() !== me);
     api.sound("undo"); store(); bar(); wake(260);
-    if (game.turn() !== me) answer();
+    if (!friend && game.turn() !== me) answer();
   }
   function go(to: Square, slide: boolean) { const m = targets.find((t) => t.to === to)!; if (m.promotion) { asking = { from: m.from, to }; drop(); api.sound("select"); } else play(code(m), slide); }
 
@@ -192,7 +201,7 @@ export function start(api: Api): Handle {
     if (hint) { hint = null; wake(); }
     if (!s) return drop();
     if (picked && targets.some((t) => t.to === s)) return go(s, true);
-    if (game.get(s)?.color === me) { const again = picked === s; if (!again) pick(s); canvas.setPointerCapture(e.pointerId); drag = { x, y, sx: x, sy: y, on: false, again }; }
+    if (game.get(s)?.color === mover()) { const again = picked === s; if (!again) pick(s); canvas.setPointerCapture(e.pointerId); drag = { x, y, sx: x, sy: y, on: false, again }; }
     else if (picked) { drop(); api.sound("deselect"); }
   };
   const move = (e: PointerEvent) => { if (!drag) return; [drag.x, drag.y] = spot(e); if (Math.hypot(drag.x - drag.sx, drag.y - drag.sy) > 8) drag.on = true; if (drag.on) wake(); };

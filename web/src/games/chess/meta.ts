@@ -3,7 +3,7 @@ import { piece } from "./pieces";
 
 export const meta: Meta = {
   id: "chess", title: "Chess", category: "brain", blurb: "A friendly game at your level", mode: "versus",
-  variants: [{ id: "beginner", name: "Beginner" }, { id: "casual", name: "Casual" }, { id: "club", name: "Club" }, { id: "strong", name: "Strong" }],
+  variants: [{ id: "beginner", name: "Beginner" }, { id: "casual", name: "Casual" }, { id: "club", name: "Club" }, { id: "strong", name: "Strong" }, { id: "friend", name: "Two players" }],
   how: [
     "Tap a piece to see where it can go, then tap a dot. You can drag it there too.",
     "Attack the other king so that it cannot escape: that is checkmate, and you win.",

@@ -9,6 +9,8 @@ interface Saved { moves: number[]; first: number }
 const GEM = [0, 0, 2];
 
 export function start(api: Api): Handle {
+  /** Two people on one phone: no computer, no gems. */
+  const friend = api.variant === "friend";
   const skill = (["easy", "medium", "hard"].includes(api.variant) ? api.variant : "easy") as Skill;
   const ok = (v: any): v is Saved => v && Array.isArray(v.moves) && v.moves.every((m: any) => Number.isInteger(m) && m >= -1 && m < 64) && (v.first === r.ME || v.first === r.IT);
   let s: Saved = ok(api.saved) ? api.saved : { moves: [], first: runOf(runKey("reversi", api.variant)).plays % 2 ? r.IT : r.ME };
@@ -33,7 +35,7 @@ export function start(api: Api): Handle {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
     c.beginPath(); c.roundRect(ox - 8, oy - 8, u * 8 + 16, u * 8 + 16, 14); c.fillStyle = S.light ? "#2F6B55" : "#1B4A3B"; c.fill();
     for (let i = 0; i < 64; i++) { const x = ox + (i % 8) * u, y = oy + Math.floor(i / 8) * u; c.fillStyle = (i + Math.floor(i / 8)) % 2 ? "#2A6A52" : "#2F735A"; c.fillRect(x + 1, y + 1, u - 2, u - 2); }
-    const mine = !over && !thinking && who === r.ME ? r.legal(b, r.ME) : [];
+    const mine = !over && !thinking && (friend || who === r.ME) ? r.legal(b, who) : [];
     for (const i of mine) { const [x, y] = mid(i); c.beginPath(); c.arc(x, y, u * 0.13, 0, 7); c.fillStyle = i === hint ? "#FFE27A" : "rgba(255,255,255,.28)"; c.fill(); }
     for (let i = 0; i < 64; i++) {
       if (!b[i]) continue;
@@ -48,7 +50,7 @@ export function start(api: Api): Handle {
     const me = r.count(b, r.ME), it = r.count(b, r.IT);
     c.textBaseline = "middle"; c.font = "700 18px Figtree"; c.textAlign = "left"; drawGem(c, GEM[1], ox + 12, oy - 26, 11); c.fillStyle = S.text; c.fillText(`${me}`, ox + 28, oy - 25);
     c.textAlign = "right"; drawGem(c, GEM[2], ox + u * 8 - 12, oy - 26, 11); c.fillText(`${it}`, ox + u * 8 - 28, oy - 25);
-    c.textAlign = "center"; c.font = "600 15px Figtree"; c.fillStyle = S.soft; c.fillText(over ? "" : thinking ? "Thinking…" : who === r.ME ? "Your move" : "", api.width / 2, oy - 25);
+    c.textAlign = "center"; c.font = "600 15px Figtree"; c.fillStyle = S.soft; c.fillText(over ? "" : thinking ? "Thinking…" : friend ? (who === r.ME ? "Sapphire to play" : "Ruby to play") : who === r.ME ? "Your move" : "", api.width / 2, oy - 25);
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
@@ -64,7 +66,7 @@ export function start(api: Api): Handle {
     s.moves.push(i); who = 3 - who; hint = -1;
     if (i >= 0) {
       const [x, y] = mid(i); api.sound("select", 0.7); api.buzz(by === r.ME ? 8 : 4);
-      if (by === r.ME) { api.chime(Math.min(12, flipped.length + 1)); if (flipped.length >= 5) { api.say(`${flipped.length} turned`, x, y - u * 0.6, GEM[1]); api.reward(GEM[1], 1, x, y); } if ([0, 7, 56, 63].includes(i)) { api.say("Corner!", x, y - u * 0.6, 4); api.burst(x, y, 4, 0.8); api.reward(4, 1, x, y); } }
+      if (by === r.ME && !friend) { api.chime(Math.min(12, flipped.length + 1)); if (flipped.length >= 5) { api.say(`${flipped.length} turned`, x, y - u * 0.6, GEM[1]); api.reward(GEM[1], 1, x, y); } if ([0, 7, 56, 63].includes(i)) { api.say("Corner!", x, y - u * 0.6, 4); api.burst(x, y, 4, 0.8); api.reward(4, 1, x, y); } }
     }
     api.save(s); api.score(r.count(b, r.ME)); wake(); next();
   }
@@ -72,13 +74,14 @@ export function start(api: Api): Handle {
   function next() {
     bar();
     if (r.over(b)) return finish();
-    if (!r.legal(b, who).length) { timer = window.setTimeout(() => { timer = 0; api.notice(who === r.ME ? "You have no move, so you pass." : "The computer has no move and passes."); move(-1); }, 500); return; }
+    if (!r.legal(b, who).length) { timer = window.setTimeout(() => { timer = 0; api.notice(friend ? `${who === r.ME ? "Sapphire" : "Ruby"} has no move and passes.` : who === r.ME ? "You have no move, so you pass." : "The computer has no move and passes."); move(-1); }, 500); return; }
     api.notice("");
-    if (who === r.IT) { thinking = window.setTimeout(() => { thinking = 0; move(r.choose(b, r.IT, skill, Math.random)); }, (api.look.calm ? 200 : 650) + (loaded ? 1200 : 0)); loaded = false; bar(); }
+    if (who === r.IT && !friend) { thinking = window.setTimeout(() => { thinking = 0; move(r.choose(b, r.IT, skill, Math.random)); }, (api.look.calm ? 200 : 650) + (loaded ? 1200 : 0)); loaded = false; bar(); }
   }
   function finish() {
     over = true; bar();
     const me = r.count(b, r.ME), it = r.count(b, r.IT), win = me > it;
+    if (friend) { api.sound("surge"); api.burst(api.width / 2, api.height * 0.4, me >= it ? GEM[1] : GEM[2], 1.6); timer = window.setTimeout(() => api.end({ won: false, title: me === it ? "A draw" : me > it ? "Sapphire wins!" : "Ruby wins!", figures: [["Sapphire", `${me}`], ["Ruby", `${it}`]] }), 1200); return; }
     if (win) { for (let k = 0; k < 6; k++) setTimeout(() => api.burst(api.width * (0.2 + 0.12 * k), api.height * 0.4, GEM[1], 1.1), k * 90); api.reward(GEM[1], skill === "hard" ? 6 : skill === "medium" ? 4 : 2, api.width / 2, api.height / 2); api.sound("surge"); }
     timer = window.setTimeout(() => api.end(win ? { won: true, figures: [["Yours", `${me}`], ["Computer", `${it}`]], perfect: it === 0 || me - it >= 20 } : me === it ? { won: false, title: "A draw", figures: [["Yours", `${me}`], ["Computer", `${it}`]] } : { won: false, title: "The computer wins", text: "Corners are worth a lot. Take back a move and try another way.", figures: [["Yours", `${me}`], ["Computer", `${it}`]], undo }), 1200);
   }
@@ -86,25 +89,25 @@ export function start(api: Api): Handle {
     clearTimeout(timer); clearTimeout(thinking); thinking = 0;
     // Back to the last time it was your turn, before your move.
     let k = s.moves.length - 1;
-    while (k >= 0) { const at = replay(s.moves.slice(0, k)); if (at.who === r.ME && s.moves[k] >= 0) break; k--; }
+    while (k >= 0) { const at = replay(s.moves.slice(0, k)); if ((friend || at.who === r.ME) && s.moves[k] >= 0) break; k--; }
     if (k < 0) return;
     s.moves = s.moves.slice(0, k); ({ b, who } = replay(s.moves)); over = false; undos++;
     for (let j = 0; j < 64; j++) { was[j] = b[j]; turn[j] = 1; }
     api.sound("undo"); api.save(s); api.score(r.count(b, r.ME)); next(); wake();
   }
-  const ready = () => !over && !thinking && who === r.ME && !timer;
+  const ready = () => !over && !thinking && (friend || who === r.ME) && !timer;
   function bar() {
     api.status("");
     api.tools([
-      { icon: "undo", label: "Undo", off: !s.moves.some((m, i) => m >= 0 && replay(s.moves.slice(0, i)).who === r.ME) || over, act: undo },
-      { icon: "hint", label: "Hint", off: !ready(), act: () => { if (!ready()) return; hint = r.choose(b, r.ME, "hard", () => 0.5); api.sound("hint"); api.hinted(); wake(); } },
+      { icon: "undo", label: "Undo", off: !s.moves.some((m, i) => m >= 0 && (friend || replay(s.moves.slice(0, i)).who === r.ME)) || over, act: undo },
+      { icon: "hint", label: "Hint", off: !ready(), act: () => { if (!ready()) return; hint = r.choose(b, who, "hard", () => 0.5); api.sound("hint"); api.hinted(); wake(); } },
     ]);
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (!ready() || api.paused) return;
     const rect = canvas.getBoundingClientRect(), x = Math.floor((e.clientX - rect.x - ox) / u), y = Math.floor((e.clientY - rect.y - oy) / u);
     if (x < 0 || y < 0 || x > 7 || y > 7) return;
-    const i = y * 8 + x; if (!r.flips(b, i, r.ME).length) { api.sound("blocked", 0.6); return; }
+    const i = y * 8 + x; if (!r.flips(b, i, who).length) { api.sound("blocked", 0.6); return; }
     move(i);
   });
   layout(); bar(); api.score(r.count(b, r.ME)); next();
@@ -112,6 +115,6 @@ export function start(api: Api): Handle {
 
   return {
     destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
-    demo(): Gesture | null { if (!ready()) return null; const i = r.choose(b, r.ME, "medium", Math.random); return i >= 0 ? [mid(i)] : null; },
+    demo(): Gesture | null { if (!ready()) return null; const i = r.choose(b, who, "medium", Math.random); return i >= 0 ? [mid(i)] : null; },
   };
 }

@@ -40,10 +40,11 @@ function bounce(p: Body, m: Body, ev: Event[], who: number) {
   const sp = Math.hypot(p.vx, p.vy); if (sp > TOP_SPEED) { p.vx *= TOP_SPEED / sp; p.vy *= TOP_SPEED / sp; }
   ev.push({ type: "hit", who, speed: Math.hypot(p.vx, p.vy) });
 }
-export function step(s: State, dt: number, me: [number, number] | null, skill: Skill, ev: Event[]) {
+/** them: a second player's finger in the top half, or undefined to let the computer play. */
+export function step(s: State, dt: number, me: [number, number] | null, skill: Skill, ev: Event[], them?: [number, number] | null) {
   if (s.wait > 0) s.wait -= dt;
-  const [tx, ty, sp] = brain(s, skill);
-  steer(s.it, tx, ty, true, s.wait > 0 ? 4 : sp, dt);
+  if (them !== undefined) { if (them) steer(s.it, them[0], them[1], true, 40, dt); else { s.it.vx = 0; s.it.vy = 0; } }
+  else { const [tx, ty, sp] = brain(s, skill); steer(s.it, tx, ty, true, s.wait > 0 ? 4 : sp, dt); }
   if (me) steer(s.me, me[0], me[1], false, 40, dt); else { s.me.vx = 0; s.me.vy = 0; }
   const p = s.puck;
   for (let k = 0; k < 4; k++) {
