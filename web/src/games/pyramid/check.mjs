@@ -1,0 +1,3 @@
+// Makes deals for several levels, replays each winning line, and times them. Run from this folder: node check.mjs
+import { begin, deal, legal, play, won } from "./rules.ts";
+for (const n of [1, 10, 20, 60, 100]) { let slow = 0; for (let k = 0; k < 8; k++) { const t = performance.now(), d = deal(n, k * 97 + n); slow = Math.max(slow, performance.now() - t); let s = begin(d); for (const m of d.line) { if (!legal(d, s, m)) throw new Error("bad line"); s = play(d, s, m); } if (!won(s)) throw new Error("not won"); } console.log("level", n, "passes", deal(n, 1).passes, "slowest deal", Math.round(slow), "ms"); }

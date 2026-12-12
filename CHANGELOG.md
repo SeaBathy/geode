@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8 (all games)
+
+Five new games: Pyramid (every deal proven winnable), Rock Drift, Moon Lander (every level proven landable), Gem Archery and Word Rescue.
+
 ## 1.0.7 (all games)
 
 Six new games: Sky Bridge, Colour Gate, Pipe Turn, Slide Tiles, Code Breaker and Mill (also for two players on one phone).
