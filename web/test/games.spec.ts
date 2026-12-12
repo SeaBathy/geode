@@ -70,7 +70,7 @@ for (const id of games) test.describe(id, () => {
       expect(await step(page)).toBe(true); expect(await fly(page, id, mode === "levels" ? 150_000 : 45_000)).toBeGreaterThan(0);
       await page.waitForTimeout(900); await glance(page, `${id}_3`);
       const r = await page.evaluate((i) => { const g = (window as any).geode, a = g.arcade; return { won: g.play.running.ended?.won, best: a.runOf(a.runKey(i, a.variantOf(a.metaOf(i)))).best }; }, id); console.log(id, JSON.stringify(r));
-      if (mode === "levels") expect(r.won).toBe(true); else expect(r.best).toBeGreaterThan(0);
+      if (mode === "levels") expect(r.won).toBe(true); else if (mode === "endless") expect(r.best).toBeGreaterThan(0);
       return;
     }
     let n = 0;
@@ -94,7 +94,10 @@ for (const id of games) test.describe(id, () => {
     await page.waitForTimeout(900);
     // An action game goes on by itself: pausing saves it.
     if (await page.evaluate((i) => (window as any).geode.arcade.metaOf(i).category === "arcade", id)) { await page.keyboard.press("Escape"); await page.waitForTimeout(500); }
-    const state = () => page.evaluate((k) => JSON.stringify((window as any).geode.arcade.runOf(k).state ?? null), key), before = await state();
+    const state = () => page.evaluate((k) => JSON.stringify((window as any).geode.arcade.runOf(k).state ?? null), key);
+    // A computer opponent may still be answering: wait until the saved game stops changing.
+    let before = await state();
+    for (let i = 0; i < 8; i++) { await page.waitForTimeout(1200); const now = await state(); if (now === before) break; before = now; }
     expect(before).not.toBe("null");
     await open(page, id); await page.waitForTimeout(900);
     expect(await state()).toBe(before);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 (all games)
+
+Seven new games: FreeCell (every deal proven winnable), Checkers and Reversi against the computer at three strengths, Five Dice, Letter Hive, Sky Shield and Air Puck.
+The Cards shelf is now Cards and dice.
+
 ## 1.0.3 (all games)
 
 A new Arcade shelf with 21 games: Crystal Tower, Bubble Bastion (tower defence with upgrade paths), Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak and Crystal Pinball.

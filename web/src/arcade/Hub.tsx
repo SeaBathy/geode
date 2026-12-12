@@ -12,7 +12,7 @@ import { drawRock, Filling, RockSheet } from "./Rock";
 import { useSignal } from "@preact/signals";
 import type { Category, Meta } from "./types";
 
-const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards"]];
+const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards and dice"]];
 
 const open = (g: Meta) => (g.id === "mahjong" ? m.open("mahjong") : playGame(g.id));
 
