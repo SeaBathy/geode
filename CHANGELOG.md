@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.9 (all games)
+
+Fourteen new games, 92 in all:
+- Puzzles: Zero One, Gem Isles and Skyline (each puzzle has exactly one answer), Untangle, Flip Grid and Ice Glide (with a par: the fewest moves it can be done in).
+- Cards: Fairway (golf solitaire, every deal proven winnable), Crazy Eights (one to three computer players) and Dominoes. Both have a two-player mode on one phone that hides your hand while you pass the phone over.
+- Words: Word Steps, a word ladder.
+- Arcade: Gem Tap, Odd Gem, Darts and Echo.
+
 ## 1.0.8 (all games)
 
 Five new games: Pyramid (every deal proven winnable), Rock Drift, Moon Lander (every level proven landable), Gem Archery and Word Rescue.

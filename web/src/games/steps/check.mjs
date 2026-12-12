@@ -1,0 +1,5 @@
+// Makes ladders for several levels from the real word list and checks each answer. Run from this folder: node check.mjs
+import { readFileSync } from "node:fs";
+import { make, oneApart, distances } from "./rules.ts";
+const read = (f) => readFileSync(new URL(`../../../public/words/${f}.txt`, import.meta.url), "utf8").split(/\s+/).filter(Boolean), easy = read("easy"), common = read("common"), all = new Set([...easy, ...common]);
+for (const n of [1, 5, 20, 40, 70, 100]) { let slow = 0, P; for (let k = 0; k < 10; k++) { const t = performance.now(); P = make(n, k * 13 + n, easy, common); const d = distances(P.to, new Set([...all].filter((w) => w.length === P.to.length))).get(P.from); if (d !== P.steps) throw new Error(`really ${d} steps`); slow = Math.max(slow, performance.now() - t); if (P.line.length !== P.steps + 1 || !P.line.every((w, i) => all.has(w) && (!i || oneApart(P.line[i - 1], w)))) throw new Error("bad ladder"); } console.log("level", n, P.line.join(" > "), "slowest", Math.round(slow), "ms"); }

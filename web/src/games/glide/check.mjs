@@ -1,0 +1,3 @@
+// Makes puzzles for several levels, plays the shortest answer, and times them. Run from this folder: node check.mjs
+import { make, solve, slide } from "./rules.ts";
+for (const n of [1, 5, 20, 50, 100]) { let slow = 0, par = 0, P; for (let k = 0; k < 10; k++) { const t = performance.now(); P = make(n, k * 29 + n); slow = Math.max(slow, performance.now() - t); par += P.par; let p = P.start, got = new Set(); for (const d of solve(P, P.start, 0)) { const s = slide(P, p, d); for (const c of s.path) if (P.gems.includes(c)) got.add(c); p = s.end; } if (got.size !== P.gems.length) throw new Error("not all gems"); } console.log("level", n, `${P.w}x${P.h}`, "gems", P.gems.length, "fewest moves", par / 10, "slowest", Math.round(slow), "ms"); }

@@ -1,0 +1,3 @@
+// Makes puzzles, checks the answer has no crossings and the start has many. Run from this folder: node check.mjs
+import { make, crossings } from "./rules.ts";
+for (const n of [1, 5, 20, 50, 100]) { let slow = 0, start = 0, P; for (let k = 0; k < 20; k++) { const t = performance.now(); P = make(n, k * 31 + n); slow = Math.max(slow, performance.now() - t); if (crossings(P.answer, P.edges)) throw new Error("answer crosses"); start += crossings(P.pts, P.edges); } console.log("level", n, "gems", P.pts.length, "strings", P.edges.length, "crossings at start", start / 20, "slowest", slow.toFixed(1), "ms"); }

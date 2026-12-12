@@ -75,7 +75,7 @@ test("keys count like buttons", async ({ page }) => {
 });
 
 test("every game with a hint counts one", async ({ page }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(1_200_000);
   await page.goto("./"); const ids = await page.evaluate(() => (window as any).geode.arcade.everything.map((g: any) => g.id).filter((i: string) => i !== "mahjong"));
   const none: string[] = [];
   for (const id of ids) {

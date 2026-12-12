@@ -1,0 +1,3 @@
+// Makes puzzles for several levels and plays the shortest answer to check it lights every gem. Run from this folder: node check.mjs
+import { make, press } from "./rules.ts";
+for (const n of [1, 5, 15, 30, 45, 60, 100]) { let slow = 0, P, taps = 0; for (let k = 0; k < 10; k++) { const t = performance.now(); P = make(n, k * 17 + n); slow = Math.max(slow, performance.now() - t); const g = P.start.slice(); for (const i of P.best) press(g, P.N, P.shape, i); if (!g.every((v) => v === 1)) throw new Error("not lit"); taps += P.best.length; } console.log("level", n, P.N + "x" + P.N, P.shape, "fewest taps", taps / 10, "slowest", Math.round(slow), "ms"); }

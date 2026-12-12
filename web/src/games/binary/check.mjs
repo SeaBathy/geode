@@ -1,0 +1,3 @@
+// Makes puzzles of every size, checks each has one answer, and times them. Run from this folder: node check.mjs
+import { count, make } from "./rules.ts";
+for (const n of [1, 10, 40, 90]) { let slow = 0, given = 0; for (let k = 0; k < 6; k++) { const t = performance.now(), p = make(n, k * 131 + n); slow = Math.max(slow, performance.now() - t); if (count(p.clues, p.N) !== 1) throw new Error("not unique"); given += p.clues.filter((v) => v >= 0).length / (p.N * p.N); } console.log("level", n, `${make(n, 1).N}x${make(n, 1).N}`, "clues", Math.round(given / 6 * 100) + "%", "slowest", Math.round(slow), "ms"); }
