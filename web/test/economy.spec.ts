@@ -86,7 +86,7 @@ test("every game with a hint counts one", async ({ page }) => {
     await expect(async () => { if (!(await run(page, key)).tally?.hints) await tool(page, hint).click({ timeout: 1000 }); await page.waitForTimeout(500); expect((await run(page, key)).tally?.hints, id).toBe(1); }).toPass({ timeout: 20_000 });
   }
   const arcade = await page.evaluate(() => (window as any).geode.arcade.everything.filter((g: any) => g.category === "arcade").map((g: any) => g.id));
-  expect(none.filter((i) => !arcade.includes(i)).sort()).toEqual(["dice", "drop", "marbles", "mine"]);
+  expect(none.filter((i) => !arcade.includes(i)).sort()).toEqual(["dice", "drop", "fleet", "marbles", "mine", "pairs"]);
 });
 
 test("mahjong: hints are counted, a restart neither pays nor refills them", async ({ page }) => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6 (all games)
+
+Five new games: Pairs, Mancala, Dots and Boxes, Five in a Row and Fleet Hunt. Mancala, Dots and Boxes and Five in a Row can be played by two people on one phone too.
+
 ## 1.0.5 (all games)
 
 Two players on one phone: Chess, Checkers, Reversi and Four in a Line take turns, and Air Puck has a player at each end. Choose Two players in the pause menu. Games between friends pay no gems.

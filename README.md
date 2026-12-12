@@ -1,6 +1,6 @@
 # Geode
 
-62 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
+67 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
 
 No ads, no purchases, no accounts, no tracking. The Android app has no internet permission at all, and the web version works offline after the first visit.
 
@@ -15,13 +15,13 @@ No ads, no purchases, no accounts, no tracking. The Android app has no internet 
 | Arcade | Crystal Tower, Bubble Bastion, Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak, Crystal Pinball, Sky Shield, Air Puck |
 | Match and merge | Mahjong, Gem Match, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
 | Sort and escape | Colour Pour, Hex Stack, Slide Out, Arrow Escape, Car Jam, Path Link, Bus Bay, Pixel Pop |
-| Brain teasers | Sudoku, Crowns, Minefield, Picture Cross, Chess, Four in a Line, Slice, Checkers, Reversi |
+| Brain teasers | Sudoku, Crowns, Minefield, Picture Cross, Chess, Four in a Line, Slice, Checkers, Reversi, Mancala, Dots and Boxes, Five in a Row, Fleet Hunt, Pairs |
 | Words | Word Guess, Word Wheel, Word Search, Word Groups, Letter Hive |
 | Cards and dice | Solitaire, Spider, Three Peaks, FreeCell, Five Dice |
 
 - **Kind by design.** No lives, no waiting, nothing to unlock. Most games give you a few free hints and two second chances a level. A little more help costs gems you have earned, and no amount of gems can buy a whole win.
 - **Today's three.** Three games a day, the same for everyone. Clearing any game keeps your day streak, and every seventh day earns a rest day.
-- **Play a friend.** Chess, Checkers, Reversi, Four in a Line and Air Puck have a two-player mode on one phone.
+- **Play a friend.** Chess, Checkers, Reversi, Four in a Line, Mancala, Dots and Boxes, Five in a Row and Air Puck have a two-player mode on one phone.
 - **Medals to chase.** Every endless arcade game has bronze, silver, gold and crystal medals, each paying gems once.
 - **Hard in the end.** Puzzles keep getting bigger and trickier to level 200 and beyond, with an easier one now and then. Higher levels pay more gems.
 - **Reasons to play one more.** Crack open geodes, pick from three quests a day, charge up power-ups by playing well, and go back for three stars on any level. One switch turns the extras off.
