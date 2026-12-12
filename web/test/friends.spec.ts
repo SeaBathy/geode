@@ -14,7 +14,7 @@ async function step(page: Page) {
   throw new Error("no move offered");
 }
 
-for (const id of ["checkers", "reversi", "four", "chess", "mancala", "dots", "five", "mill", "eights", "dominoes"]) test(`${id}: two players take turns`, async ({ page }) => {
+for (const id of ["checkers", "reversi", "four", "chess", "mancala", "dots", "five", "mill", "eights", "dominoes", "race", "nine", "ladders", "liars"]) test(`${id}: two players take turns`, async ({ page }) => {
   test.setTimeout(120_000);
   await open(page, id); const had = await page.evaluate(() => (window as any).geode.wallet());
   for (let i = 0; i < 6; i++) { await step(page); await page.waitForTimeout(700); }

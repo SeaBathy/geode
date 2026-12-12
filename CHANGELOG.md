@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (all games)
+
+Eighteen new games, 110 in all, with a focus on playing together on one phone:
+- Party games: Who's Out? (find the player who doesn't know the secret word), Guess It! (phone on your forehead, friends give clues) and Sketch Guess (draw it, they shout it).
+- Head to head: Duel Pack (Quick Draw, Tap Race, Gem Snap, Sumo and Count Up, two players at either end of the phone), Light Trails (up to four riders), Crater Duel (artillery for up to four), Nine Boards, Backgammon, Snakes and Ladders, Liar's Dice and Race Home. All of them also play against the computer.
+- Cards: Hearts against three computer players.
+- Arcade: Cave Claw, Canyon Rally, Crystal Bowl and Balloon Rise.
+- Puzzles: Crate Cave and Cross Sums.
+
 ## 1.0.9 (all games)
 
 Fourteen new games, 92 in all:
