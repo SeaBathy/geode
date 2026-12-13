@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.5 (all games)
+
+Part seven of the big overhaul.
+- Gem Archery in 3D: a target of banded gem discs on a wooden stand, arrows with steel heads and fletching, and a curved bow whose string draws back as you pull.
+
 ## 1.2.4 (all games)
 
 Part six of the big overhaul: the card table.

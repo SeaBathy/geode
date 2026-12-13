@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.seabathy.geode.arcade"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.2.4"
+        versionCode = 26
+        versionName = "1.2.5"
     }
     signingConfigs {
         if (signing.containsKey("storeFile")) create("release") {
