@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.6 (all games)
+
+Part eight of the big overhaul: Chess in 3D.
+- A wooden board seen from your side of the table, with ivory and ebony pieces turned from real profiles (rook battlements, the bishop's mitre, the queen's crown, the king's cross) and a carved knight, all casting soft shadows.
+- The last move, your chosen piece, hints and check are painted on the squares, with dots and rings for where a piece can go. Pieces glide and hop when they move, follow your finger when dragged, captured pieces sink away and a checkmated king topples.
+
 ## 1.2.5 (all games)
 
 Part seven of the big overhaul.

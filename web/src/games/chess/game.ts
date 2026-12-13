@@ -3,6 +3,7 @@ import { Chess, type Color, type Move, type PieceSymbol, type Square } from "che
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { piece } from "./pieces";
+import { ChessScene, type Shown } from "./scene";
 import { type Answer, type Ask, place, strengths, think } from "./strength";
 
 interface Saved { me: Color; moves: string[] }
@@ -27,6 +28,8 @@ export function start(api: Api): Handle {
   let ghost: { type: string; white: boolean; sq: string; at: number } | null = null;
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  // The board and pieces in real 3D where the phone can draw them; this canvas then carries what lies on top.
+  const sc = ChessScene.make(api.host, canvas);
 
   // ---- thinking -------------------------------------------------------------------------------
 
@@ -66,10 +69,14 @@ export function start(api: Api): Handle {
     canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
     const upright = Math.min(W - 8, H - strip * 2 - 8), across = Math.min(H - 8, W - 2 * 150);
     side = across > upright; q = Math.floor(Math.min(side ? across : upright, 720) / 8);
-    bx = Math.round((W - q * 8) / 2); by = Math.round((H - q * 8) / 2); wake();
+    bx = Math.round((W - q * 8) / 2); by = Math.round((H - q * 8) / 2);
+    if (sc) { sc.resize(W, H, me === "b"); const [ox, oy, ow, oh] = sc.outline(); bx = ox; by = oy; q = oh / 8; void ow; }
+    wake();
   }
-  const middle = (s: string): [number, number] => { const f = s.charCodeAt(0) - 97, r = +s[1] - 1; return [bx + ((me === "w" ? f : 7 - f) + 0.5) * q, by + ((me === "w" ? 7 - r : r) + 0.5) * q]; };
-  const squareAt = (x: number, y: number): Square | null => { const i = Math.floor((x - bx) / q), j = Math.floor((y - by) / q); return i < 0 || j < 0 || i > 7 || j > 7 ? null : (`${"abcdefgh"[me === "w" ? i : 7 - i]}${me === "w" ? 8 - j : j + 1}` as Square); };
+  const middle = (s: string): [number, number] => { if (sc) { const [x, z] = sc.middle(s); return sc.screen(x, z); } return middle2(s); };
+  const middle2 = (s: string): [number, number] => { const f = s.charCodeAt(0) - 97, r = +s[1] - 1; return [bx + ((me === "w" ? f : 7 - f) + 0.5) * q, by + ((me === "w" ? 7 - r : r) + 0.5) * q]; };
+  const squareAt = (x: number, y: number): Square | null => (sc ? (sc.squareAt(x, y) as Square | null) : squareAt2(x, y));
+  const squareAt2 = (x: number, y: number): Square | null => { const i = Math.floor((x - bx) / q), j = Math.floor((y - by) / q); return i < 0 || j < 0 || i > 7 || j > 7 ? null : (`${"abcdefgh"[me === "w" ? i : 7 - i]}${me === "w" ? 8 - j : j + 1}` as Square); };
   /** The four promotion pieces, in a row across the middle of the board. */
   const offer = (k: number): [number, number] => [bx + q * 4 + (k - 1.5) * q * 1.35, by + q * 4];
   const kingOf = (who: Color) => game.findPiece({ type: "k", color: who })[0];
@@ -78,6 +85,7 @@ export function start(api: Api): Handle {
     const S = api.look.scheme, W = api.width, calm = api.look.calm, log = game.history({ verbose: true }), last = log.at(-1), B = q * 8;
     const pale = S.light ? "#F0F2E9" : mix(S.soft, "#FFFFFF", 0.58), deep = S.light ? "#93AB9F" : mix(S.soft, S.panel, 0.42);
     c.clearRect(0, 0, W, api.height);
+    if (sc) { draw3d(now, log, last, pale, deep); for (const who of [foe, me]) taken(who, log, who === foe); if (asking) promo(); return; }
     c.save(); c.beginPath(); c.roundRect(bx, by, B, B, 6); c.clip();
     for (let i = 0; i < 64; i++) {
       const x = bx + (i % 8) * q, y = by + Math.floor(i / 8) * q, s = squareAt(x + q / 2, y + q / 2)!, dark = (i % 8 + Math.floor(i / 8)) % 2 === 1, base = dark ? deep : pale;
@@ -108,12 +116,32 @@ export function start(api: Api): Handle {
     for (const [t, w, x, y, k] of moving) piece(c, t, w, x, y, q * 0.92 * k);
     if (drag?.on && picked) { const p = game.get(picked)!, over = squareAt(drag.x, drag.y); if (over && targets.some((t) => t.to === over)) { const [x, y] = middle(over); c.strokeStyle = S.accent; c.lineWidth = 4; c.strokeRect(x - q / 2 + 2, y - q / 2 + 2, q - 4, q - 4); } piece(c, p.type, p.color === "w", drag.x, drag.y - q * 0.35, q * 1.25); }
     for (const who of [foe, me]) taken(who, log, who === foe);
-    if (asking) {
+    if (asking) promo();
+  }
+  function promo() {
+    const S = api.look.scheme, B = q * 8, pale = S.light ? "#F0F2E9" : mix(S.soft, "#FFFFFF", 0.58), deep = S.light ? "#93AB9F" : mix(S.soft, S.panel, 0.42); void pale;
+    {
       c.fillStyle = S.shade; c.globalAlpha = 0.6; c.beginPath(); c.roundRect(bx, by, B, B, 6); c.fill(); c.globalAlpha = 1;
       c.fillStyle = S.panel; c.beginPath(); c.roundRect(bx + q * 1.1, by + q * 2.45, q * 5.8, q * 2.5, 12); c.fill(); c.strokeStyle = S.line; c.lineWidth = 2; c.stroke();
       c.fillStyle = S.text; c.font = `700 ${Math.max(16, Math.min(22, q * 0.4))}px Figtree, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Choose a piece", bx + q * 4, by + q * 2.92);
       choices.forEach((t, k) => { const [x, y] = offer(k); c.fillStyle = k ? deep : S.accent; c.beginPath(); c.roundRect(x - q * 0.6, y - q * 0.6, q * 1.2, q * 1.2, 8); c.fill(); piece(c, t, mover() === "w", x, y, q * 1.05); });
     }
+  }
+  /** The 3D board: squares tinted for the last move, the chosen piece and hints, dots for moves, and every piece. */
+  function draw3d(now: number, log: Move[], last: Move | undefined, pale: string, deep: string) {
+    const calm = api.look.calm, check = game.inCheck() ? kingOf(game.turn()) : null;
+    const key = [picked, hint?.join(), last?.from, last?.to, check, targets.map((t) => t.to).join(), pale, deep].join("|");
+    sc!.squares(key, pale, deep, (sqr) => (sqr === check ? ramps[2][1] : sqr === picked ? mix(ramps[4][1], pale, 0.25) : hint?.includes(sqr) ? ramps[6][1] : last && (sqr === last.from || sqr === last.to) ? mix(ramps[4][1], deep, 0.45) : null), targets.map((t) => [t.to, !!t.captured]));
+    const list: Shown[] = [];
+    for (const row of game.board()) for (const p of row) {
+      if (!p) continue; const at = asking?.from === p.square ? asking.to : p.square, [x, z] = sc!.middle(at), sl = slides.get(p.square), fall = fallen && p.type === "k" && p.color === game.turn() ? Math.min(1, Math.max(0, (now - fallen) / 350)) ** 2 * 1.35 : 0;
+      if (drag?.on && p.square === picked) { const w = sc!.world(drag.x, drag.y) ?? [x, z]; list.push({ type: p.type, white: p.color === "w", x: w[0], z: w[1], lift: 0.45 }); continue; }
+      if (sl) { const t = Math.min(1, (now - sl.at) / (calm ? 90 : 260)), e = 1 - (1 - t) ** 3, from = sc!.world(sl.x, sl.y) ?? [x, z]; if (t < 1) { list.push({ type: p.type, white: p.color === "w", x: from[0] + (x - from[0]) * e, z: from[1] + (z - from[1]) * e, lift: Math.sin(t * Math.PI) * 0.35 }); continue; } slides.delete(p.square); }
+      list.push({ type: p.type, white: p.color === "w", x, z, tip: fall });
+    }
+    if (ghost) { const t = (now - ghost.at) / 240; if (t < 1) { const [x, z] = sc!.middle(ghost.sq); list.push({ type: ghost.type, white: ghost.white, x, z, lift: -t * 0.3, scale: 1 - t * 0.6 }); } else ghost = null; }
+    sc!.draw(list);
+    if ([...slides.values()].some((sl) => now - sl.at < 300) || ghost || (fallen && now - fallen < 600)) wake(30);
   }
   /** Who is playing, what they have captured, and by how much they lead. */
   function taken(who: Color, log: Move[], above: boolean) {
@@ -220,7 +248,7 @@ export function start(api: Api): Handle {
 
   let idea: [fen: string, move: string] | null = null;
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(ending); clearTimeout(reply); if (waiting) clearTimeout(waiting.guard); waiting = null; worker?.terminate(); removeEventListener("keydown", type); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(ending); clearTimeout(reply); if (waiting) clearTimeout(waiting.guard); waiting = null; worker?.terminate(); removeEventListener("keydown", type); sc?.destroy(); canvas.remove(); },
     resize: layout, relook: () => wake(),
     demo(): Gesture | null {
       if (!mine() || waiting || drag) return null;
