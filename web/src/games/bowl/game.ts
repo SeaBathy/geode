@@ -1,23 +1,27 @@
 // Crystal Bowl: swipe up from the ball to roll it. Where you start sets the line, a longer swipe rolls faster, and a curved swipe hooks.
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
+import { sfx } from "../../arcade/sfx";
 import * as r from "./rules";
+import { BowlScene } from "./scene";
 
 export function start(api: Api): Handle {
   let s: r.State = r.ok(api.saved) ? api.saved : r.begin(Math.floor(api.random() * 2 ** 31));
   let roll: r.Roll | null = null, over = false, timer = 0, frame = 0, last = 0, acc = 0, settle = 0, trail: [number, number][] = [], swipe: [number, number][] = [], flashText = "", flashT = 0, ready = true;
-  let ballX = 0;
+  let ballX = 0, settleFall = 0;
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
-  canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // The lane in real 3D where the phone can draw it; this canvas then only carries the score card and the swipe.
+  const sc = BowlScene.make(api.host, canvas); let frameDt = 0;
   let W = 360, H = 640, dpr = 1, top = 90, bottom = 560, near = 200, far = 110;
-  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; top = 112; bottom = H - 40; near = Math.min(W * 0.62, 300); far = near * 0.48; wake(); }
+  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; top = 112; bottom = H - 40; near = Math.min(W * 0.62, 300); far = near * 0.48; sc?.resize(W, H); wake(); }
   /** Lane to screen: depth 0 at the far end behind the pins, 1 at the foul line. */
   function proj(x: number, y: number): [number, number, number] {
     const d = Math.max(0, Math.min(1.02, (y + 1.3) / (r.LANE + 1.3))), k = far + (near - far) * d;
     return [W / 2 + x * k, top + (bottom - top) * Math.pow(d, 1.25), k];
   }
-  const toLaneX = (sx: number) => (sx - W / 2) / near;
+  const toLaneX = (sx: number, sy = bottom - 20) => (sc ? sc.laneX(sx, sy) : (sx - W / 2) / near);
   function board() {
     const S = api.look.scheme, t = r.totals(s), cell = Math.min(34, (W - 16) / 10.4), x0 = W / 2 - cell * 5;
     c.textAlign = "center"; c.textBaseline = "middle";
@@ -54,6 +58,10 @@ export function start(api: Api): Handle {
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    if (sc) {
+      const pins3 = roll ? roll.pins : r.SPOTS.map(([x, y], i) => ({ x, y, vx: 0, vy: 0, down: !s.standing[i], gone: !s.standing[i] })), b3 = roll ? roll.ball : { x: ballX, y: r.LANE - 0.15, gone: false };
+      sc.draw(pins3, b3, roll && !roll.ball.gone ? Math.max(0, Math.min(1, (r.LANE - roll.ball.y) / r.LANE)) * 0.8 : roll ? 0.8 : 0, frameDt, !roll);
+    } else {
     c.drawImage(laneImage(), 0, 0, W, H);
     // Pins, far ones first.
     const pins = roll ? roll.pins : r.SPOTS.map(([x, y], i) => ({ x, y, down: !s.standing[i], gone: !s.standing[i] }));
@@ -62,6 +70,7 @@ export function start(api: Api): Handle {
     c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 2; c.beginPath(); trail.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
     const b = roll ? roll.ball : { x: ballX, y: r.LANE - 0.15, gone: false };
     if (!b.gone) { const [x, y, k] = proj(b.x, b.y), R = k * r.BALL; const gr = c.createRadialGradient(x - R * 0.3, y - R * 0.4, R * 0.1, x, y, R); gr.addColorStop(0, "#9FD8FF"); gr.addColorStop(0.5, ramps[0][1]); gr.addColorStop(1, ramps[0][0]); c.fillStyle = gr; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill(); }
+    }
     if (swipe.length > 1) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.beginPath(); swipe.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
     board();
     if (flashT > 0) { c.globalAlpha = Math.min(1, flashT * 2); c.font = "800 34px Figtree"; c.fillStyle = flashText === "Strike!" ? "#FFD779" : "#fff"; c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 5; c.strokeText(flashText, W / 2, H * 0.3); c.fillText(flashText, W / 2, H * 0.3); c.globalAlpha = 1; }
@@ -70,22 +79,23 @@ export function start(api: Api): Handle {
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flashT = Math.max(0, flashT - dt);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flashT = Math.max(0, flashT - dt); frameDt = dt;
     if (roll && !api.paused) {
       acc += dt; let moving = true; const hitsBefore = roll.pins.filter((p) => p.down).length;
       while (acc >= 1 / 120 && moving) { moving = r.step(roll, 1 / 120); acc -= 1 / 120; }
       const hits = roll.pins.filter((p) => p.down).length - hitsBefore;
-      if (hits > 0) { api.tone("thud", 1.6 + Math.random() * 0.4, Math.min(0.8, 0.3 + hits * 0.12)); api.buzz(4 * hits); }
+      if (hits > 0) { sfx.crate(hits > 2); if (hits > 3) api.tone("thud", 1.2, 0.5); api.buzz(4 * hits); }
       if (!roll.ball.gone) { const [x, y] = proj(roll.ball.x, roll.ball.y); trail.push([x, y]); if (trail.length > 40) trail.shift(); }
       if (!moving) { settle += dt; if (settle > 0.6) done(); }
     }
     draw();
     // Paused mid-roll: look again now and then rather than drawing the same picture every frame.
     if (api.paused && roll) { if (!frame) frame = window.setTimeout(() => { frame = 0; wake(); }, 250) as unknown as number; return; }
-    if ((roll || flashT > 0) && !frame) frame = requestAnimationFrame(tick);
+    if ((roll || flashT > 0 || (sc && settleFall > 0)) && !frame) frame = requestAnimationFrame(tick);
+    settleFall = Math.max(0, settleFall - dt);
   }
   function done() {
-    const R = roll!; roll = null; settle = 0; trail = [];
+    const R = roll!; roll = null; settle = 0; trail = []; settleFall = 0.4;
     const f0 = s.frames.length, first = s.frames[f0 - 1].length === 0 || (f0 === 10 && s.standing.every(Boolean)), n = r.finish(s, R);
     if (R.gutter && !n) { flashText = "Gutter"; api.tone("lose", 1.5, 0.35); }
     else if (n === 10 && first) { flashText = "Strike!"; api.sound("surge"); api.chime(10); api.burst(W / 2, H * 0.3, 4, 1.4); api.reward(4, 1, W / 2, H * 0.3); }
@@ -96,8 +106,8 @@ export function start(api: Api): Handle {
     wake();
   }
   const point = (e: PointerEvent): [number, number] => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
-  canvas.addEventListener("pointerdown", (e) => { if (over || roll || api.paused) return; ready = false; swipe = [point(e)]; ballX = Math.max(-0.42, Math.min(0.42, toLaneX(swipe[0][0]))); canvas.setPointerCapture?.(e.pointerId); wake(); });
-  canvas.addEventListener("pointermove", (e) => { if (!swipe.length) return; swipe.push(point(e)); ballX = Math.max(-0.42, Math.min(0.42, toLaneX(swipe[0][0]))); wake(); });
+  canvas.addEventListener("pointerdown", (e) => { if (over || roll || api.paused) return; ready = false; swipe = [point(e)]; ballX = Math.max(-0.42, Math.min(0.42, toLaneX(swipe[0][0], swipe[0][1]))); canvas.setPointerCapture?.(e.pointerId); wake(); });
+  canvas.addEventListener("pointermove", (e) => { if (!swipe.length) return; swipe.push(point(e)); ballX = Math.max(-0.42, Math.min(0.42, toLaneX(swipe[0][0], swipe[0][1]))); wake(); });
   canvas.addEventListener("pointerup", () => {
     if (!swipe.length) return; const pts = swipe; swipe = [];
     const [x0, y0] = pts[0], [x1, y1] = pts[pts.length - 1], len = Math.hypot(x1 - x0, y1 - y0);
@@ -110,10 +120,10 @@ export function start(api: Api): Handle {
   layout(); api.score(r.total(s));
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(frame); clearTimeout(timer); sc?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || roll || flashT > 0.2) return null;
-      const [x, a] = r.aim(s), sx = W / 2 + x * near, sy = bottom - 20, dx = Math.tan(a / 0.18) * 160;
+      const [x, a] = r.aim(s), [sx, sy] = sc ? sc.screen(x, r.LANE - 0.15) : [W / 2 + x * near, bottom - 20], dx = Math.tan(a / 0.18) * 160;
       return [[sx, sy], [sx + dx * 0.33, sy - 55], [sx + dx * 0.66, sy - 110], [sx + dx, sy - 165]];
     },
   };

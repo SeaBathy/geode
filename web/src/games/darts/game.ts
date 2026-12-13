@@ -1,7 +1,9 @@
 // Darts: touch to aim (the aim sits above your finger), let go to throw. Reach the target score with nine darts.
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ramps } from "../../art";
+import { sfx } from "../../arcade/sfx";
 import * as r from "./rules";
+import { DartScene } from "./scene";
 
 export function start(api: Api): Handle {
   const L = r.plan(api.daily ? 25 : api.level), wob = Math.floor(api.random() * 1e6);
@@ -11,9 +13,11 @@ export function start(api: Api): Handle {
   const limit = () => r.DARTS + extra, left = () => limit() - s.darts.length;
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
-  canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // The board and darts in real 3D where the phone can draw them; this canvas then carries the aim and the scores.
+  const sc = DartScene.make(api.host, canvas);
   let W = 360, H = 600, dpr = 1, R = 150, cx = 180, cy = 260, lift = 70;
-  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; R = Math.min(W * 0.4, H * 0.34); cx = W / 2; cy = Math.max(R + 70, H * 0.42); lift = Math.min(80, R * 0.45); wake(); }
+  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; R = Math.min(W * 0.4, H * 0.34); cx = W / 2; cy = Math.max(R + 70, H * 0.42); lift = Math.min(80, R * 0.45); sc?.resize(W, H, cx, cy, R, !!api.look.scheme.light); wake(); }
   const toBoard = (x: number, y: number): [number, number] => [(x - cx) / R, (y - cy) / R], toScreen = (x: number, y: number): [number, number] => [cx + x * R, cy + y * R];
   /** Where the dart would land right now, in board units. */
   function aimNow(): [number, number] { if (!aim) return [0, 0]; const [bx, by] = toBoard(aim.x, aim.y - lift), [dx, dy] = r.wobble(t, t - aim.t0, L.sway, wob); return [bx + dx, by + dy]; }
@@ -36,11 +40,12 @@ export function start(api: Api): Handle {
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    board();
+    if (!sc) board();
     // Darts in this round of three.
     const round = Math.floor((s.darts.length - (flying ? 1 : 0)) / 3) * 3;
-    s.darts.slice(round).forEach((d) => { if (flying && d === flying.to) return; const [x, y] = toScreen(d.x, d.y); dart(x, y); });
-    if (flying) { const k = flying.k, [tx, ty] = toScreen(flying.to.x, flying.to.y), x = flying.from[0] + (tx - flying.from[0]) * k, y = flying.from[1] + (ty - flying.from[1]) * k - Math.sin(k * Math.PI) * 40; dart(x, y, 1.8 - k * 0.8); }
+    if (sc) sc.set(s.darts.slice(round).filter((d) => !(flying && d === flying.to)).map((d, i) => ({ x: d.x, y: d.y, n: round + i })), flying);
+    else s.darts.slice(round).forEach((d) => { if (flying && d === flying.to) return; const [x, y] = toScreen(d.x, d.y); dart(x, y); });
+    if (flying && !sc) { const k = flying.k, [tx, ty] = toScreen(flying.to.x, flying.to.y), x = flying.from[0] + (tx - flying.from[0]) * k, y = flying.from[1] + (ty - flying.from[1]) * k - Math.sin(k * Math.PI) * 40; dart(x, y, 1.8 - k * 0.8); }
     if (ring > 0 && s.darts.length) { const d = s.darts[s.darts.length - 1], [x, y] = toScreen(d.x, d.y); c.strokeStyle = `rgba(255,226,122,${ring})`; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 6 + (1 - ring) * 30, 0, 7); c.stroke(); }
     if (aim) { const [ax, ay] = aimNow(), [x, y] = toScreen(ax, ay); c.strokeStyle = "#FFE27A"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 9, 0, 7); c.moveTo(x - 15, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 15, y); c.moveTo(x, y - 15); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 15); c.stroke(); }
     // Score so far against the target.
@@ -57,6 +62,7 @@ export function start(api: Api): Handle {
   }
   function landed() {
     const d = flying!.to; flying = null; ring = 1; const [x, y] = toScreen(d.x, d.y), { label } = r.score(d.x, d.y);
+    sfx.crate(false);
     if (!d.points) { api.tone("thud", 0.7, 0.5); api.say("Miss", x, y - 24, 5); }
     else {
       const big = d.points >= 40; api.tone(big ? "sparkle" : "thud", big ? 1 + d.points / 120 : 1.4, 0.6); api.buzz(big ? 16 : 6);
@@ -85,7 +91,7 @@ export function start(api: Api): Handle {
   layout(); bar();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); sc?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || flying || aim) return null;
       // Treble 20 while there's a lot to make up, the bull for the last few points.

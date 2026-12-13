@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 (all games)
+
+Part three of the big overhaul: sport in 3D.
+- Crystal Bowl is now a real 3D bowling alley: a polished wooden lane with arrows and gutters, real pins that topple the way they were hit, a glossy swirled ball that turns as it rolls, and a camera that follows it down the lane. Fallen pins are swept away between balls.
+- Darts is now a real 3D board: pressed sisal, metal wires and numbers, a rubber surround in a wooden cabinet under a spotlight, and darts with steel tips, knurled barrels and coloured flights that fly in and stick out of the board.
+- Both play exactly as before; phones that can't draw 3D keep the flat versions.
+
 ## 1.2.0 (all games)
 
 Part two of the big overhaul: real 3D dice.
