@@ -3,6 +3,7 @@ import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix } from "../../art";
 import { Sprites, things } from "./art";
 import * as r from "./rules";
+import { BUILD, CHEST, load, save, TOP, UPGRADE } from "./store";
 import { drawPlace, places, wide } from "./town";
 
 interface Saved { v: 1; s: r.State; log: r.State[]; helped: boolean; saves: number }
@@ -24,13 +25,15 @@ function usable(v: any, L: r.Level): v is Saved {
 export function start(api: Api): Handle {
   const L = r.make(api.level, things.length, api.random), n = L.items.length, isNew = !usable(api.saved, L), gem = (i: number) => things[L.items[i].k][1];
   let { s, log, helped, saves }: Saved = isNew ? { v: 1, s: r.fresh(L), log: [], helped: false, saves: 0 } : structuredClone(api.saved);
-  const built = api.daily ? 0 : min(api.level - 1, 400);
+  const my = load(places.length), daily = api.daily;
+  // Levels cleared before stars came in count too: two stars each.
+  if (!daily && api.level - 1 > my.best) { const gain = (api.level - 1 - my.best) * 2; my.stars += gain; my.earned += gain; my.chests = Math.floor(my.earned / CHEST); my.best = api.level - 1; save(my); }
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
   const back = document.createElement("canvas"), b = back.getContext("2d")!;
 
   let d = 1, U = 300, fx = 0, fy = 0, band = 60, slot = 50, tray = { x: 0, y: 0, w: 0, h: 0 }, art = new Sprites(64), small = new Sprites(48);
-  let frame = 0, last = 0, time = 0, over = false, dead = false, hint = -1, chain = 0, merged = -9, flash = 0, flights = 0, dealt = !isNew || api.look.calm, rise = -1, warned = 0, order: number[] = [];
+  let panel = false, newest = -1, frozen = 0, frame = 0, last = 0, time = 0, over = false, dead = false, hint = -1, chain = 0, merged = -9, flash = 0, flights = 0, dealt = !isNew || api.look.calm, rise = -1, warned = 0, order: number[] = [];
   let line = [...s.tray], sets: Set3[] = [];
   const view: View[] = L.items.map(() => ({ x: 0, y: 0, z: 40, rot: 0, go: null, hop: 0 }));
 
@@ -66,7 +69,7 @@ export function start(api: Api): Handle {
     const S = api.look.scheme, W = api.width, H = api.height; b.setTransform(d, 0, 0, d, 0, 0); b.clearRect(0, 0, W, H);
     const sky = b.createLinearGradient(0, 0, 0, band); sky.addColorStop(0, S.light ? "#BFE3F2" : "#2B4A66"); sky.addColorStop(1, S.light ? "#EAF6F2" : "#41677A"); b.fillStyle = sky; b.fillRect(0, 0, W, band);
     b.fillStyle = S.light ? "#8CC084" : "#3E6B4A"; b.fillRect(0, band - 7, W, 7);
-    town(b, built, 1);
+    town(b, 1);
     // The table: a soft round tray with a rim.
     const x = fx - 6, y = fy - 6, w = U + 12, h = U * r.FIELD_H + 12, g = b.createRadialGradient(x + w / 2, y + h * 0.42, 10, x + w / 2, y + h / 2, max(w, h) * 0.7);
     g.addColorStop(0, S.light ? "#F7EEDD" : "#3A4F57"); g.addColorStop(1, S.light ? "#E3D2B4" : "#25343B");
@@ -74,15 +77,47 @@ export function start(api: Api): Handle {
     b.fillStyle = S.light ? "#B8A584" : S.panel; b.strokeStyle = S.light ? "#8F7F62" : S.line; b.lineWidth = 2.5; b.beginPath(); b.roundRect(tray.x, tray.y, tray.w, tray.h, 14); b.fill(); b.stroke();
     for (let j = 0; j < 7; j++) { b.fillStyle = S.light ? "rgba(0,0,0,.12)" : "rgba(0,0,0,.25)"; b.beginPath(); b.roundRect(tray.x + 6 + j * slot, tray.y + 6, slot - 2, slot - 2, 10); b.fill(); }
   }
-  /** The places built so far along the top, newest on the right. `up` lifts the newest from the ground. */
-  function town(g: CanvasRenderingContext2D, count: number, up: number) {
-    const W = api.width, h = band * 0.72, gap = h * 0.12, ground = band - 6; let x = W - 10, list: [number, number][] = [];
-    for (let i = count - 1; i >= 0; i--) { const w = wide(i) * h; if (x - w < 92 && list.length) break; list.push([i, x - w / 2]); x -= w + gap; }
-    const shift = list.length && x > 92 ? -(x - 92) / 2 : 0;
+  /** The town along the top, newest on the right; bigger levels stand taller. `up` lifts the newest from the ground. */
+  function town(g: CanvasRenderingContext2D, up: number) {
+    const W = api.width, h0 = band * 0.72, gap = h0 * 0.1, ground = band - 6, list: [number, number, number][] = [], built = my.town; let x = W - 104;
+    for (let j = built.length - 1; j >= 0; j--) { const [p, lvl] = built[j], h = h0 * (0.62 + lvl * 0.14), w = wide(p) * h; if (x - w < 92 && list.length) break; list.push([j, x - w / 2, h]); x -= w + gap; }
     g.save(); g.beginPath(); g.rect(0, 0, W, ground); g.clip();
-    for (const [i, at] of list) { const k = i === count - 1 ? up : 1; drawPlace(g, i, at + shift, ground + (1 - glide(k)) * h, h * (0.82 + ((i * 7) % 5) * 0.045)); }
+    for (const [j, at, h] of list) { const k = j === newest ? up : 1; drawPlace(g, built[j][0], at, ground + (1 - glide(k)) * h, h); }
     g.restore();
-    if (!count && !api.daily) { g.fillStyle = api.look.scheme.light ? "rgba(30,50,60,.55)" : "rgba(255,255,255,.6)"; g.font = "600 13px Figtree"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Clear a level to build your town", W / 2, band / 2 - 3); }
+    if (!built.length && !daily) { g.fillStyle = api.look.scheme.light ? "rgba(30,50,60,.6)" : "rgba(255,255,255,.65)"; g.font = "600 12px Figtree"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(my.stars ? "Tap here to build your town" : "Clear levels for stars to build a town", W / 2 - 6, band / 2 - 3); }
+  }
+  /** Stars to spend: a badge on the sky. */
+  function badge() {
+    if (daily) return; const W = api.width, bw = 92, bx = W - bw - 8, by = 6, pulse = my.stars && !api.look.calm ? sin(time * 4) * 0.06 : 0;
+    c.save(); c.translate(bx + bw / 2, by + 14); c.scale(1 + pulse, 1 + pulse); c.fillStyle = my.stars ? "#F2B33A" : "rgba(20,30,40,.6)"; c.beginPath(); c.roundRect(-bw / 2, -14, bw, 28, 14); c.fill();
+    c.fillStyle = my.stars ? "#3A2A08" : "#fff"; c.font = "800 13px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`★ ${my.stars}  Build`, 0, 1); c.restore();
+  }
+  function panelBoxes() {
+    const W = api.width, H = api.height, w = min(W - 20, 420), x = (W - w) / 2, rows = 10, rowH = 36, h = 80 + rows * rowH, y = max(8, (H - h) / 2), colW = (w - 24) / 3;
+    return { card: { x, y, w, h }, close: { x: x + w - 44, y: y + 8, w: 36, h: 36 }, items: places.map(([name], k) => ({ k, name, x: x + 12 + (k % 3) * colW, y: y + 66 + floor(k / 3) * rowH, w: colW - 6, h: rowH - 6 })) };
+  }
+  const levelOf = (k: number) => my.town.find((t) => t[0] === k)?.[1] ?? 0;
+  const costOf = (k: number) => (levelOf(k) ? UPGRADE : BUILD);
+  function drawPanel() {
+    const S = api.look.scheme, q = panelBoxes();
+    c.fillStyle = "rgba(0,0,0,.5)"; c.fillRect(0, 0, api.width, api.height);
+    c.fillStyle = S.panel; c.strokeStyle = S.line; c.lineWidth = 2; c.beginPath(); c.roundRect(q.card.x, q.card.y, q.card.w, q.card.h, 18); c.fill(); c.stroke();
+    c.textAlign = "left"; c.textBaseline = "middle"; c.fillStyle = S.text; c.font = "800 20px Figtree"; c.fillText("Your town", q.card.x + 16, q.card.y + 24);
+    c.fillStyle = "#F2B33A"; c.font = "800 14px Figtree"; c.fillText(`★ ${my.stars} to spend · build ★${BUILD}, upgrade ★${UPGRADE}`, q.card.x + 16, q.card.y + 46);
+    c.fillStyle = S.soft; c.font = "800 22px Figtree"; c.textAlign = "center"; c.fillText("×", q.close.x + 18, q.close.y + 18);
+    for (const it of q.items) {
+      const lvl = levelOf(it.k), top = lvl >= TOP, can = !top && my.stars >= costOf(it.k);
+      c.fillStyle = top ? "rgba(79,195,106,.18)" : can ? "rgba(242,179,58,.22)" : S.light ? "rgba(0,0,0,.05)" : "rgba(255,255,255,.05)"; c.beginPath(); c.roundRect(it.x, it.y, it.w, it.h, 8); c.fill();
+      c.fillStyle = top ? "#4FC36A" : can ? S.text : S.soft; c.font = "700 11px Figtree"; c.textAlign = "left"; c.fillText(it.name, it.x + 6, it.y + it.h / 2 - 5);
+      c.font = "600 10px Figtree"; c.fillStyle = top ? "#4FC36A" : "#F2B33A"; c.fillText(top ? "Finished ✓" : lvl ? `Level ${lvl} · up ★${UPGRADE}` : `Build ★${BUILD}`, it.x + 6, it.y + it.h / 2 + 8);
+    }
+  }
+  function buildPlace(k: number) {
+    const lvl = levelOf(k), cost = costOf(k); if (lvl >= TOP || my.stars < cost) { api.sound("blocked", 0.5); return; }
+    my.stars -= cost; if (lvl) my.town = my.town.map((t) => (t[0] === k ? [k, lvl + 1] : t)); else my.town.push([k, 1]);
+    // What changed moves to the right end, where it can be seen rising.
+    const at = my.town.findIndex((t) => t[0] === k), [t] = my.town.splice(at, 1); my.town.push(t); newest = my.town.length - 1; rise = 0; panel = false;
+    save(my); paintBack(); api.tone("sparkle", 1, 0.8); api.chime(8); api.buzz(20); api.say(lvl ? `${places[k][0]}: level ${lvl + 1}` : `Built: ${places[k][0]}`, api.width / 2, band + 26, 4); wake();
   }
 
   function drawItem(i: number, scale = 1, sprites = art) {
@@ -93,14 +128,15 @@ export function start(api: Api): Handle {
   function draw() {
     const W = api.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height); c.drawImage(back, 0, 0);
     c.setTransform(d, 0, 0, d, 0, 0);
-    if (rise >= 0) { const S = api.look.scheme, sky = c.createLinearGradient(0, 0, 0, band); sky.addColorStop(0, S.light ? "#BFE3F2" : "#2B4A66"); sky.addColorStop(1, S.light ? "#EAF6F2" : "#41677A"); c.fillStyle = sky; c.fillRect(0, 0, W, band - 7); town(c, built + 1, min(1, rise)); }
+    if (rise >= 0) { const S = api.look.scheme, sky = c.createLinearGradient(0, 0, 0, band); sky.addColorStop(0, S.light ? "#BFE3F2" : "#2B4A66"); sky.addColorStop(1, S.light ? "#EAF6F2" : "#41677A"); c.fillStyle = sky; c.fillRect(0, 0, W, band - 7); town(c, min(1, rise)); }
+    badge();
     // Time running low: the tray and clock glow.
     const left = L.time + s.extra - s.used, heat = s.tray.length >= 6 ? 1 : s.tray.length === 5 ? 0.5 : 0, hurry = !over && dealt && left < 15 ? 0.5 + 0.5 * sin(time * 8) : 0;
     if (heat || flash > 0) { c.strokeStyle = flash > 0 ? "#FFE08A" : "#F0705A"; c.globalAlpha = flash > 0 ? flash : heat; c.lineWidth = 4; c.beginPath(); c.roundRect(tray.x, tray.y, tray.w, tray.h, 14); c.stroke(); c.globalAlpha = 1; }
     // The clock sits on the sky.
     const cw = 74, cx = 10, cy = band - 6 - 32;
-    c.fillStyle = hurry ? mix("#1E2430", "#E0384E", hurry) : "rgba(20,30,40,.72)"; c.beginPath(); c.roundRect(cx, cy, cw, 26, 13); c.fill();
-    c.fillStyle = "#fff"; c.font = "700 15px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`⏱ ${clock(left)}`, cx + cw / 2, cy + 14);
+    c.fillStyle = frozen > 0 ? "#3E8FD8" : hurry ? mix("#1E2430", "#E0384E", hurry) : "rgba(20,30,40,.72)"; c.beginPath(); c.roundRect(cx, cy, cw, 26, 13); c.fill();
+    c.fillStyle = "#fff"; c.font = "700 15px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${frozen > 0 ? "❄" : "⏱"} ${clock(left)}`, cx + cw / 2, cy + 14);
     // The heap, lowest first, each with a soft shadow below.
     const flying: number[] = [], inLine = new Set(line), sh = art.shadow();
     for (const i of order) { if (inLine.has(i)) continue; const v = view[i]; if (v.go?.arc) { flying.push(i); continue; } c.globalAlpha = 0.38; c.drawImage(sh, v.x - v.z * 0.5 + v.z * 0.05, v.y - v.z * 0.44 + v.z * 0.1, v.z * 1.02, v.z * 1.02); c.globalAlpha = 1; drawItem(i); }
@@ -110,13 +146,15 @@ export function start(api: Api): Handle {
       for (const i of [q.ids[0], q.ids[2], q.ids[1]]) { const v = view[i], x = v.x, y = v.y; v.x += (a.x - x) * k; v.y += (a.y - y) * k - sin(e * PI * 0.5) * v.z * 0.25; drawItem(i, 1 + e * 0.2, small); v.x = x; v.y = y; }
     }
     for (const i of flying) { const v = view[i]; c.globalAlpha = 0.25; c.drawImage(sh, v.x - v.z * 0.4, v.y + v.z * 0.1, v.z * 0.8, v.z * 0.8); c.globalAlpha = 1; drawItem(i); }
+    if (frozen > 0) { c.strokeStyle = `rgba(140,200,255,${0.5 + 0.2 * sin(time * 3)})`; c.lineWidth = 6; c.beginPath(); c.roundRect(fx - 6, fy - 6, U + 12, U * r.FIELD_H + 12, 26); c.stroke(); }
+    if (panel) drawPanel();
   }
 
   // ---- time -----------------------------------------------------------------------------------
 
   const busy = () => sets.length > 0 || view.some((v) => v.go);
   function wake() { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(step); } }
-  const moving = () => busy() || flash > 0 || (rise >= 0 && rise < 1.2) || (hint >= 0 && !api.look.calm) || view.some((v) => v.hop > 0);
+  const moving = () => busy() || flash > 0 || (rise >= 0 && rise < 1.2) || panel || (hint >= 0 && !api.look.calm) || view.some((v) => v.hop > 0);
 
   function step(now: number) {
     const dt = min(0.04, max(0, now - last) / 1000); last = now; frame = 0;
@@ -130,14 +168,15 @@ export function start(api: Api): Handle {
     });
     for (const q of sets) if (q.t > 0 || q.ids.every((i) => !view[i].go)) { q.t += dt; if (q.t >= JOIN) merge(q); }
     sets = sets.filter((q) => q.t < JOIN);
-    if (rise >= 0) rise += dt / 0.9;
+    if (rise >= 0) { rise += dt / 0.9; if (rise >= 1.2) { rise = -1; paintBack(); } }
     if (!dealt && !view.some((v) => v.go)) dealt = true;
     if (!busy()) still();
     draw(); if (moving() && !frame) frame = requestAnimationFrame(step);
   }
   /** The clock: counts while the game is on screen and the heap has landed. */
   const ticker = window.setInterval(() => {
-    if (dead || api.paused || over || !dealt) return;
+    if (dead || api.paused || over || !dealt || panel) return;
+    if (frozen > 0) { frozen -= 0.25; if (frozen <= 0) { api.tone("pop", 0.8, 0.5); bar(); } wake(); return; }
     s.used += 0.25; const left = L.time + s.extra - s.used;
     if (left <= 10 && left > 0 && Math.abs(left - Math.round(left)) < 0.01) { api.tone("click", left <= 5 ? 1.5 : 1.2, 0.35); if (left === 10 && warned < 1) { warned = 1; api.say("10 seconds!", api.width / 2, band + 30, 2); } }
     bar();
@@ -156,7 +195,13 @@ export function start(api: Api): Handle {
     if (over) return;
     if (r.won(L, s)) {
       over = true; api.sound("surge", 0.7); keep();
-      if (!api.daily && !api.look.calm) { rise = 0; window.setTimeout(() => { if (!dead) api.say(`New in your town: ${places[built % places.length][0]}`, api.width / 2, band + 26, 4); }, 300); }
+      if (!daily && api.level > my.best) {
+        // Stars for a new level: three when quick, two when steady, one otherwise. A chest for every ten.
+        const got = s.used <= L.time * 0.5 ? 3 : s.used <= L.time * 0.75 ? 2 : 1; my.best = api.level; my.stars += got; my.earned += got;
+        window.setTimeout(() => { if (!dead) api.say(`★ +${got} star${got > 1 ? "s" : ""}: build your town!`, api.width / 2, band + 26, 4); }, 300);
+        if (floor(my.earned / CHEST) > my.chests) { my.chests = floor(my.earned / CHEST); my.freeze++; window.setTimeout(() => { if (dead) return; api.say("Star chest: +1 Freeze and gems", api.width / 2, fy + U * 0.5, 7); api.reward(4, 6, api.width / 2, fy + U * 0.5); }, 900); }
+        save(my);
+      }
       for (let k = 0; k < (api.look.calm ? 1 : 6); k++) window.setTimeout(() => { if (dead) return; api.chime(5 + k); api.burst(tray.x + 5 + slot * (k + 1), tray.y + slot / 2, (k * 3) % 8, 1); }, k * 80);
       const used = s.used;
       window.setTimeout(() => { if (!dead) api.end({ won: true, perfect: !helped && !saves && used <= L.time * 0.75, figures: [["Time", clock(used)], ["Trios", `${n / 3}`]] }); }, 1300);
@@ -174,7 +219,9 @@ export function start(api: Api): Handle {
   const keep = () => api.save(structuredClone({ v: 1, s, log, helped, saves }));
   /** Moves one thing in the rules and starts it flying. */
   function lift(i: number, wait = 0) {
-    const [next, set] = r.take(L, s, i), k = L.items[i].k; s = next;
+    const was = s.at.slice(i * 3, i * 3 + 3), [next, set] = r.take(L, s, i), k = L.items[i].k; s = next;
+    // What lay on it slides into the gap.
+    { const [t, moved] = r.sink(L, s, i, was[0], was[1], was[2]); s = t; for (const j of moved) send(j, 0.28, 0, 0.08); }
     const gone = new Set(sets.flatMap((q) => q.ids)); let at = line.length; line.forEach((t, j) => { if (L.items[t].k === k && !gone.has(t)) at = j + 1; }); line.splice(at, 0, i);
     if (set.length) sets.push({ ids: line.filter((t) => set.includes(t)), t: 0 });
     tidy(); const v = view[i]; v.go = { x: v.x, y: v.y, z: v.z, rot: v.rot, t: -wait, d: api.look.calm ? 0.1 : 0.3, arc: slot * (0.9 + 0.2 * (flights++ % 3)) };
@@ -192,6 +239,7 @@ export function start(api: Api): Handle {
     api.tools([
       { icon: "undo", label: "Undo", off: !log.length, act: () => { if (over || !log.length) return; const was = s; s = { ...log.at(-1)!, used: was.used, extra: was.extra }; log = log.slice(0, -1); helped = true; hint = -1; sets = []; line = [...s.tray]; sortHeap(); view.forEach((_, i) => { if (home(i)) send(i, 0.24, 0); }); api.sound("undo"); keep(); bar(); wake(); } },
       { icon: "shuffle", label: "Stir", act: () => { if (over || sets.length) return; log = [...log, s].slice(-10); s = r.stir(L, s, api.level * 131 + log.length * 17 + floor(s.used)); helped = true; hint = -1; sortHeap(); order.forEach((i, j) => send(i, 0.45, U * 0.15, j * 0.004)); api.sound("shuffle"); keep(); bar(); wake(); } },
+      { icon: "bolt", label: `Freeze ${my.freeze}`, off: !my.freeze || frozen > 0 || over, act: () => { if (over || frozen > 0 || !my.freeze || !dealt) return; my.freeze--; save(my); frozen = 10; helped = true; api.tone("sparkle", 0.7, 0.7); api.say("Clock frozen for 10 seconds", api.width / 2, band + 26, 6); bar(); wake(); } },
       { icon: "hint", label: "Hint", act: () => { if (over) return; const i = r.best(L, s); if (i === null) return; hint = i; api.sound("hint"); api.hinted(); wake(); } },
     ]);
   }
@@ -199,8 +247,12 @@ export function start(api: Api): Handle {
   // ---- touch ----------------------------------------------------------------------------------
 
   function down(e: PointerEvent) {
+    const q = canvas.getBoundingClientRect(), px = e.clientX - q.x, py = e.clientY - q.y;
+    const inside = (b: { x: number; y: number; w: number; h: number }) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+    if (panel) { const p = panelBoxes(); if (inside(p.close) || !inside(p.card)) { panel = false; wake(); return; } for (const it of p.items) if (inside(it)) buildPlace(it.k); return; }
+    if (py < band && !daily && !busy()) { panel = true; api.sound("select", 0.6); wake(); return; }
     if (over || !dealt) return;
-    const q = canvas.getBoundingClientRect(), x = (e.clientX - q.x - fx) / U, y = (e.clientY - q.y - fy) / U;
+    const x = (px - fx) / U, y = (py - fy) / U;
     const i = r.top(L, s, x, y, 0.01); if (i < 0 || r.full(s)) return;
     tap(i);
   }
@@ -214,6 +266,7 @@ export function start(api: Api): Handle {
     destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(frame); clearInterval(ticker); canvas.remove(); },
     resize: () => layout(), relook: () => { paintBack(); wake(); },
     demo(): Gesture | null {
+      if (panel) { const p = panelBoxes().close; return [[p.x + p.w / 2, p.y + p.h / 2]]; }
       if (over || !dealt || r.won(L, s) || r.full(s) || sets.some((q) => q.t > 0)) return null;
       const i = r.best(L, s); if (i === null) return null; const p = r.reach(L, s, i); if (!p) return null;
       return [[fx + p[0] * U, fy + p[1] * U]];

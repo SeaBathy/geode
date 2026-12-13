@@ -53,6 +53,17 @@ export function rescue(L: Level, s: State, seed: number): [State, number[]] {
   out.forEach((i, j) => { at[i * 3] = 0.3 + j * 0.2 + (r() - 0.5) * 0.06; at[i * 3 + 1] = FIELD_H * (0.45 + (r() - 0.5) * 0.2); at[i * 3 + 2] = h += 1; });
   return [{ ...s, tray: s.tray.filter((t) => !out.includes(t)), at }, out];
 }
+/** When something is taken out, what lay on it slides down into the gap a little. */
+export function sink(L: Level, s: State, i: number, x: number, y: number, z: number): [State, number[]] {
+  const at = [...s.at], moved: number[] = [], ri = L.items[i].r;
+  for (const j of heap(L, s)) {
+    if (at[j * 3 + 2] <= z) continue;
+    const dx = x - at[j * 3], dy = y - at[j * 3 + 1], dist = Math.hypot(dx, dy), reach = ri + L.items[j].r;
+    if (dist >= reach * 0.95 || dist < 1e-4) continue;
+    const f = 0.32 * (1 - dist / reach); at[j * 3] += dx * f; at[j * 3 + 1] += dy * f; moved.push(j);
+  }
+  return [{ ...s, at }, moved];
+}
 /** Gives the heap a stir: everything is laid out afresh, with things that match the tray brought to the top. */
 export function stir(L: Level, s: State, seed: number): State {
   const r = rng(seed), list = heap(L, s), want = new Set(s.tray.map((t) => L.items[t].k)), at = [...s.at];
@@ -94,7 +105,7 @@ export function greedy(L: Level, s0 = fresh(L)): boolean {
 // ---- making levels --------------------------------------------------------------------------
 
 /** Sets of three in level n: a handful at first, a big heap after fifty. */
-export function sets(n: number) { return n <= 1 ? 6 : n <= 6 ? 6 + n * 2 : Math.min(46, 18 + Math.floor((n - 6) * 0.6)); }
+export function sets(n: number) { return n <= 1 ? 6 : n <= 6 ? 6 + n * 2 : Math.min(62, 18 + Math.floor((n - 6) * 0.75)); }
 
 /** Lays items out, the first of the order lowest. Middle of the field gets the most. */
 function place(L: Level, order: number[], r: () => number): number[] {
@@ -121,6 +132,6 @@ export function make(n: number, kindCount: number, random: () => number): Level 
     const order = depth.sort((a, b) => a[1] - b[1]).map(([i]) => i), placed = place({ items, kinds: use, time, start: [] }, order, random), start = Array(N * 3).fill(0);
     order.forEach((i, j) => { start[i * 3] = placed[j * 3]; start[i * 3 + 1] = placed[j * 3 + 1]; start[i * 3 + 2] = placed[j * 3 + 2]; });
     const L: Level = { items, kinds: use, time, start };
-    if (attempt >= 12 || greedy(L)) return L;
+    if (attempt >= 12 || N > 120 || greedy(L)) return L;
   }
 }

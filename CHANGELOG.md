@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.3 (all games)
+
+Gem Manor now plays like the big match-3 manor games:
+- Pick boosters before a level: a rocket, a bomb or a rainbow orb on the board from the start.
+- Boosters during a level that cost no move: hammer, row arrow, column arrow and shuffle.
+- New goals: chains that hold gems still, and grass that spreads with every match that touches it.
+- A hard level every tenth level.
+- Stars: each new level cleared earns one. Tap the manor to choose which piece to restore with them.
+- A chest every five levels with two more boosters.
+
+Trinket Heap now plays like the big 3D triple-match games:
+- Things that lay on what you take slide down into the gap.
+- Bigger heaps, up to 186 things on later levels.
+- Freeze stops the clock for ten seconds.
+- Up to three stars a level, more for a quick clear, and a star chest every ten stars.
+- Tap the sky to build and upgrade your town with stars: 30 places, each up to level 3.
+
 ## 1.1.2 (all games)
 
 Two new games, 117 in all:

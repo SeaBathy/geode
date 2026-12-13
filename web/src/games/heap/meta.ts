@@ -2,7 +2,7 @@ import type { Meta } from "../../arcade/types";
 
 export const meta: Meta = {
   id: "heap", title: "Trinket Heap", category: "match", blurb: "Spot three alike in the pile, beat the clock", mode: "levels", hints: [2, 5], limits: { undo: 3, shuffle: 2 },
-  how: ["A heap of things lies on the table. Tap anything you can see and it goes to the tray.", "Three alike in the tray are cleared. Clear the whole heap before the clock runs out.", "The tray holds seven. If it fills up, you are stuck.", "Stir brings hidden things to the top. The magnet finishes a set for you.", "Every level you clear builds one more place in your town along the top."],
+  how: ["A heap of things lies on the table. Tap anything you can see and it goes to the tray; what lay on it slides down.", "Three alike in the tray are cleared. Clear the whole heap before the clock runs out.", "The tray holds seven. If it fills up, you are stuck. Stir brings hidden things to the top, Freeze stops the clock for ten seconds, and the magnet finishes a set.", "Each new level cleared earns up to three stars, more for a quick clear. Every ten stars open a chest.", "Tap the sky at the top to spend stars building and upgrading your town."],
   icon(c) {
     const g = c.createLinearGradient(0, 0, 0, 100); g.addColorStop(0, "#BFE3F2"); g.addColorStop(0.3, "#EAF6F2"); g.addColorStop(0.3, "#E9D9BA"); g.addColorStop(1, "#D3BD94"); c.fillStyle = g; c.fillRect(0, 0, 100, 100);
     c.fillStyle = "#F2D6A2"; c.fillRect(12, 14, 14, 14); c.fillStyle = "#C2483C"; c.beginPath(); c.moveTo(10, 14); c.lineTo(19, 6); c.lineTo(28, 14); c.fill();

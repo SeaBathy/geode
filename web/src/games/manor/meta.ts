@@ -2,8 +2,8 @@ import type { Meta } from "../../arcade/types";
 import { drawGem } from "../../art";
 
 export const meta: Meta = {
-  id: "manor", title: "Gem Manor", category: "match", blurb: "Match gems, fire rockets, rebuild the manor", mode: "levels", hints: [2, 5], limits: { undo: 3, shuffle: 2 },
-  how: ["Swipe a gem to swap it with its neighbour. Three or more alike in a row or column burst.", "Four in a line make a rocket. A square of four makes a pinwheel that flies to whatever is needed. An L or T makes a bomb. Five in a line make a rainbow orb.", "Tap a special piece to set it off, or swap two together for something bigger.", "Reach the goals at the top before the moves run out: collect gems, break crates beside matches, or clear the lawn under gems.", "Every level cleared rebuilds a piece of the manor along the top. Moves left over turn into rockets."],
+  id: "manor", title: "Gem Manor", category: "match", blurb: "Match gems, fire rockets, rebuild the manor", mode: "levels", hints: [2, 5], limits: { undo: 3 },
+  how: ["Swipe a gem to swap it with its neighbour. Three or more alike in a row or column burst.", "Four in a line make a rocket, a square of four makes a pinwheel that flies to whatever is needed, an L or T makes a bomb, and five in a line make a rainbow orb. Tap one to set it off, or swap two together for something bigger.", "Reach the goals at the top before the moves run out: collect gems, break crates and chains, lift the rugs, or spread the grass with matches that touch it. Every tenth level is a hard level.", "Pick rockets, bombs or a rainbow orb to start a level with, and use the hammer, row and column arrows and shuffle any time. A chest every five levels brings more.", "Each new level cleared earns a star. Tap the manor at the top to spend stars restoring it, piece by piece."],
   icon(c) {
     const g = c.createLinearGradient(0, 0, 0, 100); g.addColorStop(0, "#3A5A8C"); g.addColorStop(1, "#22304A"); c.fillStyle = g; c.fillRect(0, 0, 100, 100);
     c.fillStyle = "#E8DCC4"; c.fillRect(24, 22, 52, 26); c.fillStyle = "#B23A48"; c.beginPath(); c.moveTo(20, 22); c.lineTo(50, 6); c.lineTo(80, 22); c.fill();

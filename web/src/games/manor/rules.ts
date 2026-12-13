@@ -3,8 +3,8 @@
 
 export const EMPTY = -1, VOID = -2, BOX = -3;
 export const PLAIN = 0, ROW = 1, COL = 2, BOMB = 3, DART = 4, PRISM = 5;
-/** Goals: gem colours 0-5, then boxes and lawn. */
-export const BOXES = 6, LAWN = 7;
+/** Goals: gem colours 0-5, then boxes, lawn to clear, chains to break and grass to spread. */
+export const BOXES = 6, LAWN = 7, CHAINS = 8, GRASS = 9, GOALS = 10;
 export const kind = (p: number) => (p < 0 ? -1 : p >> 3), colour = (p: number) => (p < 0 || p >> 3 === PRISM ? -1 : p & 7);
 export const isGem = (p: number) => p >= 0;
 const make = (c: number, k: number) => c + 8 * k;
@@ -17,12 +17,18 @@ export interface Level {
   /** Box layers (1-3) at the start. */
   boxes: number[];
   lawn: number[];
+  /** Gems held in place by a chain at the start. */
+  chains: number[];
+  /** Cells with grass at the start; matches spread it. */
+  grass: number[];
   goals: [what: number, n: number][];
   moves: number;
+  /** A tougher level, every tenth. */
+  hard: boolean;
 }
-export interface State { p: number[]; box: number[]; lawn: number[]; /** By goal: colours 0-5, BOXES, LAWN. */ need: number[]; moves: number; seed: number }
+export interface State { p: number[]; box: number[]; lawn: number[]; chain: number[]; grass: number[]; /** By goal: colours 0-5, BOXES, LAWN, CHAINS, GRASS. */ need: number[]; moves: number; seed: number }
 
-export function clone(s: State): State { return { p: [...s.p], box: [...s.box], lawn: [...s.lawn], need: [...s.need], moves: s.moves, seed: s.seed }; }
+export function clone(s: State): State { return { p: [...s.p], box: [...s.box], lawn: [...s.lawn], chain: [...s.chain], grass: [...s.grass], need: [...s.need], moves: s.moves, seed: s.seed }; }
 /** The state carries its own generator, so an undone or reloaded move falls out the same way again. */
 function rand(s: State) { s.seed = (s.seed + 0x9e3779b9) | 0; let t = s.seed ^ (s.seed >>> 16); t = Math.imul(t, 0x21f0aaad); t ^= t >>> 15; t = Math.imul(t, 0x735a2d97); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; }
 export const won = (s: State) => s.need.every((n) => n <= 0);
@@ -48,8 +54,8 @@ export function level(n: number, random: () => number, table: number[]): Level {
   const w = e <= 3 ? 7 : 8, h = e <= 3 ? 7 : e <= 10 ? 8 : 9, cells = shape(w, h, e < 6 ? 0 : [0, 1, 2, 3, 4, 5][e % 6]);
   const count = e > 30 && e % 10 === 0 ? 6 : 5, bag = [0, 1, 2, 3, 4, 5];
   for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-  const L: Level = { w, h, cells, colours: bag.slice(0, count), boxes: Array(w * h).fill(0), lawn: Array(w * h).fill(0), goals: [], moves: table[e - 1] ?? 30 };
-  const hard = Math.min(1, e / 100), type = e === 1 ? 0 : [0, 1, 2, 1, 3, 2][e % 6];
+  const L: Level = { w, h, cells, colours: bag.slice(0, count), boxes: Array(w * h).fill(0), lawn: Array(w * h).fill(0), chains: Array(w * h).fill(0), grass: Array(w * h).fill(0), goals: [], moves: table[e - 1] ?? 30, hard: e % 10 === 0 };
+  const hard = Math.min(1, e / 100 + (L.hard ? 0.25 : 0)), type = e === 1 ? 0 : e < 8 ? [0, 1, 2, 1, 3, 2][e % 6] : [0, 1, 2, 5, 1, 4, 3, 5][e % 8];
   const inside = (i: number) => cells[i] === 1;
   // Boxes in mirrored pairs, in the lower half where gems pile on them.
   const boxes = (want: number, thick: number) => {
@@ -64,19 +70,35 @@ export function level(n: number, random: () => number, table: number[]): Level {
     spots.sort((a, b) => a[0] - b[0]);
     for (const [, i] of spots) { if (want <= 0) break; const x = i % w, j = i - x + (w - 1 - x); L.lawn[i] = L.lawn[j] = 1; want -= i === j ? 1 : 2; }
   };
-  if (type === 0) { const kinds = e === 1 ? 1 : e < 10 ? 2 : 3, each = e === 1 ? 30 : Math.round(26 + e * 0.4 + hard * 16); L.goals = L.colours.slice(0, kinds).map((c, i) => [c, each - i * 2]); }
+  // Chains in mirrored pairs anywhere a gem lies.
+  const chains = (want: number) => {
+    const spots: [number, number][] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < Math.ceil(w / 2); x++) { const i = y * w + x; if (inside(i) && !L.boxes[i]) spots.push([random(), i]); }
+    spots.sort((a, b) => a[0] - b[0]);
+    for (const [, i] of spots) { if (want <= 0) break; const x = i % w, j = i - x + (w - 1 - x); L.chains[i] = L.chains[j] = 1; want -= i === j ? 1 : 2; }
+  };
+  if (type === 4) { chains(Math.round(8 + hard * 12)); L.goals = [[CHAINS, L.chains.filter(Boolean).length]]; if (e > 15) boxes(4, 0.3); }
+  else if (type === 5) {
+    // Grass starts in one or two patches and has to be spread over every free cell.
+    for (const x of [0, Math.floor(w / 2), w - 1]) { const i = (h - 1) * w + x; for (const j of [i, i - w, x ? i - 1 : i + 1]) if (inside(j)) L.grass[j] = 1; }
+    if (e > 20) boxes(Math.round(4 + hard * 6), 0.3);
+    L.goals = [[GRASS, Math.min(cells.filter((c, i) => c && !L.boxes[i] && !L.grass[i]).length, Math.round(26 + hard * 16))]];
+  }
+  else if (type === 0) { const kinds = e === 1 ? 1 : e < 10 ? 2 : 3, each = e === 1 ? 30 : Math.round(26 + e * 0.4 + hard * 16); L.goals = L.colours.slice(0, kinds).map((c, i) => [c, each - i * 2]); }
   else if (type === 1) { boxes(Math.round(14 + hard * 14), Math.min(0.8, 0.15 + e / 60)); L.goals = [[BOXES, L.boxes.filter(Boolean).length]]; }
   else if (type === 2) { lawn(Math.round(18 + hard * 14)); L.goals = [[LAWN, L.lawn.filter(Boolean).length]]; }
   else { boxes(Math.round(10 + hard * 8), Math.min(0.6, 0.1 + e / 80)); lawn(Math.round(14 + hard * 10)); L.goals = [[BOXES, L.boxes.filter(Boolean).length], [LAWN, L.lawn.filter(Boolean).length]]; }
   if (type === 2 && e > 20) { boxes(4, 0.3); }
+  if (L.hard && type !== 4) chains(6);
+  if (L.hard) L.goals.push(...(L.chains.some(Boolean) && !L.goals.some((g) => g[0] === CHAINS) ? [[CHAINS, L.chains.filter(Boolean).length] as [number, number]] : []));
   if (type === 0 && e > 12) { boxes(Math.round(4 + hard * 6), hard * 0.4); }
   return L;
 }
 
 /** What is still wanted, by goal: colours 0-5, BOXES and LAWN. */
-export function needOf(L: Level) { const n = Array(8).fill(0); for (const [k, v] of L.goals) n[k] = v; return n; }
+export function needOf(L: Level) { const n = Array(GOALS).fill(0); for (const [k, v] of L.goals) n[k] = v; return n; }
 export function deal(L: Level, random: () => number): State {
-  const s: State = { p: [], box: [...L.boxes], lawn: [...L.lawn], need: needOf(L), moves: L.moves, seed: Math.floor(random() * 2 ** 31) };
+  const s: State = { p: [], box: [...L.boxes], lawn: [...L.lawn], chain: [...L.chains], grass: [...L.grass], need: needOf(L), moves: L.moves, seed: Math.floor(random() * 2 ** 31) };
   do {
     s.p = L.cells.map((c, i) => (!c ? VOID : L.boxes[i] ? BOX : EMPTY));
     for (let i = 0; i < s.p.length; i++) if (s.p[i] === EMPTY) { const x = i % L.w; do s.p[i] = L.colours[Math.floor(random() * L.colours.length)]; while ((x > 1 && s.p[i - 1] === s.p[i] && s.p[i - 2] === s.p[i]) || (i >= 2 * L.w && s.p[i - L.w] === s.p[i] && s.p[i - 2 * L.w] === s.p[i]) || square(L, s.p, i)); }
@@ -110,26 +132,33 @@ function groups(L: Level, p: number[]): Group[] {
 /** Something to show: a line, a blast, a dart's flight or a colour wipe. */
 export interface Fx { k: "row" | "col" | "bomb" | "dart" | "prism"; i: number; to: number; r: number }
 /** One step of a move: what went, what was made, and then where everything fell from. */
-export interface Step { gone: [cell: number, was: number, delay: number][]; made: [cell: number, p: number][]; boxes: [cell: number, left: number][]; lawn: number[]; fx: Fx[]; fall: [cell: number, fromX: number, fromY: number][]; /** The board once it has fallen. */ after: number[] }
+export interface Step { gone: [cell: number, was: number, delay: number][]; made: [cell: number, p: number][]; boxes: [cell: number, left: number][]; lawn: number[]; chains: number[]; grass: number[]; fx: Fx[]; fall: [cell: number, fromX: number, fromY: number][]; /** The board once it has fallen. */ after: number[] }
 
 /** Clears cells, sets off special gems in them, knocks boxes. Fills `st`. */
-function blowUp(L: Level, s: State, st: Step, start: [cell: number, delay: number][], keep = new Set<number>()) {
-  const { w, h } = L, when = new Map<number, number>(), knocked = new Map<number, number>(), queue: [number, number][] = [];
-  const hit = (i: number, t: number) => {
+function blowUp(L: Level, s: State, st: Step, start: [cell: number, delay: number, grass?: boolean][], keep = new Set<number>()) {
+  const { w, h } = L, when = new Map<number, number>(), knocked = new Map<number, number>(), freed = new Set<number>(), green = new Set<number>(), queue: [number, number, boolean][] = [];
+  const hit = (i: number, t: number, g = false) => {
     if (i < 0 || i >= w * h || s.p[i] === VOID) return;
     if (s.p[i] === BOX) { if (!knocked.has(i)) knocked.set(i, t); return; }
-    if (s.p[i] < 0 || keep.has(i)) return; const o = when.get(i); if (o !== undefined && o <= t) return; when.set(i, t); queue.push([i, t]);
+    if (s.p[i] < 0) return;
+    if (g) green.add(i);
+    // A chain breaks first; the gem it held stays.
+    if (s.chain[i]) { freed.add(i); return; }
+    if (keep.has(i)) return; const o = when.get(i); if (o !== undefined && o <= t) return; when.set(i, t); queue.push([i, t, g]);
   };
-  for (const [i, t] of start) hit(i, t);
-  // Special gems that go off set off what is around them, in turn.
+  for (const [i, t, g] of start) hit(i, t, g ?? !!s.grass[i]);
+  // Special gems that go off set off what is around them, in turn. Those set off on grass spread it.
   for (let q = 0; q < queue.length; q++) {
-    const [i, t] = queue[q], p = s.p[i], k = kind(p), x = i % w, y = Math.floor(i / w);
-    if (k === ROW) { st.fx.push({ k: "row", i, to: i, r: 0 }); for (let u = 0; u < w; u++) hit(y * w + u, t + Math.abs(u - x) * 0.03); }
-    else if (k === COL) { st.fx.push({ k: "col", i, to: i, r: 0 }); for (let v = 0; v < h; v++) hit(v * w + x, t + Math.abs(v - y) * 0.03); }
-    else if (k === BOMB) { st.fx.push({ k: "bomb", i, to: i, r: 2 }); area(L, i, 2, (j, d) => hit(j, t + d * 0.05)); }
-    else if (k === DART) { st.fx.push({ k: "dart", i, to: i, r: 0 }); for (const j of [i - 1, i + 1, i - w, i + w]) if (Math.abs((j % w) - x) + Math.abs(Math.floor(j / w) - y) === 1) hit(j, t + 0.05); const to = target(L, s, new Set(when.keys())); if (to >= 0) { st.fx.push({ k: "dart", i, to, r: 1 }); hit(to, t + 0.45); } }
-    else if (k === PRISM) { const c = most(L, s); st.fx.push({ k: "prism", i, to: i, r: c }); s.p.forEach((o, j) => { if (colour(o) === c) hit(j, t + 0.2 + Math.hypot((j % w) - x, Math.floor(j / w) - y) * 0.03); }); }
+    const [i, t, g] = queue[q], p = s.p[i], k = kind(p), x = i % w, y = Math.floor(i / w), hitG = (j: number, tt: number) => hit(j, tt, g);
+    
+    if (k === ROW) { st.fx.push({ k: "row", i, to: i, r: 0 }); for (let u = 0; u < w; u++) hitG(y * w + u, t + Math.abs(u - x) * 0.03); }
+    else if (k === COL) { st.fx.push({ k: "col", i, to: i, r: 0 }); for (let v = 0; v < h; v++) hitG(v * w + x, t + Math.abs(v - y) * 0.03); }
+    else if (k === BOMB) { st.fx.push({ k: "bomb", i, to: i, r: 2 }); area(L, i, 2, (j, d) => hitG(j, t + d * 0.05)); }
+    else if (k === DART) { st.fx.push({ k: "dart", i, to: i, r: 0 }); for (const j of [i - 1, i + 1, i - w, i + w]) if (Math.abs((j % w) - x) + Math.abs(Math.floor(j / w) - y) === 1) hitG(j, t + 0.05); const to = target(L, s, new Set(when.keys())); if (to >= 0) { st.fx.push({ k: "dart", i, to, r: 1 }); hitG(to, t + 0.45); } }
+    else if (k === PRISM) { const c = most(L, s); st.fx.push({ k: "prism", i, to: i, r: c }); s.p.forEach((o, j) => { if (colour(o) === c) hitG(j, t + 0.2 + Math.hypot((j % w) - x, Math.floor(j / w) - y) * 0.03); }); }
   }
+  for (const i of freed) { s.chain[i] = 0; st.chains.push(i); if (s.need[CHAINS] > 0) s.need[CHAINS]--; }
+  for (const i of green) if (!s.grass[i] && s.p[i] !== BOX) { s.grass[i] = 1; st.grass.push(i); if (s.need[GRASS] > 0) s.need[GRASS]--; }
   for (const [i, t] of when) { st.gone.push([i, s.p[i], t]); const c = colour(s.p[i]); if (c >= 0 && s.need[c] > 0) s.need[c]--; if (s.lawn[i]) { s.lawn[i] = 0; st.lawn.push(i); s.need[LAWN] = Math.max(0, s.need[LAWN] - 1); } s.p[i] = EMPTY; }
   for (const [i] of knocked) { s.box[i]--; st.boxes.push([i, s.box[i]]); if (!s.box[i]) { s.p[i] = EMPTY; s.need[BOXES]--; if (s.lawn[i]) { s.lawn[i] = 0; st.lawn.push(i); s.need[LAWN]--; } } }
 }
@@ -138,7 +167,7 @@ function area(L: Level, i: number, r: number, f: (j: number, d: number) => void)
 function most(L: Level, s: State) { const n = new Map<number, number>(); for (const p of s.p) { const c = colour(p); if (c >= 0) n.set(c, (n.get(c) ?? 0) + 1); } let best = L.colours[0], m = -1; for (const [c, k] of n) if (k > m) { m = k; best = c; } return best; }
 /** Where a dart flies: a box, then lawn, then a gem of a colour still wanted, and otherwise anywhere. */
 export function target(L: Level, s: State, skip = new Set<number>()) {
-  const score = (i: number) => (s.p[i] === BOX ? 40 + (s.need[BOXES] > 0 ? 40 : 0) : s.p[i] >= 0 ? (s.lawn[i] && s.need[LAWN] > 0 ? 60 : 0) + (s.need[colour(s.p[i])] > 0 ? 20 : 0) : -1);
+  const score = (i: number) => (s.p[i] === BOX ? 40 + (s.need[BOXES] > 0 ? 40 : 0) : s.p[i] >= 0 ? (s.lawn[i] && s.need[LAWN] > 0 ? 60 : 0) + (s.chain[i] && s.need[CHAINS] > 0 ? 60 : 0) + (!s.grass[i] && s.need[GRASS] > 0 ? 15 : 0) + (s.need[colour(s.p[i])] > 0 ? 20 : 0) : -1);
   let best = -1, b = 0;
   for (let i = 0; i < s.p.length; i++) { if (skip.has(i)) continue; const v = score(i); if (v < 0) continue; const r = v + rand(s) * 10; if (r > b) { b = r; best = i; } }
   return best;
@@ -147,7 +176,7 @@ export function target(L: Level, s: State, skip = new Set<number>()) {
 /** Lets gems fall into gaps, sliding round boxes, and drops new ones in from the top. */
 function fall(L: Level, s: State, st: Step) {
   const { w, h } = L, from: [number, number][] = s.p.map((_, i) => [i % w, Math.floor(i / w)]), born = Array(w).fill(0);
-  const open = (i: number) => s.p[i] === EMPTY, gem = (i: number) => s.p[i] >= 0;
+  const open = (i: number) => s.p[i] === EMPTY, gem = (i: number) => s.p[i] >= 0 && !s.chain[i];
   const move = (a: number, b: number) => { s.p[b] = s.p[a]; s.p[a] = EMPTY; from[b] = from[a]; };
   for (let guard = 0; guard < 200; guard++) {
     let moved = false;
@@ -157,6 +186,7 @@ function fall(L: Level, s: State, st: Step) {
       // Cells above the top of a column are outside the board: new gems come in through there.
       const top = firstRow(L, x); let k = y - 1; while (k >= top && s.p[k * w + x] === EMPTY) k--;
       if (k >= top && gem(k * w + x)) { move(k * w + x, i); moved = true; }
+      else if (k >= top) { /* a chained gem, a crate or a gap: wait for a slide */ }
       else if (k < top) { s.p[i] = fresh(L, s, i); from[i] = [x, top - 1 - born[x]++]; moved = true; }
     }
     if (moved) continue;
@@ -177,20 +207,21 @@ function fresh(L: Level, s: State, i: number) {
   return p;
 }
 function firstRow(L: Level, x: number) { for (let y = 0; y < L.h; y++) if (L.cells[y * L.w + x]) return y; return L.h; }
-const empty = (): Step => ({ gone: [], made: [], boxes: [], lawn: [], fx: [], fall: [], after: [] });
+const empty = (): Step => ({ gone: [], made: [], boxes: [], lawn: [], chains: [], grass: [], fx: [], fall: [], after: [] });
 
 /** Clears every match on the board, making special gems; then falls. Null if there was nothing. */
 function settle(L: Level, s: State, prefer: number[] = []): Step | null {
   const gs = groups(L, s.p); if (!gs.length) return null;
-  const st = empty(), start: [number, number][] = [], keep = new Set<number>(), made: [number, number][] = [];
+  const st = empty(), start: [number, number, boolean?][] = [], keep = new Set<number>(), made: [number, number][] = [];
   for (const g of gs) {
     if (g.makes !== PLAIN) { const at = g.cells.find((i) => prefer.includes(i)) ?? g.cells.sort((a, b) => b - a)[Math.floor(g.cells.length / 2)]; keep.add(at); made.push([at, g.makes === PRISM ? make(7, PRISM) : make(g.c, g.makes)]); }
-    for (const i of g.cells) start.push([i, 0]);
+    const green = g.cells.some((i) => s.grass[i]);
+    for (const i of g.cells) start.push([i, 0, green]);
     // A match knocks boxes beside it.
     for (const i of g.cells) for (const j of [i % L.w ? i - 1 : -1, (i + 1) % L.w ? i + 1 : -1, i - L.w, i + L.w]) if (j >= 0 && j < s.p.length && s.p[j] === BOX) start.push([j, 0.02]);
   }
   // The gem that turns special must itself go off if it was special before.
-  for (const [at] of made) { const was = kind(s.p[at]); if (was > PLAIN) keep.delete(at); }
+  for (const [at] of made) { const was = kind(s.p[at]); if (was > PLAIN || s.chain[at]) keep.delete(at); }
   blowUp(L, s, st, start, keep);
   for (const [at, p] of made) { if (s.p[at] === EMPTY || keep.has(at)) { s.p[at] = p; st.made.push([at, p]); if (s.lawn[at]) { s.lawn[at] = 0; st.lawn.push(at); s.need[LAWN]--; } } }
   fall(L, s, st);
@@ -198,15 +229,15 @@ function settle(L: Level, s: State, prefer: number[] = []): Step | null {
 }
 
 /** Can these two swap? Gems next to each other, and either one is special or they make a match. */
-export function legal(L: Level, p: number[], a: number, b: number) {
-  if (!isGem(p[a]) || !isGem(p[b]) || !near(L, a, b)) return false;
+export function legal(L: Level, p: number[], a: number, b: number, chain?: number[]) {
+  if (!isGem(p[a]) || !isGem(p[b]) || !near(L, a, b) || chain?.[a] || chain?.[b]) return false;
   if (kind(p[a]) > PLAIN || kind(p[b]) > PLAIN) return true;
   [p[a], p[b]] = [p[b], p[a]]; const ok = groups(L, p).some((g) => g.cells.includes(a) || g.cells.includes(b)); [p[a], p[b]] = [p[b], p[a]];
   return ok;
 }
 export function moves(L: Level, s: State) {
   const out: [number, number][] = [];
-  for (let i = 0; i < s.p.length; i++) { if (!isGem(s.p[i])) continue; if ((i + 1) % L.w && legal(L, s.p, i, i + 1)) out.push([i, i + 1]); if (i + L.w < s.p.length && legal(L, s.p, i, i + L.w)) out.push([i, i + L.w]); }
+  for (let i = 0; i < s.p.length; i++) { if (!isGem(s.p[i])) continue; if ((i + 1) % L.w && legal(L, s.p, i, i + 1, s.chain)) out.push([i, i + 1]); if (i + L.w < s.p.length && legal(L, s.p, i, i + L.w, s.chain)) out.push([i, i + L.w]); }
   return out;
 }
 
@@ -254,7 +285,7 @@ export function play(L: Level, s0: State, a: number, b: number): [State, Step[]]
 }
 /** No move left: the gems are mixed until there is one. Shown as one step where everything moves. */
 export function reshuffle(L: Level, s: State): Step {
-  const st = empty(), cells = s.p.flatMap((p, i) => (p >= 0 ? [i] : [])), was = cells.map((i) => s.p[i]);
+  const st = empty(), cells = s.p.flatMap((p, i) => (p >= 0 && !s.chain[i] ? [i] : [])), was = cells.map((i) => s.p[i]);
   for (let tries = 0; tries < 60; tries++) {
     const order = cells.map((_, k) => k); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand(s) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     cells.forEach((c, k) => (s.p[c] = was[order[k]]));
@@ -290,10 +321,36 @@ export function smash(L: Level, s0: State, i: number): [State, Step[]] {
 export function finale(L: Level, s0: State): [State, Step[]] {
   const s = clone(s0), steps: Step[] = [];
   for (let m = Math.min(s.moves, 12); m > 0 && steps.length < 40; m--) {
-    const cells = s.p.flatMap((p, i) => (kind(p) === PLAIN ? [i] : [])); if (!cells.length) break;
+    const cells = s.p.flatMap((p, i) => (kind(p) === PLAIN && !s.chain[i] ? [i] : [])); if (!cells.length) break;
     const i = cells[Math.floor(rand(s) * cells.length)], st = empty(); s.p[i] = make(colour(s.p[i]), rand(s) < 0.5 ? ROW : COL); st.made.push([i, s.p[i]]);
     blowUp(L, s, st, [[i, 0.25]]); fall(L, s, st); steps.push(st); s.moves--;
     for (let k = 0; k < 10; k++) { const t = settle(L, s); if (!t) break; steps.push(t); }
   }
+  s.moves = 0;
   return [s, steps];
+}
+
+/** Boosters used during a level: they cost no move. */
+export type Booster = "hammer" | "arrow" | "cannon" | "shuffle";
+export function boost(L: Level, s0: State, b: Booster, i: number): [State, Step[]] {
+  if (b === "shuffle") { const s = clone(s0); return [s, [reshuffle(L, s)]]; }
+  const s = clone(s0), st = empty(), x = i % L.w, y = Math.floor(i / L.w), start: [number, number][] = [];
+  if (b === "hammer") { start.push([i, 0]); st.fx.push({ k: "bomb", i, to: i, r: 0 }); }
+  else if (b === "arrow") { st.fx.push({ k: "row", i, to: i, r: 0 }); for (let u = 0; u < L.w; u++) start.push([y * L.w + u, Math.abs(u - x) * 0.03]); }
+  else { st.fx.push({ k: "col", i, to: i, r: 0 }); for (let v = 0; v < L.h; v++) start.push([v * L.w + x, Math.abs(v - y) * 0.03]); }
+  blowUp(L, s, st, start); fall(L, s, st); const steps = [st];
+  for (let k = 0; k < 40; k++) { const t = settle(L, s); if (!t) break; steps.push(t); }
+  if (!won(s) && !moves(L, s).length) steps.push(reshuffle(L, s));
+  return [s, steps];
+}
+/** Boosters chosen before a level: special pieces placed on the board at the start. */
+export type Starter = "rocket" | "bomb" | "orb";
+export function starters(L: Level, s0: State, list: Starter[]): [State, [number, number][]] {
+  const s = clone(s0), out: [number, number][] = [];
+  for (const b of list) {
+    const cells = s.p.flatMap((p, i) => (kind(p) === PLAIN && !s.chain[i] && !out.some((o) => o[0] === i) ? [i] : [])); if (!cells.length) break;
+    const i = cells[Math.floor(rand(s) * cells.length)], c = colour(s.p[i]);
+    s.p[i] = b === "rocket" ? make(c, rand(s) < 0.5 ? ROW : COL) : b === "bomb" ? make(c, BOMB) : make(7, PRISM); out.push([i, s.p[i]]);
+  }
+  return [s, out];
 }
