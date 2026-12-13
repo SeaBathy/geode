@@ -1,5 +1,6 @@
 // Reversi against the computer: tap a square to place a gem; every gem it closes in turns to your colour.
 import { runKey, runOf } from "../../arcade/arcade";
+import { Board3D, type Piece3 } from "../../arcade/board3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -26,15 +27,27 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // A real 3D board with discs that flip over, where the phone can draw them.
+  const d3 = Board3D.make(api.host, canvas, 8, 8, "#173F31");
   let u = 40, ox = 0, oy = 0, dpr = 1;
-  function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / 8, (api.height - 70) / 8, 80); ox = (api.width - u * 8) / 2; oy = (api.height - u * 8) / 2 + 18; wake(); }
-  const mid = (i: number): [number, number] => [ox + (i % 8 + 0.5) * u, oy + (Math.floor(i / 8) + 0.5) * u];
+  function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / 8, (api.height - 70) / 8, 80); ox = (api.width - u * 8) / 2; oy = (api.height - u * 8) / 2 + 18;
+    if (d3) { d3.resize(api.width, api.height, 56, 16); const [l, t, w] = d3.outline(); ox = l; oy = t; u = w / 8; }
+    wake(); }
+  const mid = (i: number): [number, number] => (d3 ? d3.screen(i % 8, Math.floor(i / 8)) : [ox + (i % 8 + 0.5) * u, oy + (Math.floor(i / 8) + 0.5) * u]);
 
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    if (d3) {
+      const mine3 = !over && !thinking && (friend || who === r.ME) ? r.legal(b, who) : [], side = (k: number) => mix(ramps[GEM[k === r.ME ? 1 : 2]][1], "#000", 0.15);
+      d3.paint([...mine3, hint].join(","), (g, px) => { for (let i = 0; i < 64; i++) { const x = (i % 8) * px, y = Math.floor(i / 8) * px; g.fillStyle = (i + Math.floor(i / 8)) % 2 ? "#174634" : "#1B4F3B"; g.fillRect(x, y, px, px); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, px - 2, px - 2); } for (const i of mine3) { g.fillStyle = i === hint ? "#FFE27A" : "rgba(255,255,255,.35)"; g.beginPath(); g.arc((i % 8 + 0.5) * px, (Math.floor(i / 8) + 0.5) * px, px * 0.13, 0, 7); g.fill(); } });
+      const list: Piece3[] = [];
+      for (let i = 0; i < 64; i++) { if (!b[i]) continue; const t = turn[i], from = was[i] || b[i], other = b[i] === r.ME ? r.IT : r.ME;
+        list.push(from === b[i] || t >= 1 ? { kind: "flip", col: i % 8, row: Math.floor(i / 8), colour: side(b[i]), back: side(other), turn: 0, lift: t < 1 && from === b[i] ? (1 - t) * 0.6 : 0 } : { kind: "flip", col: i % 8, row: Math.floor(i / 8), colour: side(from), back: side(b[i]), turn: Math.max(0, t) }); }
+      d3.draw(list);
+    } else {
     c.beginPath(); c.roundRect(ox - 8, oy - 8, u * 8 + 16, u * 8 + 16, 14); c.fillStyle = S.light ? "#2F6B55" : "#1B4A3B"; c.fill();
-    for (let i = 0; i < 64; i++) { const x = ox + (i % 8) * u, y = oy + Math.floor(i / 8) * u; c.fillStyle = (i + Math.floor(i / 8)) % 2 ? "#2A6A52" : "#2F735A"; c.fillRect(x + 1, y + 1, u - 2, u - 2); }
+    for (let i = 0; i < 64; i++) { const x = ox + (i % 8) * u, y = oy + Math.floor(i / 8) * u; c.fillStyle = (i + Math.floor(i / 8)) % 2 ? "#174634" : "#1B4F3B"; c.fillRect(x + 1, y + 1, u - 2, u - 2); }
     const mine = !over && !thinking && (friend || who === r.ME) ? r.legal(b, who) : [];
     for (const i of mine) { const [x, y] = mid(i); c.beginPath(); c.arc(x, y, u * 0.13, 0, 7); c.fillStyle = i === hint ? "#FFE27A" : "rgba(255,255,255,.28)"; c.fill(); }
     for (let i = 0; i < 64; i++) {
@@ -46,6 +59,7 @@ export function start(api: Api): Handle {
       drawGem(c, GEM[k], 0, 0, u * 0.32);
       if (api.look.colourblind && k === r.IT) { c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, u * 0.37, 0, 7); c.stroke(); }
       c.restore();
+    }
     }
     const me = r.count(b, r.ME), it = r.count(b, r.IT);
     c.textBaseline = "middle"; c.font = "700 18px Figtree"; c.textAlign = "left"; drawGem(c, GEM[1], ox + 12, oy - 26, 11); c.fillStyle = S.text; c.fillText(`${me}`, ox + 28, oy - 25);
@@ -105,7 +119,7 @@ export function start(api: Api): Handle {
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (!ready() || api.paused) return;
-    const rect = canvas.getBoundingClientRect(), x = Math.floor((e.clientX - rect.x - ox) / u), y = Math.floor((e.clientY - rect.y - oy) / u);
+    const rect = canvas.getBoundingClientRect(), cell = d3 ? d3.cellAt(e.clientX - rect.x, e.clientY - rect.y) : null, x = d3 ? (cell ? cell[0] : -1) : Math.floor((e.clientX - rect.x - ox) / u), y = d3 ? (cell ? cell[1] : -1) : Math.floor((e.clientY - rect.y - oy) / u);
     if (x < 0 || y < 0 || x > 7 || y > 7) return;
     const i = y * 8 + x; if (!r.flips(b, i, who).length) { api.sound("blocked", 0.6); return; }
     move(i);
@@ -114,7 +128,7 @@ export function start(api: Api): Handle {
   void undos;
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); d3?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null { if (!ready()) return null; const i = r.choose(b, who, "medium", Math.random); return i >= 0 ? [mid(i)] : null; },
   };
 }

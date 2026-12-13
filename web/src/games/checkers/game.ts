@@ -1,5 +1,6 @@
 // Checkers against the computer. Tap a piece, then where it goes; a double jump is tapped hop by hop.
 import { runKey, runOf } from "../../arcade/arcade";
+import { Board3D, type Piece3 } from "../../arcade/board3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -24,9 +25,13 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // A real 3D board and pieces where the phone can draw them.
+  const d3 = Board3D.make(api.host, canvas, 8, 8, "#4A2E1A");
   let u = 40, ox = 0, oy = 0, dpr = 1;
-  function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / 8, (api.height - 70) / 8, 80); ox = (api.width - u * 8) / 2; oy = (api.height - u * 8) / 2 + 18; wake(); }
-  const mid = (i: number): [number, number] => [ox + (i % 8 + 0.5) * u, oy + (Math.floor(i / 8) + 0.5) * u];
+  function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / 8, (api.height - 70) / 8, 80); ox = (api.width - u * 8) / 2; oy = (api.height - u * 8) / 2 + 18;
+    if (d3) { d3.resize(api.width, api.height, 56, 16); const [l, t, w, h] = d3.outline(); ox = l; oy = t; u = w / 8; void h; }
+    wake(); }
+  const mid = (i: number): [number, number] => (d3 ? d3.screen(i % 8, Math.floor(i / 8)) : [ox + (i % 8 + 0.5) * u, oy + (Math.floor(i / 8) + 0.5) * u]);
   /** Moves of yours that begin with what has been tapped so far. */
   const along = () => (pick.length ? r.moves(b, who).filter((m) => pick.every((q, k) => m[k] === q)) : []);
 
@@ -43,6 +48,7 @@ export function start(api: Api): Handle {
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    if (d3) { draw3d(); labels(S); return; }
     c.beginPath(); c.roundRect(ox - 8, oy - 8, u * 8 + 16, u * 8 + 16, 14); c.fillStyle = S.light ? "#6E4E35" : "#3E2C20"; c.fill();
     for (let i = 0; i < 64; i++) { const x = ox + (i % 8) * u, y = oy + Math.floor(i / 8) * u; c.fillStyle = (i % 8 + Math.floor(i / 8)) % 2 ? "#5C4330" : "#D8C3A0"; c.fillRect(x, y, u, u); }
     const next = along(), targets = new Set(next.map((m) => m[pick.length]).filter((v) => v !== undefined)), movable = !pick.length && ready() ? new Set(r.moves(b, who).map((m) => m[0])) : new Set<number>();
@@ -54,9 +60,27 @@ export function start(api: Api): Handle {
       const legs = hop.m.length - 1, k = Math.min(legs - 1e-6, hop.t * legs), leg = Math.floor(k), f = k - leg, e = f * f * (3 - 2 * f), [ax, ay] = mid(hop.m[leg]), [bx, by] = mid(hop.m[leg + 1]);
       piece(ax + (bx - ax) * e, ay + (by - ay) * e - Math.sin(f * Math.PI) * u * (Math.abs(hop.m[leg + 1] - hop.m[leg]) > 9 ? 0.45 : 0.15), hop.v, 0.8);
     }
+    labels(S);
+  }
+  function labels(S: { text: string; soft: string }) {
     c.textBaseline = "middle"; c.font = "700 18px Figtree"; c.textAlign = "left"; drawGem(c, GEM[1], ox + 12, oy - 26, 11); c.fillStyle = S.text; c.fillText(`${r.pieces(b, 1)}`, ox + 28, oy - 25);
     c.textAlign = "right"; drawGem(c, GEM[-1], ox + u * 8 - 12, oy - 26, 11); c.fillText(`${r.pieces(b, -1)}`, ox + u * 8 - 28, oy - 25);
     c.textAlign = "center"; c.font = "600 15px Figtree"; c.fillStyle = S.soft; c.fillText(over ? "" : friend ? (who === 1 ? "Sapphire to play" : "Ruby to play") : thinking || who === -1 ? "Thinking…" : "Your move", api.width / 2, oy - 25);
+  }
+  /** The 3D board: squares painted with what can move and where, and the pieces, one hopping if a move is under way. */
+  function draw3d() {
+    const next = along(), targets = new Set(next.map((m) => m[pick.length]).filter((v) => v !== undefined)), movable = !pick.length && ready() ? new Set(r.moves(b, who).map((m) => m[0])) : new Set<number>();
+    d3!.paint([...movable, "|", ...targets, "|", ...(hint ?? []), "|", pick[0] ?? -1].join(","), (g, px) => {
+      for (let i = 0; i < 64; i++) { const x = (i % 8) * px, y = Math.floor(i / 8) * px, dark = (i % 8 + Math.floor(i / 8)) % 2 === 1; g.fillStyle = dark ? "#5C4330" : "#E2CDA8"; g.fillRect(x, y, px, px); const sh = g.createLinearGradient(x, y, x + px, y + px); sh.addColorStop(0, "rgba(255,255,255,.06)"); sh.addColorStop(1, "rgba(0,0,0,.08)"); g.fillStyle = sh; g.fillRect(x, y, px, px); }
+      const ringAt = (i: number, col: string, w: number, rr = 0.46) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc((i % 8 + 0.5) * px, (Math.floor(i / 8) + 0.5) * px, px * rr, 0, 7); g.stroke(); };
+      for (const i of movable) ringAt(i, "rgba(255,226,122,.75)", 5);
+      for (const i of targets) { g.fillStyle = "rgba(255,226,122,.9)"; g.beginPath(); g.arc((i % 8 + 0.5) * px, (Math.floor(i / 8) + 0.5) * px, px * 0.16, 0, 7); g.fill(); }
+      for (const i of hint ?? []) ringAt(i, "#FFE27A", 8);
+    });
+    const list: Piece3[] = [], look = (v: number) => { const q = ramps[GEM[Math.sign(v)]]; return { colour: q[1], rim: q[2], king: Math.abs(v) === 2 }; };
+    for (let i = 0; i < 64; i++) { if (!b[i] || (hop && i === hop.m[0])) continue; list.push({ kind: "checker", col: i % 8, row: Math.floor(i / 8), lift: pick[0] === i ? 0.18 : 0, ...look(b[i]) }); }
+    if (hop) { const legs = hop.m.length - 1, k = Math.min(legs - 1e-6, hop.t * legs), leg = Math.floor(k), f = k - leg, e = f * f * (3 - 2 * f), a = hop.m[leg], z = hop.m[leg + 1]; list.push({ kind: "checker", col: (a % 8) + ((z % 8) - (a % 8)) * e, row: Math.floor(a / 8) + (Math.floor(z / 8) - Math.floor(a / 8)) * e, lift: Math.sin(f * Math.PI) * (Math.abs(z - a) > 9 ? 0.7 : 0.25), ...look(hop.v) }); }
+    d3!.draw(list);
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
@@ -125,13 +149,15 @@ export function start(api: Api): Handle {
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (api.paused) return;
-    const rect = canvas.getBoundingClientRect(), x = Math.floor((e.clientX - rect.x - ox) / u), y = Math.floor((e.clientY - rect.y - oy) / u);
+    const rect = canvas.getBoundingClientRect();
+    if (d3) { const cell = d3.cellAt(e.clientX - rect.x, e.clientY - rect.y); if (cell) tap(cell[1] * 8 + cell[0]); return; }
+    const x = Math.floor((e.clientX - rect.x - ox) / u), y = Math.floor((e.clientY - rect.y - oy) / u);
     if (x >= 0 && y >= 0 && x < 8 && y < 8) tap(y * 8 + x);
   });
   layout(); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); d3?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (!ready()) return null;
       const want = pick.length ? along()[0] : r.choose(b, who, "medium", Math.random);

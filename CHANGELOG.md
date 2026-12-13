@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.7 (all games)
+
+Part nine of the big overhaul: board games in 3D.
+- Checkers on a wooden board seen from your side, with glossy checkers, gem rims and gold crowns for kings. Pieces you can move are ringed and hops lift over the board.
+- Reversi discs really flip over, lifting and turning in the air, on a deep green felt board.
+- Five in a Row on a grained wooden board with glossy gem stones that drop into place.
+
 ## 1.2.6 (all games)
 
 Part eight of the big overhaul: Chess in 3D.
