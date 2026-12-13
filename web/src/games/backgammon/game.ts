@@ -1,5 +1,6 @@
 // Backgammon against the computer or a friend. Tap the dice to roll, a gem to pick it up, then where it goes.
 import { runKey, runOf } from "../../arcade/arcade";
+import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -16,12 +17,13 @@ export function start(api: Api): Handle {
   let s = r.replay(k.seed, k.first, k.turns)!; if (r.winner(s) >= 0) { k = fresh(); s = r.replay(k.seed, k.first, k.turns)!; }
   /** The turn being played: the state when the dice were rolled, the moves so far, and every legal whole turn. */
   let rolled: r.State | null = null, part: r.Move[] = [], legal: r.Move[][] = [], picked: number | null = null;
-  let over = false, thinking = 0, timer = 0, loaded = true, frame = 0, last = 0, spin = 0, t = 0, hint: r.Move | null = null, wantHint = false;
+  let rolls = 0, over = false, thinking = 0, timer = 0, loaded = true, frame = 0, last = 0, spin = 0, t = 0, hint: r.Move | null = null, wantHint = false;
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const d3 = Dice3D.make(api.host);
   let W = 360, H = 600, dpr = 1, bx = 4, by = 40, bw = 350, bh = 300, pw = 26, bar = 20, tray = 28, cr = 12;
-  function layout() {
+  function layout() { queueMicrotask(() => d3?.resize(api.width, api.height));
     W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr;
     bw = Math.min(W - 8, (H - 120) * 1.25, 640); tray = bw * 0.075; bar = bw * 0.06; pw = (bw - tray - bar) / 12; cr = Math.min(pw * 0.46, 22); bh = Math.min(H - 130, Math.max(cr * 2 * 10 + 30, bw * 0.75));
     bx = (W - bw) / 2; by = Math.max(30, (H - bh - 70) / 2); wake();
@@ -58,7 +60,8 @@ export function start(api: Api): Handle {
     // Dice, under the board.
     const dy = by + bh + 34, ds = 34, dice = rolled ? rolled.dice : [], left = rolled ? play().dice : [];
     if (!rolled && mineNow()) { c.fillStyle = mix(S.panel, ramps[GEM[s.turn]][1], 0.4); c.beginPath(); c.roundRect(W / 2 - 70, dy - 20, 140, 40, 10); c.fill(); c.fillStyle = S.text; c.font = "700 16px Figtree"; c.fillText(spin ? "…" : "Roll the dice", W / 2, dy); }
-    else { const spare = new Map<number, number>(); for (const d of left) spare.set(d, (spare.get(d) ?? 0) + 1); dice.forEach((d, i) => {
+    if (d3) { const spare = new Map<number, number>(); for (const d of left) spare.set(d, (spare.get(d) ?? 0) + 1); d3.show([0, 1, 2, 3].map((i) => { const d = dice[i] ?? 0, used = !(spare.get(d) ?? 0); if (!used) spare.set(d, spare.get(d)! - 1); return { x: W / 2 + (i - (dice.length - 1) / 2) * (ds + 10), y: dy, size: ds * 0.9, value: d || 1, hidden: !d, dim: !!d && used }; }), rolls, [W / 2 - 60, dy - 70], api.look.calm, 0.5); }
+    if (rolled || !mineNow()) if (!d3) { const spare = new Map<number, number>(); for (const d of left) spare.set(d, (spare.get(d) ?? 0) + 1); dice.forEach((d, i) => {
       const used = !(spare.get(d) ?? 0); if (!used) spare.set(d, spare.get(d)! - 1);
       const x = W / 2 + (i - (dice.length - 1) / 2) * (ds + 10), face = spin > 0 ? 1 + Math.floor((t * 20 + i) % 6) : d;
       c.globalAlpha = used ? 0.35 : 1; c.fillStyle = "#FBF6EA"; c.beginPath(); c.roundRect(x - ds / 2, dy - ds / 2, ds, ds, 6); c.fill(); c.fillStyle = "#23304F";
@@ -78,7 +81,7 @@ export function start(api: Api): Handle {
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt); draw(); if ((spin > 0) && !frame) frame = requestAnimationFrame(tick); }
   function doRoll() {
-    rolled = r.roll(s); part = []; picked = null; hint = null; legal = r.turns(rolled); spin = 0.5; api.tone("pluck", 0.7, 0.5); api.sound("shuffle", 0.4); wake();
+    rolled = r.roll(s); part = []; picked = null; hint = null; legal = r.turns(rolled); spin = 0.5; rolls++; api.tone("pluck", 0.7, 0.5); api.sound("shuffle", 0.4); wake();
     timer = window.setTimeout(() => {
       timer = 0;
       if (!legal[0].length) { wantHint = false; api.notice(`${NAMES[s.turn]} can't move.`); timer = window.setTimeout(() => { timer = 0; finishTurn(); }, 1100); return; }
@@ -151,7 +154,7 @@ export function start(api: Api): Handle {
   layout(); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { d3?.destroy(); cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (!mineNow()) return null;
       if (!rolled) return [[W / 2, by + bh + 34]];

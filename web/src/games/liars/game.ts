@@ -1,5 +1,6 @@
 // Liar's Dice against the computer, or friends passing one phone. Bid on the dice nobody can see, or call a liar.
 import { runKey, runOf } from "../../arcade/arcade";
+import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -19,8 +20,9 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const d3 = Dice3D.make(api.host); let rollKey = 0, lastDice = "";
   let W = 360, H = 600, dpr = 1, ds = 40, myY = 480, pickY = 380;
-  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; ds = Math.min(48, (W - 40) / 6); myY = H - ds - 14; pickY = myY - 150; wake(); }
+  function layout() { queueMicrotask(() => d3?.resize(api.width, api.height)); W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; ds = Math.min(48, (W - 40) / 6); myY = H - ds / 2 - 12; pickY = myY - ds / 2 - 196; wake(); }
   const mine = () => !over && !thinking && !timer && reveal <= 0 && human(s.turn) && !curtain;
   /** The smallest bid above the current one. */
   function lowest() { if (!s.bid) return 12; const q = r.qty(s.bid), f = r.face(s.bid); return f < 6 ? q * 10 + f + 1 : (q + 1) * 10 + 2; }
@@ -47,12 +49,17 @@ export function start(api: Api): Handle {
     // The bid on the table.
     const midY = Math.min(pickY - 60, H * 0.3);
     if (s.bid) { c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(s.bidder)} bid${versus && s.bidder === 0 ? "" : "s"}`, W / 2, midY - 34); c.font = "800 30px Figtree"; c.fillStyle = S.text; c.fillText(`${r.qty(s.bid)} ×`, W / 2 - 24, midY); die(W / 2 + 26, midY, 36, r.face(s.bid)); }
-    else if (!showAll) { c.font = "600 14px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(s.turn)} opens the bidding`, W / 2, midY); }
+    else if (!showAll) { c.font = "600 14px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(s.turn)} ${versus && s.turn === 0 ? "open" : "opens"} the bidding`, W / 2, midY); }
     c.font = "600 12px Figtree"; c.fillStyle = S.soft; c.fillText(`${r.total(s)} dice on the table · ones count as any face`, W / 2, midY + 34);
     if (showAll) { const L = s.last!; c.font = "700 15px Figtree"; c.fillStyle = "#FFD779"; c.fillText(`${L.count} showing ${L.bid % 10}s or ones: ${who(L.loser)} lose${versus && L.loser === 0 ? "" : "s"} a die`, W / 2, midY + 58); }
     // Your dice and the bid buttons.
     const me = viewer >= 0 ? viewer : -1;
-    if (me >= 0 && !curtain) { const n = dice[me].length; c.font = "700 13px Figtree"; c.fillStyle = S.text; c.fillText(versus ? "Your dice" : `${who(me)}'s dice`, W / 2, myY - ds / 2 - 14); for (let j = 0; j < n; j++) die(W / 2 + (j - (n - 1) / 2) * (ds + 8), myY, ds, dice[me][j], showAll && (dice[me][j] === hit || dice[me][j] === 1)); }
+    if (me >= 0 && !curtain) { const n = dice[me].length; c.font = "700 13px Figtree"; c.fillStyle = S.text; c.fillText(versus ? "Your dice" : `${who(me)}'s dice`, W / 2, myY - ds / 2 - 14); if (d3) {
+        // A new hand rolls in.
+        const key = JSON.stringify(s.dice[me]); if (key !== lastDice && !showAll) { if (lastDice) rollKey++; lastDice = key; }
+        d3.show([0, 1, 2, 3, 4].map((j) => ({ x: W / 2 + (j - (n - 1) / 2) * (ds + 8), y: myY, size: ds * 0.86, value: dice[me][j] ?? 1, hidden: j >= n, held: showAll && (dice[me][j] === hit || dice[me][j] === 1) })), rollKey, [W / 2, myY - ds * 2], api.look.calm, 0.55);
+      } else for (let j = 0; j < n; j++) die(W / 2 + (j - (n - 1) / 2) * (ds + 8), myY, ds, dice[me][j], showAll && (dice[me][j] === hit || dice[me][j] === 1)); }
+    else d3?.set([]);
     if (mine()) {
       const b = pickBoxes(), bid = pq * 10 + pf, ok = r.legal(s, bid);
       const box = (x: number, y: number, w: number, h: number, on: boolean) => { c.fillStyle = on ? mix(S.panel, ramps[GEM[s.turn]][1], 0.45) : S.panel; c.beginPath(); c.roundRect(x, y, w, h, 10); c.fill(); };
@@ -115,7 +122,7 @@ export function start(api: Api): Handle {
   layout(); resetPicker(); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { d3?.destroy(); cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over) return null;
       if (curtain && human(s.turn) && reveal <= 0 && !timer) return [[W / 2, myY]];

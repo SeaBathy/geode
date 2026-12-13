@@ -1,5 +1,6 @@
 // Race Home: tap the die, then a gem to move. Against the computer, or two to four people on one phone.
 import { runKey, runOf } from "../../arcade/arcade";
+import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -16,13 +17,14 @@ export function start(api: Api): Handle {
   const kept = api.saved as Saved | undefined;
   let k: Saved = kept && Number.isInteger(kept.seed) && Number.isInteger(kept.first) && kept.first >= 0 && kept.first < P && r.replay(P, kept.seed, kept.first, kept.moves) ? kept : fresh();
   let s = r.replay(P, k.seed, k.first, k.moves)!; if (r.over(s)) { k = fresh(); s = r.replay(P, k.seed, k.first, k.moves)!; }
-  let over = false, thinking = 0, timer = 0, loaded = true, frame = 0, last = 0, t = 0, spin = 0, hint = -1, wantHint = false;
+  let over = false, thinking = 0, timer = 0, loaded = true, frame = 0, last = 0, t = 0, spin = 0, hint = -1, wantHint = false, rolls = 0;
   let hop: { p: number; g: number; from: number; to: number; k: number } | null = null;
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const d3 = Dice3D.make(api.host);
   let W = 360, H = 600, dpr = 1, S = 340, cx = 180, cy = 300, R = 120, q = 10;
-  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; S = Math.min(W - 8, H - 70); cx = W / 2; cy = H / 2 + 14; R = S * 0.36; q = Math.min(R * 0.075, 16); wake(); }
+  function layout() { queueMicrotask(() => d3?.resize(api.width, api.height)); W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; S = Math.min(W - 8, H - 70); cx = W / 2; cy = H / 2 + 14; R = S * 0.36; q = Math.min(R * 0.075, 16); wake(); }
   const angle = (sq: number) => Math.PI / 2 + (sq / r.RING) * Math.PI * 2;
   /** Screen position of player p's gem number g at progress prog. */
   function spot(p: number, g: number, prog: number): [number, number] {
@@ -57,12 +59,14 @@ export function start(api: Api): Handle {
       drawGem(c, GEM[p], x, y - lift, q * 0.85 * pulse);
     });
     // The die.
-    const [dx, dy, ds] = dieBox(), face = spin > 0 ? 1 + Math.floor(t * 20) % 6 : s.roll;
+    const [dx, dy, ds] = dieBox(), face = d3 && s.roll ? 0 : spin > 0 ? 1 + Math.floor(t * 20) % 6 : s.roll;
+    d3?.show([{ x: dx, y: dy, size: ds * 0.9, value: s.roll || 1, hidden: !s.roll }], rolls, [dx - ds * 1.5, dy - ds * 1.2], api.look.calm, 0.45);
+    if (d3 && s.roll) { /* the 3D die shows it */ } else {
     c.save(); c.translate(dx, dy); c.rotate(spin > 0 ? Math.sin(t * 25) * 0.3 : 0);
     c.fillStyle = "#FBF6EA"; c.strokeStyle = !over && !s.roll && !hop ? ramps[GEM[s.turn]][1] : "rgba(0,0,0,.2)"; c.lineWidth = 4; c.beginPath(); c.roundRect(-ds / 2, -ds / 2, ds, ds, ds * 0.18); c.fill(); c.stroke();
     c.fillStyle = "#23304F"; for (const [px, py] of PIPS[face] ?? []) { c.beginPath(); c.arc(-ds / 2 + ds * (0.25 + px * 0.25), -ds / 2 + ds * (0.25 + py * 0.25), ds * 0.08, 0, 7); c.fill(); }
     if (!face) { c.font = `700 ${ds * 0.22}px Figtree`; c.fillText("Roll", 0, 1); }
-    c.restore();
+    c.restore(); }
     c.font = "700 15px Figtree"; c.fillStyle = over ? K.text : ramps[GEM[s.turn]][2];
     c.fillText(over ? "" : thinking ? `${who(s.turn)} is thinking…` : human(s.turn) ? (versus ? (s.roll ? "Pick a gem to move" : "Tap the die") : `${who(s.turn)}: ${s.roll ? "pick a gem" : "tap the die"}`) : "", W / 2, 16);
   }
@@ -76,7 +80,7 @@ export function start(api: Api): Handle {
     if (!r.legal(s, m)) return;
     const p = s.turn, o: r.Outcome = { took: [], home: false, entered: false }, before = s;
     s = r.play(s, m, o); k.moves.push(m); api.save(k); hint = -1;
-    if (m === r.ROLL) { spin = 0.45; api.tone("pluck", 0.7 + Math.random() * 0.2, 0.4); api.sound("shuffle", 0.4); timer = window.setTimeout(() => { timer = 0; if (s.sixes === 0 && before.sixes === 2 && s.turn !== p) api.notice(`Three sixes: ${who(p)} loses the turn.`); next(); }, 480); wake(); return; }
+    if (m === r.ROLL) { spin = 0.45; rolls++; api.tone("pluck", 0.7 + Math.random() * 0.2, 0.4); api.sound("shuffle", 0.4); timer = window.setTimeout(() => { timer = 0; if (s.sixes === 0 && before.sixes === 2 && s.turn !== p) api.notice(`Three sixes: ${who(p)} loses the turn.`); next(); }, 480); wake(); return; }
     if (m === r.PASS) { api.notice(`${who(p)} can't move.`); api.sound("deselect", 0.4); next(); return; }
     hop = { p, g: m, from: before.gems[p][m], to: s.gems[p][m], k: 0 }; api.tone("jump", 1.1, 0.35);
     const [x, y] = spot(p, m, s.gems[p][m]);
@@ -129,7 +133,7 @@ export function start(api: Api): Handle {
   layout(); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { d3?.destroy(); cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (!mine()) return null;
       if (!s.roll) { const [dx, dy] = dieBox(); return [[dx, dy]]; }

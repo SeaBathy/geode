@@ -1,5 +1,6 @@
 // Snakes and Ladders for two to four players on one phone, or against the computer.
 import { runKey, runOf } from "../../arcade/arcade";
+import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -15,14 +16,15 @@ export function start(api: Api): Handle {
   const kept = api.saved as Saved | undefined;
   let k: Saved = kept && Number.isInteger(kept.seed) && Number.isInteger(kept.first) && kept.first >= 0 && kept.first < P ? kept : fresh();
   let B = r.board(k.seed), s = r.replay(B, P, k.seed, k.first, k.moves); if (!s || r.winner(s) >= 0) { k = fresh(); B = r.board(k.seed); s = r.replay(B, P, k.seed, k.first, k.moves)!; }
-  let st: r.State = s, over = false, thinking = 0, timer = 0, loaded = true, frame = 0, last = 0, t = 0, spin = 0;
+  let st: r.State = s, over = false, thinking = 0, timer = 0, loaded = true, frame = 0, last = 0, t = 0, spin = 0, rolls = 0;
   let hop: { p: number; path: number[]; k: number } | null = null;
   const shown = st.pos.slice();
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const d3 = Dice3D.make(api.host);
   let W = 360, H = 600, dpr = 1, u = 34, ox = 0, oy = 0, panelY = 500;
-  function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; u = Math.min((W - 8) / 10, (H - 150) / 10, 64); ox = (W - u * 10) / 2; oy = Math.max(26, (H - 150 - u * 10) / 2 + 20); panelY = oy + u * 10 + 14; wake(); }
+  function layout() { queueMicrotask(() => d3?.resize(api.width, api.height)); W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; u = Math.min((W - 8) / 10, (H - 150) / 10, 64); ox = (W - u * 10) / 2; oy = Math.max(26, (H - 150 - u * 10) / 2 + 20); panelY = oy + u * 10 + 14; wake(); }
   /** Centre of square n (1-100), rows going back and forth from the bottom. */
   function at(n: number): [number, number] { if (n <= 0) return [ox - u * 0.2, oy + u * 10 - u * 0.5]; const i = n - 1, row = Math.floor(i / 10), col = row % 2 ? 9 - (i % 10) : i % 10; return [ox + (col + 0.5) * u, oy + (9 - row + 0.5) * u]; }
   const mine = () => !over && !thinking && !timer && !hop && human(st.turn) && r.winner(st) < 0;
@@ -67,7 +69,8 @@ export function start(api: Api): Handle {
     const py = panelY; c.font = "700 14px Figtree";
     for (let p = 0; p < P; p++) { const x = W / 2 + (p - (P - 1) / 2) * Math.min(96, W / P); c.fillStyle = st.turn === p && !over ? ramps[GEM[p]][2] : S.soft; c.fillText(`${who(p)}${st.tokens[p] ? "  " + "◆".repeat(st.tokens[p]) : ""}`, x, py); }
     const ds = 38, dx2 = W / 2, dy2 = py + 40, face = spin > 0 ? 1 + Math.floor(t * 20) % 6 : st.roll;
-    if (face) { c.fillStyle = "#FBF6EA"; c.beginPath(); c.roundRect(dx2 - ds / 2, dy2 - ds / 2, ds, ds, 7); c.fill(); c.fillStyle = "#23304F"; for (const [px2, py2] of PIPS[face]) { c.beginPath(); c.arc(dx2 - ds / 2 + ds * (0.25 + px2 * 0.25), dy2 - ds / 2 + ds * (0.25 + py2 * 0.25), ds * 0.08, 0, 7); c.fill(); } }
+    d3?.show([{ x: dx2, y: dy2, size: ds * 0.9, value: st.roll || 1, hidden: !st.roll }], rolls, [dx2 - 60, dy2 - 50], api.look.calm, 0.4);
+    if (face && !d3) { c.fillStyle = "#FBF6EA"; c.beginPath(); c.roundRect(dx2 - ds / 2, dy2 - ds / 2, ds, ds, 7); c.fill(); c.fillStyle = "#23304F"; for (const [px2, py2] of PIPS[face]) { c.beginPath(); c.arc(dx2 - ds / 2 + ds * (0.25 + px2 * 0.25), dy2 - ds / 2 + ds * (0.25 + py2 * 0.25), ds * 0.08, 0, 7); c.fill(); } }
     for (const b of buttons()) { const y = face && b.m !== r.ROLL ? dy2 + 30 : dy2 - 20; c.fillStyle = mix(S.panel, ramps[GEM[st.turn]][1], b.m === r.AGAIN ? 0.25 : 0.45); c.beginPath(); c.roundRect(b.x, y, b.w, 40, 10); c.fill(); c.fillStyle = S.text; c.font = "700 15px Figtree"; c.fillText(b.label, b.x + b.w / 2, y + 20); }
     if (thinking) { c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(st.turn)} is rolling…`, W / 2, dy2 + 34); }
   }
@@ -80,7 +83,7 @@ export function start(api: Api): Handle {
   function act(m: number) {
     if (!r.legal(st, m)) return;
     const before = st, p = st.turn; st = r.play(B, st, m); k.moves.push(m); api.save(k);
-    if (m === r.ROLL || m === r.AGAIN) { spin = 0.45; api.tone("pluck", 0.7 + Math.random() * 0.2, 0.4); timer = window.setTimeout(() => { timer = 0; next(); }, human(p) ? 480 : 300); wake(); return; }
+    if (m === r.ROLL || m === r.AGAIN) { spin = 0.45; rolls++; api.tone("pluck", 0.7 + Math.random() * 0.2, 0.4); timer = window.setTimeout(() => { timer = 0; next(); }, human(p) ? 480 : 300); wake(); return; }
     // Walk square by square, then slide along a ladder or snake.
     const { square, end } = r.land(B, before.pos[p], before.roll), path: number[] = [];
     for (let i = 1; i <= before.roll; i++) { const q = before.pos[p] + i; path.push(q > 100 ? 200 - q : q); }
@@ -116,7 +119,7 @@ export function start(api: Api): Handle {
   layout(); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { d3?.destroy(); cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (!mine()) return null; const want = r.choose(B, st), q = buttons().find((b2) => b2.m === want); if (!q) return null;
       const dy2 = panelY + 40, y = st.roll && q.m !== r.ROLL ? dy2 + 30 : dy2 - 20; return [[q.x + q.w / 2, y + 20]];

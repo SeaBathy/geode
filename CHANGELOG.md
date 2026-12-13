@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (all games)
+
+Part two of the big overhaul: real 3D dice.
+- Five Dice, Liar's Dice, Backgammon, Race Home and Snakes and Ladders now roll real 3D dice: rounded, glossy, with proper pips and soft shadows. They tumble and bounce across the table and land on the number rolled. Kept dice in Five Dice lift and glow; used dice in Backgammon fade.
+- Liar's Dice: your dice no longer sit under the Bid and Liar buttons.
+- Fix: a page opening for the very first time could reload once by itself.
+
 ## 1.1.9 (all games)
 
 Music and sound, part one of the big overhaul (plan in web/docs/OVERHAUL-PLAN.md):

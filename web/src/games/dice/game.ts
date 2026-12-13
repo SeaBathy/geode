@@ -1,4 +1,5 @@
 // Five Dice: roll up to three times, keep what you like, then fill a box on the card.
+import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -14,6 +15,9 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // Real 3D dice over the table where the phone can draw them.
+  const d3 = Dice3D.make(api.host);
+  const sync = () => d3?.set(s.dice.map((v, i) => ({ x: dieX(i) + die / 2, y: dy + die / 2, size: die * 0.86, value: v, held: s.held[i] && s.rolls > 0 && s.rolls < 3, hidden: v === 0 })));
   let W = 360, H = 600, dpr = 1, die = 56, dy = 20, rollBox = { x: 0, y: 0, w: 0, h: 0 }, rows: { x: number; y: number; w: number; h: number }[] = [];
   function layout() {
     W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr;
@@ -22,7 +26,7 @@ export function start(api: Api): Handle {
     rollBox = { x: x0, y: dy + die + 18, w: cw, h: Math.max(48, Math.min(60, H * 0.075)) };
     const top = rollBox.y + rollBox.h + 34, rh = Math.min(64, (H - top - 44) / 7.3), colW = (cw - 10) / 2;
     rows = r.BOXES.map((_, i) => (i < 6 ? { x: x0, y: top + i * rh, w: colW, h: rh - 4 } : { x: x0 + colW + 10, y: top + (i - 6) * rh, w: colW, h: rh - 4 }));
-    wake();
+    d3?.resize(W, H); sync(); wake();
   }
   const dieX = (i: number) => rollBox.x + (rollBox.w - (die * 5 + 12 * 4)) / 2 + i * (die + 12);
   function drawDie(x: number, y: number, v: number, held: boolean, t: number) {
@@ -37,7 +41,7 @@ export function start(api: Api): Handle {
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    s.dice.forEach((v, i) => drawDie(dieX(i), dy, spin[i] > 0 ? 1 + Math.floor(Math.random() * 6) : v, s.held[i], spin[i]));
+    s.dice.forEach((v, i) => { if (!d3 || v === 0) drawDie(dieX(i), dy, spin[i] > 0 && !d3 ? 1 + Math.floor(Math.random() * 6) : d3 ? 0 : v, s.held[i], d3 ? 0 : spin[i]); });
     const can = !over && s.rolls < 3;
     c.beginPath(); c.roundRect(rollBox.x, rollBox.y, rollBox.w, rollBox.h, 12); c.fillStyle = can ? S.accent : S.panel; c.fill();
     c.fillStyle = can ? S.onAccent : S.soft; c.font = "700 18px Figtree"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -66,8 +70,9 @@ export function start(api: Api): Handle {
     if (over || s.rolls >= 3 || spin.some((t) => t > 0)) return;
     s.dice = s.dice.map((v, i) => (s.held[i] && s.rolls ? v : 1 + Math.floor(Math.random() * 6)));
     if (!s.rolls) s.held = [false, false, false, false, false];
-    spin = s.dice.map((_, i) => (s.held[i] && s.rolls ? 0 : api.look.calm ? 0.05 : 0.35 + i * 0.07));
-    s.rolls++; api.sound("shuffle", 0.6); api.buzz(10); api.save(s); wake();
+    spin = s.dice.map((_, i) => (s.held[i] && s.rolls ? 0 : api.look.calm ? 0.05 : d3 ? 0.95 + i * 0.05 : 0.35 + i * 0.07));
+    const moving = s.dice.map((_, i) => i).filter((i) => spin[i] > 0);
+    s.rolls++; sync(); if (d3 && moving.length) void d3.roll(moving, [rollBox.x + rollBox.w / 2, rollBox.y + rollBox.h / 2], api.look.calm); api.sound("shuffle", 0.6); api.buzz(10); api.save(s); wake();
     if (r.worth(s.dice, r.FIVE) === 50) timer = window.setTimeout(() => { api.say("Five alike!", W / 2, dy + die, 4); api.sound("surge"); for (let i = 0; i < 5; i++) api.burst(dieX(i) + die / 2, dy + die / 2, GEMS[s.dice[0]], 0.9); }, api.look.calm ? 60 : 800);
   }
   function score(i: number) {
@@ -75,7 +80,7 @@ export function start(api: Api): Handle {
     const v = r.worth(s.dice, i), b = rows[i], x = b.x + b.w - 20, y = b.y + b.h / 2;
     if (s.card.box[r.FIVE] === 50 && r.worth(s.dice, r.FIVE) === 50) { s.card.extra += r.EXTRA; api.say(`+${r.EXTRA} bonus`, W / 2, dy + die * 1.5, 4); }
     const wasUp = r.upper(s.card);
-    s.card.box[i] = v; s.dice = [0, 0, 0, 0, 0]; s.held = [false, false, false, false, false]; s.rolls = 0; flash = i; flashT = 1;
+    s.card.box[i] = v; s.dice = [0, 0, 0, 0, 0]; s.held = [false, false, false, false, false]; s.rolls = 0; flash = i; flashT = 1; sync();
     if (v > 0) { api.burst(x, y, GEMS[(i % 6) + 1], Math.min(1.6, 0.3 + v / 40)); api.chime(Math.min(12, 1 + Math.floor(v / 5))); if (v >= 25) api.reward(GEMS[(i % 6) + 1], v >= 40 ? 2 : 1, x, y); } else api.sound("deselect");
     if (wasUp < r.BONUS_AT && r.upper(s.card) >= r.BONUS_AT) { api.say(`Bonus +${r.BONUS}`, rows[5].x + 60, rows[5].y + 40, 4); api.reward(4, 2, rows[5].x + 60, rows[5].y); api.sound("surge", 0.6); }
     api.score(r.total(s.card)); api.save(s); wake();
@@ -85,7 +90,7 @@ export function start(api: Api): Handle {
     if (over || api.paused) return;
     const rect = canvas.getBoundingClientRect(), x = e.clientX - rect.x, y = e.clientY - rect.y, inside = (b: { x: number; y: number; w: number; h: number }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
     if (inside(rollBox)) return roll();
-    for (let i = 0; i < 5; i++) if (s.rolls > 0 && s.rolls < 3 && x >= dieX(i) && x <= dieX(i) + die && y >= dy - 4 && y <= dy + die * 1.3) { s.held[i] = !s.held[i]; api.sound(s.held[i] ? "select" : "deselect", 0.6); api.buzz(4); api.save(s); wake(); return; }
+    for (let i = 0; i < 5; i++) if (s.rolls > 0 && s.rolls < 3 && x >= dieX(i) && x <= dieX(i) + die && y >= dy - 4 && y <= dy + die * 1.3) { s.held[i] = !s.held[i]; sync(); api.sound(s.held[i] ? "select" : "deselect", 0.6); api.buzz(4); api.save(s); wake(); return; }
     rows.forEach((b, i) => { if (inside(b)) score(i); });
   });
   layout(); api.score(r.total(s.card)); api.status("");
@@ -93,7 +98,7 @@ export function start(api: Api): Handle {
 
   const centre = (b: { x: number; y: number; w: number; h: number }): [number, number] => [b.x + b.w / 2, b.y + b.h / 2];
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); d3?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || spin.some((t) => t > 0)) return null;
       if (!s.rolls) return [centre(rollBox)];
