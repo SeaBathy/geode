@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6 (all games)
+
+- Search: a box at the top of the home screen finds any game as you type, by name, by what it is ("cards", "words", "race"), or "together" for games with friends. Enter opens the top match.
+
 ## 1.1.5 (all games)
 
 Gem Manor:

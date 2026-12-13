@@ -15,6 +15,23 @@ import { Install } from "./Install";
 
 const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards and dice"]];
 
+/** Games matching what was typed, best first: names that start with it, then names with it, then what the game is about. */
+function find(all: Meta[], text: string): Meta[] {
+  const words = text.toLowerCase().trim().split(/\s+/).filter(Boolean); if (!words.length) return [];
+  const shelf = (g: Meta) => (g.together ? "play together multiplayer friends " : "") + (shelves.find(([c]) => c === g.category)?.[1] ?? "");
+  const scored = all.map((g) => {
+    const title = g.title.toLowerCase(), about = `${g.blurb} ${shelf(g)}`.toLowerCase(), how = g.how.join(" ").toLowerCase(); let score = 0;
+    for (const w of words) {
+      if (title.startsWith(w) || title.split(/[\s-]+/).some((t) => t.startsWith(w))) score += 10;
+      else if (title.includes(w)) score += 6;
+      else if (about.includes(w)) score += 3;
+      else if (how.includes(w)) score += 1;
+      else return [g, 0] as const;
+    }
+    return [g, score] as const;
+  });
+  return scored.filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1] || x[0].title.localeCompare(y[0].title)).map(([g]) => g);
+}
 const open = (g: Meta) => (g.id === "mahjong" ? m.open("mahjong") : playGame(g.id));
 
 function line(g: Meta) {
@@ -28,7 +45,7 @@ function line(g: Meta) {
 const Picture = ({ g, size }: { g: Meta; size: number }) => <Drawn w={size} h={size} deps={[g.id]} draw={(c) => { c.beginPath(); c.roundRect(0, 0, size, size, size * 0.18); c.clip(); c.scale(size / 100, size / 100); g.icon(c); }} />;
 
 export function Hub() {
-  const opening = useSignal(false), quiet = a.arcade.value.quiet, ready = rock().ready;
+  const opening = useSignal(false), query = useSignal(""), quiet = a.arcade.value.quiet, ready = rock().ready;
   const day = m.today(), s = m.streak(), done = a.doneOn(day), all = a.everything, byId = (id: string) => all.find((g) => g.id === id);
   const three = a.todays(day), cave = caveNow(), want = things.filter((t) => !owns(`cave${cave}:${t.id}`)).sort((a, b) => a.cost - b.cost)[0], cost = want && cavePrice(want.cost, cave);
   const recent = a.arcade.value.recent.map(byId).filter((g): g is Meta => !!g).slice(0, 4), fav = a.arcade.value.favourites.map(byId).filter((g): g is Meta => !!g);
@@ -39,6 +56,11 @@ export function Hub() {
       <header><h1>Geode</h1><span class="grow" />
         <button class="pill" onClick={() => m.open("shop")} aria-label={`Shop, ${num(m.wallet())} gems to spend`}><Gem g={DIAMOND} size={22} /><b>{num(m.wallet())}</b></button>
         <IconButton i="records" label="Records" act={() => m.open("records")} /><IconButton i="settings" label="Settings" act={() => m.open("settings")} /></header>
+      <div class="search"><Icon d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13ZM15.5 15.5L20 20" />
+        <input type="search" placeholder={`Search ${all.length} games`} aria-label="Search games" value={query.value} enterkeyhint="go" autocomplete="off" spellcheck={false}
+          onInput={(e) => (query.value = e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter") { const first = find(all, query.value)[0]; if (first) open(first); } else if (e.key === "Escape") query.value = ""; }} />
+        {query.value && <button aria-label="Clear search" onClick={() => (query.value = "")}><Icon d="M6 6L18 18M18 6L6 18" /></button>}</div>
+      {query.value.trim() ? (() => { const hits = find(all, query.value); return <section><h3>{hits.length ? `${hits.length} game${hits.length === 1 ? "" : "s"}` : "No games match"}</h3>{hits.length ? <div class="shelf">{hits.map(tile)}</div> : <p class="soft">Try another word, such as cards, words, puzzle or race.</p>}</section>; })() : <>
       <Install />
       <section class="panel today"><div class="row"><h2 class="grow">Today</h2>{!quiet && <small>{s.length ? `${s.length} day streak` : "Clear any game to start a streak"}</small>}</div>
         <div class="three">{three.map((g) => <button key={g.id} onClick={() => playDaily(g.id)}><span class={done.includes(g.id) ? "done" : ""}><Picture g={g} size={76} />{done.includes(g.id) && <i><Icon i="check" /></i>}</span><small>{g.title}</small></button>)}</div></section>
@@ -51,6 +73,7 @@ export function Hub() {
       {fav.length > 0 && <section><h3>Favourites</h3><div class="shelf">{fav.map(tile)}</div></section>}
       {all.some((g) => g.together) && <section><h3>Play together</h3><div class="shelf">{all.filter((g) => g.together).map(tile)}</div></section>}
       {shelves.map(([c, name]) => { const here = all.filter((g) => g.category === c && !g.together); return here.length > 0 && <section key={c}><h3>{name}</h3><div class="shelf">{here.map(tile)}</div></section>; })}
+      </>}
     </main>
   );
 }

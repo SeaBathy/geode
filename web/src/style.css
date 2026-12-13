@@ -121,6 +121,13 @@ fieldset { border: 0; padding: 0; margin: 12px 0; min-width: 0; } legend { paddi
 .cavecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px; margin-top: 10px; text-align: left; } .cavecard canvas { flex: none; } .cavecard i { display: block; height: 4px; border-radius: 2px; background: var(--line); margin-top: 8px; overflow: hidden; } .cavecard i b { display: block; height: 100%; background: var(--accent); } .cavecard em { color: var(--accent); font-style: normal; }
 
 /* The home screen offer at the top of the hub. */
+.search { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 0 6px 0 12px; height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); }
+.search:focus-within { border-color: var(--accent); }
+.search svg { width: 20px; height: 20px; flex: none; color: var(--soft); }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--soft); }
+.hub .soft { color: var(--soft); }
 .install { padding: 12px 14px; }
 .install .row { display: flex; gap: 8px; align-items: center; }
 .install small { color: var(--soft); line-height: 1.35; }
