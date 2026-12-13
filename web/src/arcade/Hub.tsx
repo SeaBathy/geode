@@ -11,6 +11,7 @@ import { MEDALS, playDaily, playGame } from "./Play";
 import { drawRock, Filling, RockSheet } from "./Rock";
 import { useSignal } from "@preact/signals";
 import type { Category, Meta } from "./types";
+import { Install } from "./Install";
 
 const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards and dice"]];
 
@@ -38,6 +39,7 @@ export function Hub() {
       <header><h1>Geode</h1><span class="grow" />
         <button class="pill" onClick={() => m.open("shop")} aria-label={`Shop, ${num(m.wallet())} gems to spend`}><Gem g={DIAMOND} size={22} /><b>{num(m.wallet())}</b></button>
         <IconButton i="records" label="Records" act={() => m.open("records")} /><IconButton i="settings" label="Settings" act={() => m.open("settings")} /></header>
+      <Install />
       <section class="panel today"><div class="row"><h2 class="grow">Today</h2>{!quiet && <small>{s.length ? `${s.length} day streak` : "Clear any game to start a streak"}</small>}</div>
         <div class="three">{three.map((g) => <button key={g.id} onClick={() => playDaily(g.id)}><span class={done.includes(g.id) ? "done" : ""}><Picture g={g} size={76} />{done.includes(g.id) && <i><Icon i="check" /></i>}</span><small>{g.title}</small></button>)}</div></section>
       {!quiet && <section class="panel quests"><div class="row"><h2 class="grow">Quests</h2>{ready ? null : <Filling />}</div>

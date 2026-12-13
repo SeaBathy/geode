@@ -8,6 +8,12 @@ No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the An
 <img src="docs/hub.png" width="19%"> <img src="docs/play.png" width="19%"> <img src="docs/gems-game.png" width="19%"> <img src="docs/solitaire.png" width="19%"> <img src="docs/arrows.png" width="19%">
 </p>
 
+## Play it
+
+- **In your browser, on any phone or computer:** [seabathy.github.io/geode](https://seabathy.github.io/geode/). After the first visit it works with no connection.
+- **iPhone and iPad:** open that link in Safari, tap the Share button, then **Add to Home Screen**. Geode then opens full screen like an app and works offline.
+- **Android:** install the APK from the [latest release](https://github.com/SeaBathy/geode/releases/latest), or open the link in Chrome and tap **Install**. The Play together games need the APK on each phone.
+
 ## The games
 
 | Shelf | Games |

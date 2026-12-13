@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Geode", short_name: "Geode", description: "Calm mahjong solitaire with crystal gems. No ads, works offline.",
+        name: "Geode", short_name: "Geode", description: "115 free games in one: arcade, puzzles, words, cards and games to play together. No ads, works offline.", start_url: "./", scope: "./", id: "./",
         display: "standalone", background_color: "#152f2a", theme_color: "#152f2a", categories: ["games"],
         icons: [192, 512].flatMap((s) => [{ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png" }, { src: `icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png", purpose: "maskable" }]),
       },

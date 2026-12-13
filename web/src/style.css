@@ -119,3 +119,8 @@ fieldset { border: 0; padding: 0; margin: 12px 0; min-width: 0; } legend { paddi
 .cavebox { display: grid; place-items: center; } .cavebox canvas { border-radius: 14px; max-width: 100%; height: auto !important; } .cavebar { margin: 10px 0; text-align: center; } .cavebar .plain { width: auto; }
 .goods { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .goods .on { outline: 3px solid var(--accent); outline-offset: -3px; } .ordinary { height: 84px; display: grid; place-items: center; color: var(--soft); text-align: center; }
 .cavecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px; margin-top: 10px; text-align: left; } .cavecard canvas { flex: none; } .cavecard i { display: block; height: 4px; border-radius: 2px; background: var(--line); margin-top: 8px; overflow: hidden; } .cavecard i b { display: block; height: 100%; background: var(--accent); } .cavecard em { color: var(--accent); font-style: normal; }
+
+/* The home screen offer at the top of the hub. */
+.install { padding: 12px 14px; }
+.install .row { display: flex; gap: 8px; align-items: center; }
+.install small { color: var(--soft); line-height: 1.35; }
