@@ -3,6 +3,7 @@ import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix } from "../../art";
 import * as r from "./rules";
+import { MancalaScene, type Pit3 } from "./scene";
 
 type Skill = "easy" | "medium" | "hard";
 interface Saved { moves: number[]; first: number }
@@ -20,6 +21,8 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // A carved board with real bowls and gem seeds, where the phone can draw it.
+  const sc = MancalaScene.make(api.host, canvas, api.width, api.height);
   let dpr = 1, ox = 0, oy = 0, cw = 60, ch = 120, R = 26, turned = false;
   function layout() {
     dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr;
@@ -43,16 +46,18 @@ export function start(api: Api): Handle {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
     const [bx, by] = view(ox, oy), [ex, ey] = view(ox + cw * 8, oy + ch);
-    c.beginPath(); c.roundRect(Math.min(bx, ex) - 8, Math.min(by, ey) - 8, Math.abs(ex - bx) + 16, Math.abs(ey - by) + 16, 22); c.fillStyle = S.light ? "#8A5A35" : "#5A3A22"; c.fill();
+    if (sc) sc.draw(api.width, api.height, [Math.min(bx, ex) - 8, Math.min(by, ey) - 8, Math.abs(ex - bx) + 16, Math.abs(ey - by) + 16], Array.from({ length: 14 }, (_, p): Pit3 => { const [x, y] = centre(p), store = p === 6 || p === 13, rad = store ? R * 1.05 : R; return { x, y, store, n: shown[p], rx: store && turned ? ch * 0.4 : rad, ry: store && !turned ? ch * 0.4 : rad }; }), S.light ? "#A86E40" : "#7A4E2C");
+    else { c.beginPath(); c.roundRect(Math.min(bx, ex) - 8, Math.min(by, ey) - 8, Math.abs(ex - bx) + 16, Math.abs(ey - by) + 16, 22); c.fillStyle = S.light ? "#8A5A35" : "#5A3A22"; c.fill(); }
     const can = mine() ? r.legal(b, friend ? who : 0) : [];
     for (let p = 0; p < 14; p++) {
       const [x, y] = centre(p), store = p === 6 || p === 13, rad = store ? R * 1.05 : R;
       c.beginPath(); if (store) { if (turned) c.ellipse(x, y, ch * 0.4, rad, 0, 0, 7); else c.ellipse(x, y, rad, ch * 0.4, 0, 0, 7); } else c.arc(x, y, rad, 0, 7);
-      c.fillStyle = S.light ? "#5E3A1F" : "#3A2414"; c.fill();
+      if (!sc) { c.fillStyle = S.light ? "#5E3A1F" : "#3A2414"; c.fill(); }
       if (can.includes(p) || hint === p) { c.lineWidth = 3; c.strokeStyle = hint === p ? "#FFE27A" : mix(S.accent, "#fff", 0.2); c.stroke(); }
-      seeds(x, y, shown[p], rad, store);
+      if (!sc) seeds(x, y, shown[p], rad, store);
       c.fillStyle = "#fff"; c.font = `700 ${Math.max(14, R * 0.42)}px Figtree`; c.textAlign = "center"; c.textBaseline = "middle";
       const [lx, ly] = store ? [x, y] : turned ? [x + (p < 6 ? -1 : 1) * R * 1.25, y] : [x, y + (p < 6 ? 1 : -1) * R * 1.3];
+      if (sc) { c.lineWidth = 3; c.strokeStyle = "rgba(0,0,0,.55)"; c.strokeText(`${shown[p]}`, lx, ly); }
       c.fillText(`${shown[p]}`, lx, ly);
     }
     const say = over || done ? "" : friend ? (who === 0 ? "Near side to play" : "Far side to play") : thinking || who === 1 ? "Thinking…" : "Your move";
@@ -117,7 +122,7 @@ export function start(api: Api): Handle {
   layout(); api.score(b[6]); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); sc?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null { return mine() ? [centre(r.choose(b, who, "medium", Math.random))] : null; },
   };
 }

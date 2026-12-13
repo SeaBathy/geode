@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.8 (all games)
+
+Part ten of the big overhaul: more board games in 3D.
+- Four in a Line stands up as a real frame with round windows, and thick cut discs (star and ring faces kept) drop and bounce between its plates.
+- Mancala is a carved wooden board with real bowls, and glossy gem seeds pile up inside them as you sow.
+- Mill on a grained wooden board with gem stones; a picked stone lifts and a fresh mill hops.
+
 ## 1.2.7 (all games)
 
 Part nine of the big overhaul: board games in 3D.

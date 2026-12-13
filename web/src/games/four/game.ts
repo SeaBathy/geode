@@ -2,6 +2,7 @@
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
+import { FourScene, type Disc3 } from "./scene";
 import { choose, COLS, line, ROWS, type Skill, think } from "./engine";
 
 type C = CanvasRenderingContext2D;
@@ -84,6 +85,8 @@ export function start(api: Api): Handle {
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
   let u = 50, ox = 0, oy = 0, dpr = 1, art: HTMLCanvasElement[] = [], slab: HTMLCanvasElement | null = null;
   const pad = 0.14;
+  // The frame and discs in real 3D, where the phone can draw them.
+  const sc = FourScene.make(api.host, canvas, COLS, ROWS, pad, "#5F8494"); let built = "#5F8494";
   /** Middle of a cell in pixels; row 0 is the lowest, row 6 the space above the board. */
   const mid = (col: number, row: number): [number, number] => [ox + (col + 0.5) * u, oy + (ROWS - row + 0.5) * u];
   function layout() {
@@ -106,6 +109,7 @@ export function start(api: Api): Handle {
       x.globalCompositeOperation = "destination-out"; x.beginPath(); x.arc(cx, cy, u * 0.415, 0, 7); x.fill(); x.globalCompositeOperation = "source-over";
     }
     slab = e;
+    if (sc) { if (face !== built) { built = face; sc.build(face); } sc.setFaces(`${u} ${dpr} ${api.look.colourblind}`, art, [ramps[GEM[ME]][1], ramps[GEM[IT]][1]]); }
   }
   const disc = (k: number, x: number, y: number) => c.drawImage(art[k], x - u / 2, y - u / 2, u, u);
   function draw() {
@@ -113,18 +117,27 @@ export function start(api: Api): Handle {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
     const shift = by + pad * u - (oy + u);
     c.save(); c.translate(0, shift);
-    c.fillStyle = S.light ? mix(S.shade, S.line, 0.35) : mix(S.shade, "#000000", 0.25); c.beginPath(); c.roundRect(bx + 4, by - shift + 4, W - 8, H - 8 - u * 0.09, u * 0.24); c.fill();
+    if (!sc) { c.fillStyle = S.light ? mix(S.shade, S.line, 0.35) : mix(S.shade, "#000000", 0.25); c.beginPath(); c.roundRect(bx + 4, by - shift + 4, W - 8, H - 8 - u * 0.09, u * 0.24); c.fill(); }
     const lit = hint >= 0 ? hint : aiming ? aim : -1;
     if (lit >= 0 && ready()) {
       const row = height(lit);
       c.fillStyle = S.light ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.16)"; c.fillRect(ox + lit * u, oy + u, u, ROWS * u);
-      if (row < ROWS) { c.globalAlpha = hint >= 0 ? 0.75 : 0.4; disc(ME, ...mid(lit, row)); c.globalAlpha = 1; }
+      if (row < ROWS && !sc) { c.globalAlpha = hint >= 0 ? 0.75 : 0.4; disc(ME, ...mid(lit, row)); c.globalAlpha = 1; }
     }
+    if (sc) {
+      const list: Disc3[] = [], h3 = Array<number>(COLS).fill(0);
+      for (let i = 0; i < shown; i++) { const col = s.moves[i]; list.push({ k: who(i), x: col + 0.5, y: ROWS - h3[col]++ + 0.5 }); }
+      if (fall) list.push({ k: fall.who, x: fall.col + 0.5, y: fall.y + 0.5 });
+      if (lit >= 0 && ready() && height(lit) < ROWS) list.push({ k: ME, x: lit + 0.5, y: ROWS - height(lit) + 0.5, ghost: true });
+      if (ready()) list.push({ k: ME, x: slideX + 0.5, y: 0.5 - shift * 0.5 / u, front: true });
+      sc.draw({ scale: u, left: ox, top: oy + shift }, api.width, api.height, list);
+    } else {
     const h = Array<number>(COLS).fill(0);
     for (let i = 0; i < shown; i++) { const col = s.moves[i], [x, y] = mid(col, h[col]++); disc(who(i), x, y); }
     if (fall) disc(fall.who, ox + (fall.col + 0.5) * u, oy + (fall.y + 0.5) * u);
     c.drawImage(slab!, bx, by - shift, W, H);
     if (ready()) disc(ME, ox + (slideX + 0.5) * u, oy + 0.5 * u - shift * 0.5);
+    }
     if (won.length) {
       const pulse = api.look.calm ? 1 : 0.75 + 0.25 * Math.sin(glow * 9), cells = won.map((q) => mid(Math.floor(q / 7), q % 7)), done = Math.min(1, glow / 0.35);
       // Everything but the winning line steps back.
@@ -197,7 +210,7 @@ export function start(api: Api): Handle {
   if (ended()) finish(); else consult();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(shut); timer = asked = 0; worker?.terminate(); removeEventListener("keydown", key); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(shut); timer = asked = 0; worker?.terminate(); sc?.destroy(); removeEventListener("keydown", key); canvas.remove(); },
     resize: layout, relook() { paint(); wake(); },
     demo(): Gesture | null { return ready() ? [mid(strong(), 3)] : null; },
   };

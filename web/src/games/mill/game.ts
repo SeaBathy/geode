@@ -1,7 +1,8 @@
 // Mill against the computer or a friend. Place your nine, then move along the lines; three in a row takes a piece.
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
-import { drawGem } from "../../art";
+import { Board3D, type Piece3 } from "../../arcade/board3d";
+import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
 
 type Skill = "easy" | "medium" | "hard";
@@ -18,17 +19,38 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  // A real wooden board with glossy gem stones, where the phone can draw it.
+  const d3 = Board3D.make(api.host, canvas, 7, 7, "#5A3A20");
   let dpr = 1, u = 40, ox = 0, oy = 0;
-  function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 40) / 6, (api.height - 160) / 6, 80); ox = (api.width - u * 6) / 2; oy = (api.height - u * 6) / 2 + 10; wake(); }
-  const at = (i: number): [number, number] => [ox + r.XY[i][0] * u, oy + r.XY[i][1] * u];
+  function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 40) / 6, (api.height - 160) / 6, 80); ox = (api.width - u * 6) / 2; oy = (api.height - u * 6) / 2 + 10;
+    if (d3) { d3.resize(api.width, api.height, 64, 60); const [l, t, w] = d3.outline(); u = w / 7; ox = l + u / 2; oy = t + u / 2; }
+    wake(); }
+  const at = (i: number): [number, number] => d3 ? d3.screen(r.XY[i][0], r.XY[i][1]) : [ox + r.XY[i][0] * u, oy + r.XY[i][1] * u];
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    const mine = ready() ? r.moves(s) : [], targets = pending ? new Set(pending.map((m) => m.take)) : new Set(mine.filter((m) => m.from === from).map((m) => m.to)), movable = ready() && !pending ? new Set(mine.map((m) => m.from)) : new Set<number>();
+    if (d3) {
+      const placing = s.hand[s.who - 1] > 0, rings = Array.from({ length: 24 }, (_, i) => (hint && (hint.to === i || hint.from === i) ? "h" : targets.has(i) ? (s.b[i] ? "x" : "t") : s.b[i] && r.inMill(s.b, i) ? "m" : movable.has(i) && from < 0 && !placing && s.b[i] ? "o" : "-")).join("");
+      d3.paint(rings, (g, px) => {
+        const wood = g.createLinearGradient(0, 0, px * 7, px * 7); wood.addColorStop(0, "#D9AE6E"); wood.addColorStop(1, "#B98648"); g.fillStyle = wood; g.fillRect(0, 0, px * 7, px * 7);
+        g.globalAlpha = 0.08; for (let y = 0; y < px * 7; y += 6) { g.fillStyle = (y / 6) % 3 ? "#6B4520" : "#FFF0D0"; g.fillRect(0, y + Math.sin(y * 0.05) * 2, px * 7, 2); } g.globalAlpha = 1;
+        const P = (i: number): [number, number] => [(r.XY[i][0] + 0.5) * px, (r.XY[i][1] + 0.5) * px];
+        g.strokeStyle = "rgba(45,25,8,.85)"; g.lineWidth = 8; g.lineCap = "round";
+        for (const k2 of [0, 1, 2]) g.strokeRect((k2 + 0.5) * px, (k2 + 0.5) * px, (6 - 2 * k2) * px, (6 - 2 * k2) * px);
+        g.beginPath(); for (const [a, b] of [[1, 7], [16, 22], [9, 11], [12, 14]]) { g.moveTo(...P(a)); g.lineTo(...P(b)); } g.stroke();
+        for (let i = 0; i < 24; i++) { const [x, y] = P(i), k3 = rings[i]; g.fillStyle = "rgba(45,25,8,.9)"; g.beginPath(); g.arc(x, y, px * 0.12, 0, 7); g.fill();
+          if (k3 === "t") { g.fillStyle = "#FFD84A"; g.beginPath(); g.arc(x, y, px * 0.2, 0, 7); g.fill(); }
+          if (k3 !== "-" && k3 !== "t") { g.strokeStyle = k3 === "h" ? "#FFE27A" : k3 === "x" ? "#FF5A5A" : k3 === "m" ? "#FFD84A" : "rgba(255,240,200,.9)"; g.lineWidth = k3 === "o" ? 6 : 10; g.beginPath(); g.arc(x, y, px * 0.44, 0, 7); g.stroke(); } }
+      });
+      const list: Piece3[] = [];
+      for (let i = 0; i < 24; i++) if (s.b[i]) list.push({ kind: "stone", col: r.XY[i][0], row: r.XY[i][1], colour: mix(ramps[GEM[s.b[i]]][1], "#000", 0.1), lift: i === from ? 0.3 : r.inMill(s.b, i) ? flash * 0.3 : 0, scale: 0.85 });
+      d3.draw(list);
+    } else {
     c.beginPath(); c.roundRect(ox - u * 0.5, oy - u * 0.5, u * 7, u * 7, 18); c.fillStyle = S.light ? "#D9B77E" : "#5A3E26"; c.fill();
     c.strokeStyle = S.light ? "rgba(60,40,20,.7)" : "rgba(255,230,190,.55)"; c.lineWidth = Math.max(2, u * 0.05);
     for (const k2 of [0, 1, 2]) c.strokeRect(ox + k2 * u, oy + k2 * u, (6 - 2 * k2) * u, (6 - 2 * k2) * u);
     c.beginPath(); for (const [a, b] of [[1, 7], [16, 22], [9, 11], [12, 14]]) { c.moveTo(...at(a)); c.lineTo(...at(b)); } c.stroke();
-    const mine = ready() ? r.moves(s) : [], targets = pending ? new Set(pending.map((m) => m.take)) : new Set(mine.filter((m) => m.from === from).map((m) => m.to)), movable = ready() && !pending ? new Set(mine.map((m) => m.from)) : new Set<number>();
     for (let i = 0; i < 24; i++) {
       const [x, y] = at(i), v = s.b[i];
       c.fillStyle = S.light ? "rgba(60,40,20,.6)" : "rgba(255,230,190,.6)"; c.beginPath(); c.arc(x, y, u * 0.1, 0, 7); c.fill();
@@ -42,8 +64,9 @@ export function start(api: Api): Handle {
       }
       if (hint && (hint.to === i || hint.from === i)) { c.strokeStyle = "#FFE27A"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, u * 0.44, 0, 7); c.stroke(); }
     }
+    }
     // Pieces still to place, at the sides.
-    for (const p of [1, 2]) for (let n = 0; n < s.hand[p - 1]; n++) drawGem(c, GEM[p], api.width / 2 + (n - 4) * u * 0.42, p === 1 ? oy + u * 6.9 : oy - u * 0.95, u * 0.16);
+    for (const p of [1, 2]) for (let n = 0; n < s.hand[p - 1]; n++) drawGem(c, GEM[p], api.width / 2 + (n - 4) * u * 0.42, p === 1 ? (d3 ? d3.screen(3, 6.85)[1] : oy + u * 6.9) : d3 ? d3.screen(3, -0.95)[1] : oy - u * 0.95, u * 0.16);
     c.textAlign = "center"; c.textBaseline = "middle"; c.font = "600 15px Figtree"; c.fillStyle = S.soft;
     const say = over ? "" : pending ? "Three in a row! Tap a piece to take" : friend ? (s.who === 1 ? "Sapphire to play" : "Ruby to play") : s.who === 2 ? "Thinking…" : s.hand[0] ? "Tap a point to place a gem" : "Tap a gem, then where it goes";
     api.status(say);
@@ -100,7 +123,7 @@ export function start(api: Api): Handle {
   layout(); next();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); d3?.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (!ready()) return null;
       const m = hint && r.moves(s).some((q) => same(q, hint!)) ? hint : (hint = r.choose(s, "medium", Math.random));
