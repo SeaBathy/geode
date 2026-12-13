@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3 (all games)
+
+Part five of the big overhaul.
+- Cavern Links: raised stone walls, posts, moving bars and paddles, a dimpled ball that hops, and the flag, all in 3D over the painted course, with real shadows.
+- Every game now has its own sound: each shelf has a character (word and sorting games wooden, card games soft felt, logic puzzles glassy, match games crystal, arcade games bright synth) and each game its own pitch, for both its tones and its recorded sounds.
+
 ## 1.2.2 (all games)
 
 Part four of the big overhaul: more sport in 3D.

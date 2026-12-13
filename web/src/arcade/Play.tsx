@@ -10,7 +10,7 @@ import { Fx } from "./fx";
 import { type Event, rock, track } from "./goals";
 import { Gallery, LevelMap, Stars } from "./Map";
 import { Filling, RockSheet } from "./Rock";
-import { note, tone } from "./synth";
+import { note, sampleRate, setCharacter, tone } from "./synth";
 import type { Api, End, Gesture, Handle, Meta, Power, Tool } from "./types";
 
 export const fx = new Fx();
@@ -82,6 +82,7 @@ export function Play({ meta }: { meta: Meta }) {
     }); };
     const at = (x: number, y: number) => { const r = h.getBoundingClientRect(); return [r.x + x, r.y + y] as const; };
     const s = () => m.profile.value.settings;
+    setCharacter(meta.id, meta.category);
     const api: Api = {
       host: h, level: lv, variant: v, daily: isDaily, best, random: a.seeded(puzzle), saved: same ? kept.data : null,
       get width() { return h.clientWidth; }, get height() { return h.clientHeight; },
@@ -110,8 +111,8 @@ export function Play({ meta }: { meta: Meta }) {
         const p = power.value; if (p && charge.value < p.need) { charge.value = Math.min(p.need, charge.value + one); a.setRun(k, { charge: charge.value }); if (charge.value === p.need) { fx.say(`${p.label} ready`, innerWidth / 2, innerHeight * 0.82, 4); m.play("hint"); } }
         fx.fly(g, Math.min(take, 5), ...at(x, y)); if (take > 5) gems.value += take - 5; },
       say(t, x, y, g) { if (alive) fx.say(t, ...at(x, y), g); },
-      chime(n) { if (!alive) return; if (n >= 5) tell({ type: "chain", n: Math.round(n) }); m.play(`match_${`${Math.min(12, Math.max(1, Math.round(n)))}`.padStart(2, "0")}`, 0.8); },
-      sound(n, gain) { if (alive) m.play(n, gain); }, buzz(ms) { if (alive) m.buzz(ms); },
+      chime(n) { if (!alive) return; if (n >= 5) tell({ type: "chain", n: Math.round(n) }); m.play(`match_${`${Math.min(12, Math.max(1, Math.round(n)))}`.padStart(2, "0")}`, 0.8, sampleRate()); },
+      sound(n, gain) { if (alive) m.play(n, gain, sampleRate()); }, buzz(ms) { if (alive) m.buzz(ms); },
       end(e) {
         if (!alive || finished) return;
         finished = true; running.ended = e;

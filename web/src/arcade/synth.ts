@@ -18,6 +18,16 @@ const voices = {
 export type ToneName = keyof typeof voices;
 
 let hiss: AudioBuffer | null = null;
+/** Each kind of game has its own sound character, and each game its own small pitch, so no two sound alike. */
+export type Character = "wood" | "glass" | "felt" | "synth" | "crystal" | "plain";
+let character: Character = "plain", pitchOf = 1;
+const BY_SHELF: Record<string, Character> = { words: "wood", cards: "felt", brain: "glass", arcade: "synth", match: "crystal", sort: "wood" };
+export function setCharacter(id: string, shelf: string) {
+  character = BY_SHELF[shelf] ?? "plain"; let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  pitchOf = 2 ** (((((h % 9) + 9) % 9) - 4) / 36);
+}
+/** How much faster recorded sounds play for this game: a little lift for words, a little weight for cards. */
+export const sampleRate = () => pitchOf * ({ wood: 1.06, felt: 0.92, glass: 1.03, synth: 1, crystal: 1, plain: 1 } as Record<Character, number>)[character];
 let roomOf: AudioContext | null = null, roomIn: GainNode | null = null;
 /** A short soft room shared by all tones. */
 function room(x: AudioContext) {
@@ -27,7 +37,8 @@ function room(x: AudioContext) {
   const c = x.createConvolver(); c.buffer = b; roomIn = x.createGain(); roomIn.gain.value = 0.16; roomIn.connect(c); c.connect(x.destination); return roomIn;
 }
 const last = new Map<string, number>();
-function sing(v: Voice, gain: number) {
+function sing(v0: Voice, gain: number) {
+  const v = { ...v0, from: v0.from * pitchOf, to: v0.to * pitchOf, wave: character === "felt" && v0.wave !== "sine" ? "triangle" as OscillatorType : character === "wood" && v0.wave === "square" ? "triangle" as OscillatorType : v0.wave };
   const x = Howler.ctx, loud = settings().sound * gain;
   if (!x || x.state !== "running" || loud <= 0) return;
   const t = x.currentTime, end = t + v.ms / 1000;
@@ -37,7 +48,11 @@ function sing(v: Voice, gain: number) {
   const o = x.createOscillator(); o.type = v.wave; o.frequency.setValueAtTime(v.from, t); o.frequency.exponentialRampToValueAtTime(v.to, end); o.connect(out(v.gain * loud)); o.start(t); o.stop(tail + 0.02);
   // A second voice a touch apart and an octave of sparkle above, for body.
   const o2 = x.createOscillator(); o2.type = v.wave === "square" || v.wave === "sawtooth" ? "triangle" : v.wave; o2.detune.value = 9; o2.frequency.setValueAtTime(v.from, t); o2.frequency.exponentialRampToValueAtTime(v.to, end); o2.connect(out(v.gain * loud * 0.45)); o2.start(t); o2.stop(tail + 0.02);
-  if (v.from > 300) { const o3 = x.createOscillator(); o3.type = "sine"; o3.frequency.setValueAtTime(v.from * 2, t); o3.frequency.exponentialRampToValueAtTime(v.to * 2, end); o3.connect(out(v.gain * loud * 0.12)); o3.start(t); o3.stop(end); }
+  // The game's character on top: a wooden knock, a glassy ring, a crystal shimmer, a soft felt, or a bright synth edge.
+  if (character === "wood") { const n = x.createBufferSource(), f = x.createBiquadFilter(); if (!hiss) { hiss = x.createBuffer(1, x.sampleRate / 2, x.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } n.buffer = hiss; f.type = "bandpass"; f.frequency.value = Math.min(3000, v.from * 2.2); f.Q.value = 4; n.connect(f); f.connect(out(v.gain * loud * 0.9)); n.start(t); n.stop(t + 0.03); }
+  if (character === "glass" || character === "crystal") { const o4 = x.createOscillator(); o4.type = "sine"; const k = character === "glass" ? 3.01 : 2.76; o4.frequency.setValueAtTime(v.from * k, t); o4.frequency.exponentialRampToValueAtTime(Math.max(30, v.to * k), end); o4.connect(out(v.gain * loud * 0.18)); o4.start(t); o4.stop(Math.min(end, t + 0.12)); }
+  if (character === "synth") { const o5 = x.createOscillator(); o5.type = "sawtooth"; o5.detune.value = -12; o5.frequency.setValueAtTime(v.from, t); o5.frequency.exponentialRampToValueAtTime(v.to, end); o5.connect(out(v.gain * loud * 0.12)); o5.start(t); o5.stop(end); }
+  if (v.from > 300 && character !== "felt") { const o3 = x.createOscillator(); o3.type = "sine"; o3.frequency.setValueAtTime(v.from * 2, t); o3.frequency.exponentialRampToValueAtTime(v.to * 2, end); o3.connect(out(v.gain * loud * 0.12)); o3.start(t); o3.stop(end); }
   if (v.noise) {
     if (!hiss) { hiss = x.createBuffer(1, x.sampleRate / 2, x.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const n = x.createBufferSource(), f = x.createBiquadFilter(); n.buffer = hiss; f.type = "lowpass"; f.frequency.value = v.dark ?? 2000; n.connect(f); f.connect(out(v.noise * 0.5 * loud)); n.start(t); n.stop(end);

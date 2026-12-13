@@ -5,6 +5,7 @@ import { canvas, gemCanvas, mix, ramps } from "../../art";
 import { cave, ground, ZONES } from "./art";
 import { HOLES } from "./data";
 import * as r from "./rules";
+import { GolfScene } from "./scene";
 
 const { atan2, cos, floor, hypot, max, min, PI, sin } = Math;
 const clamp = (v: number, a: number, b: number) => min(b, max(a, v));
@@ -74,8 +75,10 @@ export function start(api: Api): Handle {
     zoom = clamp(min((VIEW_W + min(side, 3) * 2 - 0.9) / (x1 - x0), (low + up - 1.9) / (y1 - y0)), 0.85, 1.45); left = VIEW_W / 2 - ((x0 + x1) / 2) * zoom; top = (low - up) / 2 + 0.1 - ((y0 + y1) / 2) * zoom;
     under.width = api.width * d; under.height = api.height * d; const k = st.scale * d * zoom; uc.setTransform(k, 0, 0, k, (st.left + left * st.scale) * d, (st.top + top * st.scale) * d); const a = (-side - left) / zoom, e = (-up - top) / zoom; uc.beginPath(); uc.roundRect(a, e, (VIEW_W + side * 2) / zoom, (VIEW_H + up * 2) / zoom, 14 / (st.scale * zoom)); uc.clip(); cave(uc, zone, level, a, e, a + (VIEW_W + side * 2) / zoom, e + (VIEW_H + up * 2) / zoom); ground(uc, h, zone, level);
   }
+  let sc: GolfScene | null = null;
   function draw(c: C) {
-    sizeUp(); const calm = api.look.calm; c.save(); c.translate(left, top); c.scale(zoom, zoom); c.lineCap = "round";
+    sizeUp();
+    if (sc) { const k = sink < 0 ? 1 : Math.max(0, 1 - sink / 0.3), up = hop < 1 ? sin(hop * PI) * 0.5 : 0, far0 = hypot(h.cup[0] - b.x, h.cup[1] - b.y); sc.draw({ scale: st.scale * zoom, left: st.left + left * st.scale, top: st.top + top * st.scale }, api.width, api.height, h, s.t, { x: b.x + (aim ? -cos(aim.angle) * aim.pull * 0.12 : 0), y: b.y + (aim ? -sin(aim.angle) * aim.pull * 0.12 : 0), size: r.R * (0.45 + 0.55 * k) * (1 + up * 0.5), up, seen: sink < 0 || sink < 0.3 ? k : 0, rolling: b.rolling, vx: b.vx, vy: b.vy }, sink >= 0 ? 1 : clamp((1.5 - far0) * 2, 0, 1)); } const calm = api.look.calm; c.save(); c.translate(left, top); c.scale(zoom, zoom); c.lineCap = "round";
     for (const w of h.water) { c.strokeStyle = "rgba(231,254,255,.55)"; c.lineWidth = 0.045; for (let i = 0; i < 4; i++) { const a = (i * 0.618 + 0.2) % 1, e = (i * 0.37 + 0.15) % 1, x = w.x + 0.15 + (w.w - 0.4) * a, y = w.y + 0.25 + (w.h - 0.45) * e, k = calm ? 0.12 : 0.08 + 0.07 * sin(s.t * 2 + i * 2); c.beginPath(); c.moveTo(x - k * 0.4, y); c.quadraticCurveTo(x + k * 0.5, y - 0.07, x + k * 1.4, y); c.stroke(); } }
     for (const q of h.strips) { c.save(); c.translate(q.x + 0.5, q.y + 0.5); c.rotate(atan2(q.ay, q.ax)); for (let i = 0; i < 3; i++) { const k = calm ? i / 3 + 0.17 : (s.t * 1.6 + i / 3) % 1, x = -0.42 + k * 0.8; c.globalAlpha = sin(k * PI); c.strokeStyle = ramps[4][2]; c.lineWidth = 0.12; c.lineJoin = "round"; c.beginPath(); c.moveTo(x - 0.1, -0.27); c.lineTo(x + 0.12, 0); c.lineTo(x - 0.1, 0.27); c.stroke(); } c.globalAlpha = 1; c.restore(); }
     h.portals.forEach((g, i) => { const q = ramps[i ? 5 : 3]; c.fillStyle = mix(q[0], "#070B14", 0.4); c.beginPath(); c.arc(g.x, g.y, 0.46, 0, 7); c.fill(); for (let k = 0; k < 3; k++) { const a = (calm ? 0 : s.t * (2 + k)) + k * 2.1; c.strokeStyle = q[k === 1 ? 3 : 2]; c.lineWidth = 0.09 - k * 0.015; c.beginPath(); c.arc(g.x, g.y, 0.44 - k * 0.13, a, a + 4); c.stroke(); } c.fillStyle = q[2]; c.save(); c.translate(g.x + g.dx * 0.72, g.y + g.dy * 0.72); c.rotate(atan2(g.dy, g.dx)); c.beginPath(); c.moveTo(0.14, 0); c.lineTo(-0.08, -0.14); c.lineTo(-0.08, 0.14); c.fill(); c.restore(); });
@@ -83,10 +86,10 @@ export function start(api: Api): Handle {
     if (trail.length > 4 && !calm) { c.strokeStyle = "#ffffff"; c.lineJoin = "round"; for (const [from, a, w] of [[0, 0.1, 0.16], [0.5, 0.16, 0.26]]) { c.globalAlpha = a; c.lineWidth = w; c.beginPath(); for (let i = floor((trail.length * from) / 2) * 2; i < trail.length; i += 2) c.lineTo(trail[i], trail[i + 1]); c.stroke(); } c.globalAlpha = 1; }
     if (aim) guide(c);
     const far = hypot(h.cup[0] - b.x, h.cup[1] - b.y);
-    if (sink < 0 || sink < 0.3) { const k = sink < 0 ? 1 : 1 - sink / 0.3, up = hop < 1 ? sin(hop * PI) * 0.5 : 0; ball(c, b.x + (aim ? -cos(aim.angle) * aim.pull * 0.12 : 0), b.y + (aim ? -sin(aim.angle) * aim.pull * 0.12 : 0), r.R * (0.45 + 0.55 * k) * (1 + up * 0.5), up, k); }
-    for (const g of h.bars) { const [x, y] = r.barAt(g, s.t); bar(c, x - g.dx * g.len, y - g.dy * g.len, x + g.dx * g.len, y + g.dy * g.len, 0.24); }
-    for (const g of h.hands) { const a = g.v * s.t + g.p, x = cos(a) * g.len, y = sin(a) * g.len; bar(c, g.x - x, g.y - y, g.x + x, g.y + y, 0.2); c.fillStyle = ramps[4][0]; c.beginPath(); c.arc(g.x, g.y, 0.17, 0, 7); c.fill(); c.fillStyle = ramps[4][2]; c.beginPath(); c.arc(g.x - 0.02, g.y - 0.03, 0.1, 0, 7); c.fill(); }
-    pole(c, sink >= 0 ? 1 : clamp((1.5 - far) * 2, 0, 1));
+    if (!sc && (sink < 0 || sink < 0.3)) { const k = sink < 0 ? 1 : 1 - sink / 0.3, up = hop < 1 ? sin(hop * PI) * 0.5 : 0; ball(c, b.x + (aim ? -cos(aim.angle) * aim.pull * 0.12 : 0), b.y + (aim ? -sin(aim.angle) * aim.pull * 0.12 : 0), r.R * (0.45 + 0.55 * k) * (1 + up * 0.5), up, k); }
+    if (!sc) for (const g of h.bars) { const [x, y] = r.barAt(g, s.t); bar(c, x - g.dx * g.len, y - g.dy * g.len, x + g.dx * g.len, y + g.dy * g.len, 0.24); }
+    if (!sc) for (const g of h.hands) { const a = g.v * s.t + g.p, x = cos(a) * g.len, y = sin(a) * g.len; bar(c, g.x - x, g.y - y, g.x + x, g.y + y, 0.2); c.fillStyle = ramps[4][0]; c.beginPath(); c.arc(g.x, g.y, 0.17, 0, 7); c.fill(); c.fillStyle = ramps[4][2]; c.beginPath(); c.arc(g.x - 0.02, g.y - 0.03, 0.1, 0, 7); c.fill(); }
+    if (!sc) pole(c, sink >= 0 ? 1 : clamp((1.5 - far) * 2, 0, 1));
     for (const q of rings) { c.globalAlpha = 1 - q.t; c.strokeStyle = q.colour; c.lineWidth = 0.12 * (1 - q.t * 0.7); c.beginPath(); c.arc(q.x, q.y, q.size * (0.35 + 0.65 * (1 - (1 - q.t) ** 3)), 0, 7); c.stroke(); } for (const q of bits) { c.globalAlpha = min(1, (1 - q.t / q.life) * 2); c.fillStyle = q.colour; const a = q.t * 8 + q.size * 70, u = cos(a) * q.size, w = sin(a) * q.size; c.beginPath(); c.moveTo(q.x + u * 1.5, q.y + w * 1.5); c.lineTo(q.x - w * 0.6, q.y + u * 0.6); c.lineTo(q.x - u, q.y - w); c.fill(); }
     c.globalAlpha = 1; c.restore(); hud(c);
   }
@@ -117,6 +120,8 @@ export function start(api: Api): Handle {
   };
   const lift = (e: PointerEvent) => { if (e.pointerId !== finger) return; finger = -1; const a = aim; aim = null; st.wake(); if (!a || e.type === "pointercancel" || over || b.rolling || api.paused) return; s.strokes++; r.strike(b, a.angle, a.pull); trail = []; slowed = false; api.tone("land", 1.6 - a.pull * 0.5, 0.6 + a.pull * 0.8); api.tone("whoosh", 1 + a.pull * 0.5, a.pull * 1.5); api.buzz(8 + a.pull * 10); burst(b.x, b.y, ramps[Z.turf][2], 4 + a.pull * 8, 2 + a.pull * 2); show(); save(); };
   under.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; st.canvas.style.position = "relative"; api.host.prepend(under);
+  // Walls, posts, moving bars, the ball and the flag in real 3D where the phone can draw them.
+  sc = GolfScene.make(api.host, st.canvas, VIEW_W, VIEW_H, h);
   st.canvas.addEventListener("pointerdown", down); st.canvas.addEventListener("pointermove", move); st.canvas.addEventListener("pointerup", lift); st.canvas.addEventListener("pointercancel", lift);
 
   function win() {
@@ -141,7 +146,7 @@ export function start(api: Api): Handle {
   }
   let act: Gesture | null = null, i = 0;
   return {
-    destroy() { clearTimeout(timer); under.remove(); st.destroy(); }, resize: st.resize, relook: st.wake,
+    destroy() { clearTimeout(timer); under.remove(); sc?.destroy(); st.destroy(); }, resize: st.resize, relook: st.wake,
     pilot() { if (act) { if (i < act.length) return act[i++]; act = null; return null; } if (wait && b.rolling) return [api.width / 2, api.height / 2]; act = drag(1); i = 0; return null; },
     /** A careful player who goes round in short strokes: a full one could end the hole at once, with nothing left to test. */
     demo: () => (wait && b.rolling && !over ? [[api.width / 2, api.height / 2]] : drag(0.3)),

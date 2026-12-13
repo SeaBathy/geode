@@ -24,7 +24,7 @@ export class Stage3D {
     Object.assign(sun.shadow.camera, { left: -w * 1.5, right: w * 1.5, top: h * 1.5, bottom: -h * 1.5, near: 0.1, far: Math.max(w, h) * 4 }); sun.shadow.bias = -0.0005; this.scene.add(sun, sun.target);
   }
   /** Matches the stage: the world's rectangle on screen, from the stage's scale and offset. */
-  fit(st: Stage, W: number, H: number) {
+  fit(st: Pick<Stage, "scale" | "left" | "top">, W: number, H: number) {
     this.ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.ren.setSize(W, H, false);
     // A camera straight above the middle of the screen, high enough that the surface scale is the stage's.
     const height = H / 2 / st.scale / Math.tan((this.cam.fov * Math.PI) / 360), mx = (W / 2 - st.left) / st.scale, my = (H / 2 - st.top) / st.scale;

@@ -76,7 +76,7 @@ if (document.readyState === "complete") setTimeout(loadSounds); else addEventLis
 let music: Howl | null = null;
 /** Every sound asked for, for the tests. */
 export const heard: string[] = [];
-export function play(name: string, gain = 1) { if (settings().sound <= 0) return; heard.push(name); if (heard.length > 400) heard.shift(); const s = sounds[name]; if (s) s.volume(gain * settings().sound, s.play()); }
+export function play(name: string, gain = 1, rate = 1) { if (settings().sound <= 0) return; heard.push(name); if (heard.length > 400) heard.shift(); const s = sounds[name]; if (s) { const id = s.play(); s.volume(gain * settings().sound, id); if (rate !== 1) s.rate(rate, id); } }
 /** Mahjong keeps its own recorded music; every other screen has a song from src/arcade/music.ts. */
 const mahjongNow = () => screen.value === "mahjong" || screen.value === "game";
 export function refreshSound() {
