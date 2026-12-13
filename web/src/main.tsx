@@ -258,7 +258,7 @@ function Settings() {
     <h3>Your progress</h3><p>Everything is kept in this browser, and clearing its data erases it. Save a copy to keep it safe or to carry on in the Android app; copies work both ways.</p>
     <div class="pair"><button class="plain" onClick={save}>Save a copy</button><button class="plain" onClick={() => file.current!.click()}>Load a copy</button></div><input ref={file} type="file" accept=".json,application/json" hidden onChange={load} />
     <button class="plain" onClick={() => { if (confirm("Erase all levels, gems and records? Settings stay as they are. This can't be undone.")) { m.erase(); say.value = "Progress erased."; } }}>Erase progress</button><p role="status" class="gold">{say}</p>
-    <h3>About</h3><p>Geode. Free software under the GNU GPL, version 3. No ads, no purchases, no accounts and no tracking. After the first visit it works with no connection.</p><p>Built with PixiJS, Preact, howler.js, Planck.js and Workbox (MIT) and chess.js (BSD). Word lists: SCOWL and Wordnik. Each game's own sources are listed in its folder. Tile characters: Noto Serif TC. Text: Figtree. Both under the SIL Open Font License.</p>
+    <h3>About</h3><p>Geode. Free software under the GNU GPL, version 3. No ads, no purchases, no accounts and no tracking. After the first visit it works with no connection.</p><p>Built with PixiJS, Preact, howler.js, Planck.js, three.js, cannon-es and Workbox (MIT) and chess.js (BSD). Word lists: SCOWL and Wordnik. Each game's own sources are listed in its folder. Tile characters: Noto Serif TC. Text: Figtree. Both under the SIL Open Font License.</p>
   </Page>;
 }
 

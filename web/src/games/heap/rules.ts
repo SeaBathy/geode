@@ -72,16 +72,16 @@ export function stir(L: Level, s: State, seed: number): State {
   return { ...s, at };
 }
 /** What a magnet fetches: the rest of the fullest set in the tray, or a new set whose pieces show most. */
-export function magnet(L: Level, s: State): number[] {
-  const rest = heap(L, s), seen = new Set(open(L, s)), n = (k: number) => s.tray.filter((t) => L.items[t].k === k).length;
+export function magnet(L: Level, s: State, shown?: number[]): number[] {
+  const rest = heap(L, s), seen = new Set(shown ?? open(L, s)), n = (k: number) => s.tray.filter((t) => L.items[t].k === k).length;
   const ks = [...new Set(s.tray.map((t) => L.items[t].k))].sort((a, b) => n(b) - n(a));
   const k = ks[0] ?? L.items[[...seen][0] ?? rest[0]]?.k; if (k === undefined) return [];
   return rest.filter((i) => L.items[i].k === k).sort((a, b) => +seen.has(b) - +seen.has(a) || s.at[b * 3 + 2] - s.at[a * 3 + 2]).slice(0, 3 - n(k));
 }
 
 /** A good next tap: finish a set, then build on a pair, then start where three show at once. Null if nothing shows. */
-export function best(L: Level, s: State): number | null {
-  const o = open(L, s); if (!o.length) return null;
+export function best(L: Level, s: State, shown?: number[]): number | null {
+  const o = shown ?? open(L, s); if (!o.length) return null;
   const inTray = (k: number) => s.tray.filter((t) => L.items[t].k === k).length, showing = new Map<number, number[]>();
   for (const i of o) { const k = L.items[i].k; showing.set(k, [...(showing.get(k) ?? []), i]); }
   const room = TRAY - s.tray.length;

@@ -14,17 +14,20 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
+    "cannon-es": "^0.20.0",
     "chess.js": "^1.4.0",
     "howler": "^2.2.4",
     "js-chess-engine": "^2.4.6",
     "pixi.js": "^8.23.0",
     "planck": "^1.5.1",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "three": "^0.183.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
     "@types/howler": "^2.2.13",
+    "@types/three": "^0.183.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",

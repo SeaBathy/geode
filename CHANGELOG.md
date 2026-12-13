@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.5 (all games)
+
+Gem Manor:
+- Meet Queen Marigold, who has come home to her grandmother's ruined manor. She tells the story before levels, cheers you on, and has something to say about every piece you restore.
+- Lives: five hearts. A lost level costs one, and they come back one every 20 minutes. Taking the "five more moves" rescue gives the heart back. Daily levels need no lives.
+- A shop for boosters and a full set of lives, paid with the gems you earn by playing. Nothing costs money.
+- Events: a win streak that brings free starter pieces, and a weekly gem hunt with three rewards.
+
+Trinket Heap:
+- The heap is now real 3D: every trinket is a solid object on a wooden table, held up by physics, so taking one lets the rest tumble. Drag to turn the table and tilt the view. Phones that can't draw 3D keep the flat heap.
+- Lives, a shop (Freeze, extra time, a magnet to start with, full lives) and events: a quick-win streak that adds free seconds, and a weekly collection of one kind of trinket with three rewards.
+- A start card for each level: take extra time or a magnet in with you.
+
 ## 1.1.4 (all games)
 
 New look and sound for Gem Manor and Trinket Heap:

@@ -172,3 +172,80 @@ export function drawBooster(c: C, k: string, x: number, y: number, s: number) {
   else { c.strokeStyle = "#7FD1FF"; c.lineWidth = 0.12; c.beginPath(); c.arc(0, 0, 0.35, 0.3, 2.8); c.stroke(); c.beginPath(); c.arc(0, 0, 0.35, 3.4, 5.9); c.stroke(); c.fillStyle = "#7FD1FF"; for (const a of [2.8, 5.9]) { c.beginPath(); c.arc(Math.cos(a) * 0.35, Math.sin(a) * 0.35, 0.1, 0, 7); c.fill(); } }
   c.restore();
 }
+
+// ---- Queen Marigold -------------------------------------------------------------------------
+
+export type Mood = "happy" | "talk" | "cheer" | "sad";
+/** The queen from the waist up, standing on (x, y), `size` tall. `t` in seconds makes her blink and talk. */
+export function drawQueen(c: C, x: number, y: number, size: number, mood: Mood = "happy", t = 0) {
+  const u = size / 2; c.save(); c.translate(x, y); c.scale(u, u); c.lineJoin = c.lineCap = "round";
+  const skin = "#EDB98F", skinDeep = "#D9966B", hair = "#7A3420", hairHi = "#A9553A", gown = "#169AA8", gownDeep = "#0B5F6E", gold = "#E8B94A";
+  const grad = (y0: number, y1: number, a: string, b: string) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  // Arms raised in a cheer, otherwise folded in front.
+  const cheer = mood === "cheer";
+  if (cheer) for (const s of [-1, 1]) { c.fillStyle = gown; c.beginPath(); c.moveTo(s * 0.5, -0.85); c.quadraticCurveTo(s * 0.95, -1.2, s * 0.85, -1.62); c.lineTo(s * 0.68, -1.58); c.quadraticCurveTo(s * 0.72, -1.15, s * 0.38, -0.95); c.fill(); c.fillStyle = skin; c.beginPath(); c.arc(s * 0.78, -1.66, 0.11, 0, 7); c.fill(); }
+  // Gown: puffed shoulders, a gold collar and a gem brooch.
+  c.fillStyle = grad(-1, 0, gown, gownDeep); c.beginPath(); c.moveTo(-0.95, 0); c.quadraticCurveTo(-0.95, -0.7, -0.55, -0.9); c.quadraticCurveTo(0, -1.02, 0.55, -0.9); c.quadraticCurveTo(0.95, -0.7, 0.95, 0); c.fill();
+  for (const s of [-1, 1]) { c.fillStyle = grad(-1, -0.6, "#3FC3CF", gown); c.beginPath(); c.ellipse(s * 0.62, -0.8, 0.26, 0.2, s * 0.3, 0, 7); c.fill(); }
+  c.fillStyle = skin; c.beginPath(); c.moveTo(-0.3, -0.95); c.quadraticCurveTo(0, -0.62, 0.3, -0.95); c.fill();
+  c.strokeStyle = gold; c.lineWidth = 0.07; c.beginPath(); c.moveTo(-0.34, -0.96); c.quadraticCurveTo(0, -0.58, 0.34, -0.96); c.stroke();
+  c.fillStyle = "#E0384E"; c.beginPath(); c.moveTo(0, -0.66); c.lineTo(0.07, -0.58); c.lineTo(0, -0.48); c.lineTo(-0.07, -0.58); c.fill(); c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(-0.02, -0.6, 0.02, 0, 7); c.fill();
+  if (!cheer) { c.fillStyle = gownDeep; c.beginPath(); c.ellipse(0, -0.3, 0.55, 0.14, 0, 0, 7); c.fill(); for (const s of [-1, 1]) { c.fillStyle = skin; c.beginPath(); c.arc(s * 0.16, -0.32, 0.1, 0, 7); c.fill(); } }
+  // Neck, hair behind, face.
+  c.fillStyle = skinDeep; c.fillRect(-0.1, -1.1, 0.2, 0.2);
+  c.fillStyle = hair; c.beginPath(); c.ellipse(0, -1.5, 0.52, 0.5, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(-0.36, -1.16, 0.2, 0.3, 0.3, 0, 7); c.fill(); c.beginPath(); c.ellipse(0.36, -1.16, 0.2, 0.3, -0.3, 0, 7); c.fill();
+  c.beginPath(); c.arc(0.4, -1.88, 0.17, 0, 7); c.fill(); c.fillStyle = hairHi; c.beginPath(); c.arc(0.36, -1.93, 0.06, 0, 7); c.fill();
+  c.fillStyle = grad(-1.85, -1.1, skin, skinDeep); c.beginPath(); c.ellipse(0, -1.45, 0.36, 0.42, 0, 0, 7); c.fill();
+  // Fringe swept to one side.
+  c.fillStyle = hair; c.beginPath(); c.moveTo(-0.38, -1.5); c.quadraticCurveTo(-0.34, -1.9, 0.05, -1.9); c.quadraticCurveTo(0.42, -1.88, 0.38, -1.45); c.quadraticCurveTo(0.18, -1.7, -0.12, -1.66); c.quadraticCurveTo(-0.3, -1.62, -0.38, -1.5); c.fill();
+  c.strokeStyle = hairHi; c.lineWidth = 0.03; c.beginPath(); c.moveTo(-0.2, -1.8); c.quadraticCurveTo(0.05, -1.86, 0.25, -1.76); c.stroke();
+  // Tiara with an emerald.
+  c.fillStyle = gold; c.beginPath(); c.moveTo(-0.26, -1.86); c.lineTo(-0.18, -2.02); c.lineTo(-0.09, -1.92); c.lineTo(0, -2.1); c.lineTo(0.09, -1.92); c.lineTo(0.18, -2.02); c.lineTo(0.26, -1.86); c.quadraticCurveTo(0, -1.82, -0.26, -1.86); c.fill();
+  c.fillStyle = "#1FA36A"; c.beginPath(); c.moveTo(0, -2.02); c.lineTo(0.045, -1.95); c.lineTo(0, -1.88); c.lineTo(-0.045, -1.95); c.fill();
+  // Earrings.
+  for (const s of [-1, 1]) { c.fillStyle = "#1FA36A"; c.beginPath(); c.arc(s * 0.35, -1.28, 0.035, 0, 7); c.fill(); }
+  // Face: brows, eyes that blink, cheeks, mouth by mood.
+  const sad = mood === "sad", blink = (t % 4.2) > 4.05;
+  c.strokeStyle = "#5A2414"; c.lineWidth = 0.035;
+  for (const s of [-1, 1]) { c.beginPath(); if (sad) { c.moveTo(s * 0.24, -1.6); c.lineTo(s * 0.08, -1.66); } else { c.moveTo(s * 0.24, -1.62); c.quadraticCurveTo(s * 0.16, -1.68, s * 0.07, -1.64); } c.stroke(); }
+  for (const s of [-1, 1]) {
+    if (blink) { c.strokeStyle = "#3A1A10"; c.lineWidth = 0.03; c.beginPath(); c.moveTo(s * 0.21, -1.5); c.quadraticCurveTo(s * 0.15, -1.47, s * 0.09, -1.5); c.stroke(); continue; }
+    c.fillStyle = "#FFFFFF"; c.beginPath(); c.ellipse(s * 0.15, -1.52, 0.075, 0.085, 0, 0, 7); c.fill();
+    c.fillStyle = "#3B6E3A"; c.beginPath(); c.arc(s * 0.15, -1.51, 0.055, 0, 7); c.fill(); c.fillStyle = "#1A1410"; c.beginPath(); c.arc(s * 0.15, -1.51, 0.03, 0, 7); c.fill();
+    c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(s * 0.13, -1.535, 0.015, 0, 7); c.fill();
+    c.strokeStyle = "#3A1A10"; c.lineWidth = 0.02; c.beginPath(); c.arc(s * 0.15, -1.52, 0.085, -2.6, -0.5); c.stroke();
+  }
+  c.fillStyle = "rgba(230,110,110,.35)"; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 0.22, -1.38, 0.07, 0.04, 0, 0, 7); c.fill(); }
+  c.fillStyle = "#B86A4A"; c.beginPath(); c.moveTo(0, -1.46); c.quadraticCurveTo(0.035, -1.4, 0, -1.38); c.fill();
+  const talk = mood === "talk" && sin(t * 16) > 0;
+  c.fillStyle = "#8E2A35"; c.strokeStyle = "#8E2A35"; c.lineWidth = 0.03;
+  if (sad) { c.beginPath(); c.moveTo(-0.09, -1.24); c.quadraticCurveTo(0, -1.3, 0.09, -1.24); c.stroke(); }
+  else if (cheer || talk) { c.beginPath(); c.moveTo(-0.1, -1.31); c.quadraticCurveTo(0, -1.3, 0.1, -1.31); c.quadraticCurveTo(0, -1.18, -0.1, -1.31); c.fill(); c.fillStyle = "#FFFFFF"; c.fillRect(-0.06, -1.31, 0.12, 0.025); }
+  else { c.beginPath(); c.moveTo(-0.1, -1.31); c.quadraticCurveTo(0, -1.23, 0.1, -1.31); c.stroke(); }
+  c.restore();
+}
+
+/** What the queen says before levels, a few levels apart, then now and then. */
+export const STORY: [level: number, line: string][] = [
+  [1, "Welcome home! This was my grandmother's manor. Will you help me bring it back to life?"],
+  [2, "Every level you clear earns a star. Spend them up top, and the manor comes back piece by piece."],
+  [3, "Four gems in a line make a rocket. Tap it, or swap it, and watch it fly!"],
+  [5, "A square of four makes a pinwheel. It flies straight to whatever we need most."],
+  [7, "Crates! Match gems right beside them to break them open."],
+  [10, "This one is a hard level. Take a bomb or a rocket in with you if you have one."],
+  [12, "Grandmother kept a rose garden here. I can almost smell it again."],
+  [14, "Chains hold gems still. Match them, or blast them, and they snap."],
+  [16, "Grass grows wherever a match touches it. Let's turn this courtyard green!"],
+  [20, "Another hard level. I believe in you!"],
+  [24, "The village children came to watch us work today. They brought cakes!"],
+  [28, "I found grandmother's old diary in the library. She'd be so happy."],
+  [32, "Rainbow orbs clear a whole colour. Swap one with a rocket for something wonderful."],
+  [36, "The fountain works again! The pigeons are delighted."],
+  [40, "A hard one again. Deep breath, then go."],
+  [45, "When the first manor is done, there's another one over the hill that needs us."],
+  [50, "Fifty levels! You're the best friend this old place ever had."],
+];
+const CHEER = ["Let's do this!", "You've got this.", "I'll put the kettle on.", "Ready when you are!", "One more piece of the manor awaits.", "Show those gems who's boss!"];
+export const sayBefore = (level: number) => STORY.find(([n]) => n === level)?.[1] ?? CHEER[level % CHEER.length];
+/** What she says when a piece is restored. */
+export const SAY_PIECE = ["The garden path! Grandmother walked it every morning.", "New steps. No more climbing over rubble!", "A proper front door at last.", "Lanterns! Now guests can find us at night.", "The left wing has walls again.", "And the right wing too!", "Light through the windows, at last.", "A roof! No more rain in the ballroom.", "The chimneys are smoking. Cosy!", "The old clock ticks again.", "The left tower stands tall.", "The right tower too!", "Flags! It looks like a royal home again.", "Neat hedges. Very proper.", "Roses, just like grandmother's.", "The fountain sings!", "Oak trees for shade on sunny days.", "The gates are open to everyone.", "A balcony for waving at the village.", "A pond for the ducks.", "The weather vane says: fine weather ahead.", "Statues of the old gardeners. They earned it.", "Fireworks! What a night!", "Moonlight on the manor. It's finished!"];
