@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.4 (all games)
+
+Part six of the big overhaul: the card table.
+- Solitaire, FreeCell, Spider, Pyramid, Three Peaks, Fairway, Hearts and Crazy Eights now play on real felt, with fine fibres, a soft pool of light and darker edges.
+- Every card sits on the table with a soft shadow, and card faces have a gentle sheen and a fine light edge.
+
 ## 1.2.3 (all games)
 
 Part five of the big overhaul.

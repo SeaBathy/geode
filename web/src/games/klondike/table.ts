@@ -163,6 +163,7 @@ export class Table {
   private draw(held: Set<number>) {
     const { c, api, w, h, bodies } = this, S = api.look.scheme, r = radius(w);
     c.clearRect(0, 0, api.width, api.height);
+    c.drawImage(this.felt(), 0, 0, api.width, api.height);
     for (const s of this.slots) {
       c.beginPath(); c.roundRect(s.x + 0.75, s.y + 0.75, w - 1.5, h - 1.5, r); c.fillStyle = S.light ? "rgba(0,0,0,.06)" : "rgba(255,255,255,.055)"; c.fill();
       c.strokeStyle = S.light ? "rgba(0,0,0,.26)" : "rgba(255,255,255,.24)"; c.lineWidth = 1.5; c.stroke();
@@ -192,12 +193,24 @@ export class Table {
     }
     this.over?.(c);
   }
+  /** The cloth under the cards: felt with fine fibres, a soft pool of light and darker edges. Painted once per size. */
+  private feltArt: HTMLCanvasElement | null = null; private feltKey = "";
+  private felt() {
+    const { api } = this, S = api.look.scheme, d = Math.min(devicePixelRatio || 1, 2), W = api.width, H = api.height, key = `${W} ${H} ${d} ${S.light}`;
+    if (this.feltArt && key === this.feltKey) return this.feltArt; this.feltKey = key;
+    const e = (this.feltArt ??= document.createElement("canvas")); e.width = Math.ceil(W * d); e.height = Math.ceil(H * d); const g = e.getContext("2d")!; g.setTransform(d, 0, 0, d, 0, 0);
+    const base = S.light ? ["#3E8E6A", "#2B6B4E"] : ["#1F5A45", "#0E2F24"], pool = g.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.1, W / 2, H / 2, Math.max(W, H) * 0.75);
+    pool.addColorStop(0, base[0]); pool.addColorStop(1, base[1]); g.fillStyle = pool; g.fillRect(0, 0, W, H);
+    // Fibres: a fine speckle that reads as cloth.
+    const img = g.getImageData(0, 0, e.width, e.height), px = img.data; for (let i = 0; i < px.length; i += 4) { const n = (Math.random() - 0.5) * 14; px[i] += n; px[i + 1] += n; px[i + 2] += n; } g.putImageData(img, 0, 0);
+    return e;
+  }
   private ring(x: number, y: number, h: number) { const { c, w } = this; c.strokeStyle = this.api.look.scheme.light ? "#17695A" : "#FFD779"; c.lineWidth = 3.5; c.beginPath(); c.roundRect(x - 1, y - 1, w + 2, h + 2, radius(w) + 1); c.stroke(); }
   private card(x: number, y: number, lift: number, turn: number, face: number, shade: number) {
     const { c, w, h, deck } = this, k = 1 + lift * 0.07, flat = Math.abs(1 - 2 * turn);
     if (flat < 0.02) return;
     const cx = x + w / 2, cy = y + h / 2 - lift * h * 0.035, W = w * k * flat, H = h * k;
-    if (lift > 0.03) { const a = c.globalAlpha; c.globalAlpha = a * Math.min(1, lift) * 0.8; c.drawImage(deck.shadow(), cx - W, cy - H / 2 - (w / 2) * k + lift * h * 0.08, W * 2, H + w * k); c.globalAlpha = a; }
+    { const a = c.globalAlpha, up = Math.max(0.12, lift); c.globalAlpha = a * Math.min(1, up) * 0.8; c.drawImage(deck.shadow(), cx - W, cy - H / 2 - (w / 2) * k + up * h * 0.08, W * 2, H + w * k); c.globalAlpha = a; }
     c.drawImage(deck.card(turn > 0.5 ? face : BACK), cx - W / 2, cy - H / 2, W, H);
     if (shade > 0.02) { c.fillStyle = `rgba(20,22,40,${0.42 * shade})`; c.beginPath(); c.roundRect(cx - W / 2, cy - H / 2, W, H, radius(w)); c.fill(); }
   }

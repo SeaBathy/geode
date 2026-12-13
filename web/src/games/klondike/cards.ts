@@ -133,6 +133,11 @@ export class Deck {
     if (!e) {
       const [k, c] = canvas(this.w * this.scale, this.h * this.scale); c.scale(this.scale, this.scale);
       if (n === BACK) drawBack(c, this.w, this.h); else if (n === WILD) wild(c, this.w, this.h); else face(c, n, this.w, this.h, this.four);
+      // A gentle sheen across the top and a fine light edge, as on a new laminated card.
+      const { w, h } = this, rr = radius(w); c.save(); c.beginPath(); c.roundRect(0, 0, w, h, rr); c.clip();
+      const sheen = c.createLinearGradient(0, 0, w * 0.4, h * 0.55); sheen.addColorStop(0, "rgba(255,255,255,.22)"); sheen.addColorStop(0.45, "rgba(255,255,255,.04)"); sheen.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = sheen; c.fillRect(0, 0, w, h);
+      const foot = c.createLinearGradient(0, h * 0.7, 0, h); foot.addColorStop(0, "rgba(0,0,0,0)"); foot.addColorStop(1, "rgba(0,0,0,.07)"); c.fillStyle = foot; c.fillRect(0, 0, w, h);
+      c.restore(); c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = Math.max(0.6, w * 0.012); c.beginPath(); c.roundRect(0.6, 0.6, w - 1.2, h - 1.2, rr); c.stroke();
       this.made.set(n, (e = k));
     }
     return e;
