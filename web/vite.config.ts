@@ -22,7 +22,8 @@ export default defineConfig(({ mode }) => ({
         icons: [192, 512].flatMap((s) => [{ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png" }, { src: `icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png", purpose: "maskable" }]),
       },
       // Everything is stored on the first visit, so the game then works with no connection.
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,ttf,mp3,txt}"], maximumFileSizeToCacheInBytes: 4_000_000 },
+      // A new version takes over as soon as it has downloaded; src/update.ts then reloads the page when no game is open.
+      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,ttf,mp3,txt}"], maximumFileSizeToCacheInBytes: 4_000_000, skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
     }),
   ],
 }));

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7 (web)
+
+- The web and home-screen app now really update by themselves. A new version takes over as soon as it has downloaded, and the page reloads right away, or the moment you leave a game if one is open. Before, an update could wait until the app was fully closed, which on iPhone can take days.
+
 ## 1.1.6 (all games)
 
 - Search: a box at the top of the home screen finds any game as you type, by name, by what it is ("cards", "words", "race"), or "together" for games with friends. Enter opens the top match.

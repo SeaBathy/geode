@@ -13,7 +13,7 @@ No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the An
 - **In your browser, on any phone or computer:** [seabathy.github.io/geode](https://seabathy.github.io/geode/). After the first visit it works with no connection.
 - **iPhone and iPad:** open that link in Safari, tap the Share button, then **Add to Home Screen**. Geode then opens full screen like an app and works offline.
 - **Android:** install the APK from the [latest release](https://github.com/SeaBathy/geode/releases/latest), or open the link in Chrome and tap **Install**. The Play together games need the APK on each phone.
-- **Updates come by themselves** in the browser and home-screen version: Geode checks for a new version when it opens and every hour, and switches over on the home screen, never in the middle of a game.
+- **Updates come by themselves** in the browser and home-screen version: Geode checks for a new version when it opens, when you come back to it and every hour, and switches over within seconds, waiting only while a game is open.
 
 ## The games
 
