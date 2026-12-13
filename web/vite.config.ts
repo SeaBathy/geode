@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => ({
       },
       // Everything is stored on the first visit, so the game then works with no connection.
       // A new version takes over as soon as it has downloaded; src/update.ts then reloads the page when no game is open.
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,ttf,mp3,txt}"], maximumFileSizeToCacheInBytes: 4_000_000, skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
+      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,ttf,mp3,txt}"], maximumFileSizeToCacheInBytes: 4_000_000, skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true, importScripts: ["sw-reload.js"] },
     }),
   ],
 }));

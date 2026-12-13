@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8 (web)
+
+- Old copies of the web app now move to the new version by themselves too: when a new version arrives, any open page too old to reload itself is reloaded, about eight seconds after opening the app. Newer pages still wait while a game is open.
+
 ## 1.1.7 (web)
 
 - The web and home-screen app now really update by themselves. A new version takes over as soon as it has downloaded, and the page reloads right away, or the moment you leave a game if one is open. Before, an update could wait until the app was fully closed, which on iPhone can take days.

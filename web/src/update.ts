@@ -18,6 +18,9 @@ export function keepFresh() {
   const apply = () => { ready = true; if (!playing()) reload(); };
   // A page that already had a worker moves to the new one when it takes over. The very first visit has nothing to swap.
   sw.addEventListener("controllerchange", () => { if (had) apply(); });
+  // The new version asks open pages whether they will move by themselves; this one will, so it answers.
+  sw.addEventListener("message", (e) => { if (e.data?.type === "geode-new-version") { e.ports[0]?.postMessage("ok"); if (had) apply(); } });
+  sw.startMessages();
   // A version left waiting by an older worker is told to take over.
   const nudge = () => { const w = reg?.waiting; if (w) w.postMessage({ type: "SKIP_WAITING" }); };
   const check = () => { if (reg && navigator.onLine !== false) reg.update().then(nudge, () => {}); };
