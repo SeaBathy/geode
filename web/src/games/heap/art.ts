@@ -65,6 +65,13 @@ export class Sprites {
     c.translate(this.px / 2, this.px / 2); c.scale(this.px * 0.47, this.px * 0.47); c.lineJoin = "round"; things[k][2](c);
     this.cache.set(k, e); return e;
   }
+  private darkCache = new Map<number, HTMLCanvasElement>();
+  /** The same picture in shadow, laid over things deep in the heap. */
+  dark(k: number) {
+    let e = this.darkCache.get(k); if (e) return e;
+    e = document.createElement("canvas"); e.width = e.height = this.px; const c = e.getContext("2d")!; c.drawImage(this.get(k), 0, 0); c.globalCompositeOperation = "source-atop"; c.fillStyle = "#10141E"; c.fillRect(0, 0, this.px, this.px);
+    this.darkCache.set(k, e); return e;
+  }
   /** A soft dark spot that lies under each thing. */
   shadow() {
     if (this.shadowArt) return this.shadowArt;

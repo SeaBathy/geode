@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4 (all games)
+
+New look and sound for Gem Manor and Trinket Heap:
+- New sounds for both games: glassy bursts that climb with each chain, rockets that hiss off, deep bomb blasts, snapping chains, knocking crates, rustling grass, a ticking clock, a frosty Freeze and a win fanfare. All follow the Sounds slider.
+- Gem Manor: a grand room with a gilded board, redrawn rockets, bombs, pinwheels and rainbow orbs, rockets that fly across the board, shattering gems, splintering crates, gems that fly up to the goals, a bounce as gems land, a manor under sun or moon, and a "Level complete" ribbon with confetti.
+- Trinket Heap: a polished wooden table and tray, deeper things in shadow, a pop and a sparkle trail when you pick, star bursts when three go, frost on Freeze, the town under sun or stars, and a ribbon with confetti when the heap is cleared.
+
 ## 1.1.3 (all games)
 
 Gem Manor now plays like the big match-3 manor games:
