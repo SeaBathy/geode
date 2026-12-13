@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2 (all games)
+
+Part four of the big overhaul: more sport in 3D.
+- Air Puck: a real 3D table with glossy ice and air holes, aluminium rails and goal slots, mallets with knobs and a gold-rimmed puck, all casting shadows.
+- Crystal Pinball: chrome rails, posts and a mirror-chrome ball that climbs onto the ramps, mushroom bumpers that flash when hit, and solid flippers, all in 3D over the painted playfield, with real shadows.
+- A shared 3D layer for action games: a camera straight above keeps every touch exactly where it was.
+
 ## 1.2.1 (all games)
 
 Part three of the big overhaul: sport in 3D.

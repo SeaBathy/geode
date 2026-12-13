@@ -4,6 +4,7 @@ import type { Api, Gesture, Handle } from "../../arcade/types";
 import { canvas, mix, ramps } from "../../art";
 import { apron, arrow, ARROWS, FH, FW, GEMS, pictures, SEATS, type Set as Pictures, table } from "./art";
 import * as r from "./rules";
+import { PinScene } from "./scene";
 
 const { abs, cos, floor, hypot, max, min, PI, sin } = Math;
 type C = CanvasRenderingContext2D;
@@ -98,7 +99,9 @@ export function start(api: Api): Handle {
   }
   const glow = (c: C, g: number, x: number, y: number, size: number, a: number) => { c.globalAlpha = min(1, a); c.drawImage(art!.glows[g], x - size, y - size, size * 2, size * 2); c.globalAlpha = 1; };
 
+  let sc: PinScene | null = null;
   function draw(c: C, _: number, dt: number) {
+    sc?.draw(st, api.width, api.height, s.flipA, bump, s.balls);
     const calm = api.look.calm, up = sizeUp(), A = art!, beat = calm ? 0.75 : 0.55 + 0.45 * sin(clock * 7), party = show > 0 && !calm; c.translate(0.1, 0);
     // Lights in the floor: what to shoot now.
     const multi = s.multi || s.heart > 0, want = [0, 0, 0, 0, 0], tint = [6, 1, 5, 1, 6], open = !s.drops.some(Boolean);
@@ -124,17 +127,17 @@ export function start(api: Api): Handle {
     for (let i = 0; i < 3; i++) if (s.drops[i]) { const x = r.MID - 0.9 + i * 0.63; c.fillStyle = ramps[4][0]; c.beginPath(); c.roundRect(x - 0.02, 8.27, 0.58, 0.24, 0.07); c.fill(); c.fillStyle = ramps[4][2]; c.beginPath(); c.roundRect(x - 0.02, 8.22, 0.58, 0.15, 0.06); c.fill(); }
     s.drops.forEach((v, i) => { if (!v) { c.fillStyle = "rgba(0,0,0,.5)"; c.fillRect(r.MID - 0.9 + i * 0.63, 8.3, 0.54, 0.08); } });
 
-    for (const d of r.discs) if (d.k === r.BUMPER) { const v = bump[d.id], k = 1 + v * 0.12, hot = s.goal === r.STORM; if (v || hot || party) glow(c, d.id === 2 ? 4 : 2, d.x, d.y, 1.35, max(v, hot ? beat * 0.8 : 0, party ? 0.4 : 0)); c.drawImage(A.bumpers[d.id], d.x - 0.75 * k, d.y - 0.75 * k, 1.5 * k, 1.5 * k); if (v > 0.3) { c.globalAlpha = v * 0.6; c.fillStyle = "#fff"; c.beginPath(); c.arc(d.x, d.y, 0.42, 0, 7); c.fill(); c.globalAlpha = 1; } }
+    for (const d of r.discs) if (d.k === r.BUMPER) { const v = bump[d.id], k = 1 + v * 0.12, hot = s.goal === r.STORM; if (v || hot || party) glow(c, d.id === 2 ? 4 : 2, d.x, d.y, 1.35, max(v, hot ? beat * 0.8 : 0, party ? 0.4 : 0)); if (!sc) c.drawImage(A.bumpers[d.id], d.x - 0.75 * k, d.y - 0.75 * k, 1.5 * k, 1.5 * k); if (v > 0.3) { c.globalAlpha = v * 0.6; c.fillStyle = "#fff"; c.beginPath(); c.arc(d.x, d.y, 0.42, 0, 7); c.fill(); c.globalAlpha = 1; } }
     if (s.balls.some((b) => b.fresh)) { const p = r.discs.find((d) => d.k === r.STOP)!; c.fillStyle = ramps[6][2]; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(p.x - 0.05, p.y - 0.06, 0.07, 0, 7); c.fill(); }
     // The flap over the launch lane, and the spring in it.
     c.strokeStyle = ramps[7][1]; c.lineWidth = 0.07; c.lineCap = "round"; c.beginPath(); c.moveTo(r.RIGHT, 5.05); c.lineTo(9.7, 3.78); c.stroke();
     const py = 17.06 + plunger * 0.75; c.strokeStyle = ramps[7][0]; c.lineWidth = 0.06; c.beginPath(); for (let i = 0; i <= 10; i++) c.lineTo(9.61 + (i % 2 ? 0.2 : -0.2), py + 0.14 + ((18.4 - py) * i) / 10); c.stroke(); c.fillStyle = ramps[2][1]; c.beginPath(); c.roundRect(9.34, py, 0.54, 0.2, 0.08); c.fill(); c.fillStyle = ramps[2][2]; c.fillRect(9.38, py + 0.02, 0.46, 0.06);
-    for (const i of [0, 1]) { c.save(); c.translate(i ? r.flip(r.FLIP.x) : r.FLIP.x, r.FLIP.y); if (i) c.scale(-1, 1); c.save(); c.translate(0.08, 0.14); c.rotate(r.angle(s.flipA[i])); c.globalAlpha = 0.4; c.fillStyle = "#03010F"; c.beginPath(); c.roundRect(-0.22, -0.2, r.FLIP.len + 0.36, 0.4, 0.2); c.fill(); c.globalAlpha = 1; c.restore(); c.rotate(r.angle(s.flipA[i])); c.drawImage(A.flipper, -0.4, -0.4, FW, FH); c.restore(); }
+    if (!sc) for (const i of [0, 1]) { c.save(); c.translate(i ? r.flip(r.FLIP.x) : r.FLIP.x, r.FLIP.y); if (i) c.scale(-1, 1); c.save(); c.translate(0.08, 0.14); c.rotate(r.angle(s.flipA[i])); c.globalAlpha = 0.4; c.fillStyle = "#03010F"; c.beginPath(); c.roundRect(-0.22, -0.2, r.FLIP.len + 0.36, 0.4, 0.2); c.fill(); c.globalAlpha = 1; c.restore(); c.rotate(r.angle(s.flipA[i])); c.drawImage(A.flipper, -0.4, -0.4, FW, FH); c.restore(); }
     if (s.saver > 0 && (s.saver > 3 || beat > 0.6 || calm)) { glow(c, 6, r.MID, 16.95, 0.8, 0.7); c.strokeStyle = ramps[6][2]; c.lineWidth = 0.1; c.beginPath(); c.arc(r.MID, 16.55, 0.62, 0.5, PI - 0.5); c.stroke(); }
 
     const ball = (b: r.Ball, size = 1) => {
       const t = trails.get(b); if (t && t.length > 6 && !calm) { c.lineCap = "round"; c.strokeStyle = multi ? ramps[4][2] : ramps[6][2]; for (const [from, a, w] of [[0, 0.14, 0.2], [0.5, 0.2, 0.34]]) { c.globalAlpha = a; c.lineWidth = w; c.beginPath(); for (let i = floor((t.length * from) / 2) * 2; i < t.length; i += 2) c.lineTo(t[i], t[i + 1]); c.stroke(); } c.globalAlpha = 1; }
-      if (b.rail < 0) c.drawImage(A.shadow, b.x - 0.27, b.y - 0.2, 0.7, 0.7); c.drawImage(A.ball, b.x - 0.3 * size, b.y - 0.3 * size, 0.6 * size, 0.6 * size);
+      if (sc) return; if (b.rail < 0) c.drawImage(A.shadow, b.x - 0.27, b.y - 0.2, 0.7, 0.7); c.drawImage(A.ball, b.x - 0.3 * size, b.y - 0.3 * size, 0.6 * size, 0.6 * size);
     };
     for (const b of s.balls) if (b.rail < 0) ball(b);
     // Only where there is glass: a whole sheet would be slow.
@@ -162,6 +165,8 @@ export function start(api: Api): Handle {
     if (press(e.key === "ArrowLeft" ? 0 : e.key === "ArrowRight" ? 1 : 2)) keys.add(r.waiting(s) ? " " : e.key);
   };
   under.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; st.canvas.style.position = "relative"; api.host.prepend(under);
+  // Rails, posts, bumpers, flippers and the ball in real 3D where the phone can draw them.
+  sc = PinScene.make(api.host, st.canvas, 10.2, 19);
   st.canvas.addEventListener("pointerdown", down); st.canvas.addEventListener("pointerup", lift); st.canvas.addEventListener("pointercancel", lift); addEventListener("keydown", key); addEventListener("keyup", key);
 
   function lose(bonus: number) {
@@ -172,7 +177,7 @@ export function start(api: Api): Handle {
 
   let side = -1, till = 0, told = 0;
   return {
-    destroy() { clearTimeout(timer); removeEventListener("keydown", key); removeEventListener("keyup", key); under.remove(); st.destroy(); }, resize: st.resize, relook: st.wake,
+    destroy() { clearTimeout(timer); removeEventListener("keydown", key); removeEventListener("keyup", key); under.remove(); sc?.destroy(); st.destroy(); }, resize: st.resize, relook: st.wake,
     pilot() {
       const spot = (i: number): [number, number] => [api.width * (i ? 0.75 : 0.25), api.height * 0.8];
       if (over) return null; if (r.waiting(s)) { side = -1; return s.pull < 0.5 ? spot(1) : null; } if (wait) return spot(1);

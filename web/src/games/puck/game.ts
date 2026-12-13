@@ -1,5 +1,7 @@
 // Air Puck: air hockey against the computer. Your mallet follows your finger in your half. Rules are in rules.ts.
+import * as THREE from "three";
 import { stage } from "../../arcade/stage";
+import { glossy, Stage3D } from "../../arcade/stage3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -32,6 +34,35 @@ export function start(api: Api): Handle {
     sleep: () => ready && !bits.length && flash === 0,
     paused() { finger = null; ready = true; api.save(s); },
   });
+  // The table in real 3D where the phone can draw it: ice with air holes, aluminium rails, mallets with knobs and a puck.
+  const d3 = Stage3D.make(api.host, st.canvas, r.W, r.H);
+  let me3: THREE.Object3D | null = null, it3: THREE.Object3D | null = null, puck3: THREE.Object3D | null = null, fitKey = "", markKey = "";
+  if (d3) {
+    const rail = new THREE.MeshStandardMaterial({ color: "#B8C2D0", metalness: 0.9, roughness: 0.3 }), add = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; d3.scene.add(m); return m; };
+    const t = r.W, h = r.H, gw = r.GOAL;
+    for (const sx of [-0.25, t + 0.25]) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, h + 1, 0.7), rail)); d3.place(m, sx, h / 2, 0.35); }
+    for (const sy of [-0.25, h + 0.25]) for (const half of [-1, 1]) { const len = (t - gw) / 2 + 0.5, m = add(new THREE.Mesh(new THREE.BoxGeometry(len, 0.5, 0.7), rail)); d3.place(m, t / 2 + half * (gw / 2 + len / 2 - 0.25), sy, 0.35); }
+    for (const sy of [-0.5, h + 0.5]) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(gw, 0.6, 0.3), new THREE.MeshStandardMaterial({ color: "#05070B" }))); d3.place(m, t / 2, sy, 0.05); }
+    const mallet = (g: number) => { const grp = new THREE.Group(), q = ramps[g], base = new THREE.Mesh(new THREE.CylinderGeometry(r.MALLET, r.MALLET * 1.02, 0.35, 40), glossy(q[1])), ring = new THREE.Mesh(new THREE.TorusGeometry(r.MALLET * 0.62, 0.09, 12, 40), glossy(q[0])), knob = new THREE.Mesh(new THREE.CylinderGeometry(r.MALLET * 0.32, r.MALLET * 0.42, 0.75, 28), glossy(q[2])), top = new THREE.Mesh(new THREE.SphereGeometry(r.MALLET * 0.34, 24, 12), glossy(q[2]));
+      base.rotation.x = knob.rotation.x = Math.PI / 2; base.position.z = 0.18; ring.position.z = 0.36; knob.position.z = 0.72; top.position.z = 1.1; top.scale.z = 0.6; for (const m of [base, ring, knob, top]) { m.castShadow = true; grp.add(m); } d3.scene.add(grp); return grp; };
+    me3 = mallet(0); it3 = mallet(2);
+    const pk = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(r.PUCK, r.PUCK, 0.16, 36), glossy("#1B1F2A", 0.4)), rim = new THREE.Mesh(new THREE.TorusGeometry(r.PUCK - 0.04, 0.04, 8, 36), new THREE.MeshStandardMaterial({ color: "#E3C27A", metalness: 1, roughness: 0.25 }));
+    body.rotation.x = Math.PI / 2; body.position.z = 0.08; rim.position.z = 0.16; body.castShadow = true; pk.add(body, rim); d3.scene.add(pk); puck3 = pk;
+  }
+  /** The ice: markings and air holes painted on a glossy table, redone when the colours change. */
+  let ice3: THREE.Mesh | null = null;
+  function paintIce() {
+    if (!d3) return; const S = api.look.scheme, key = `${S.light}`; if (key === markKey && ice3) return; markKey = key;
+    const px = 64, e = document.createElement("canvas"); e.width = r.W * px; e.height = r.H * px; const g = e.getContext("2d")!; g.scale(px, px);
+    g.fillStyle = S.light ? "#E9F3F7" : "#123A4A"; g.fillRect(0, 0, r.W, r.H);
+    g.fillStyle = S.light ? "rgba(40,90,120,.18)" : "rgba(160,220,245,.16)"; for (let x = 0.5; x < r.W; x += 0.6) for (let y = 0.5; y < r.H; y += 0.6) { g.beginPath(); g.arc(x, y, 0.045, 0, 7); g.fill(); }
+    g.strokeStyle = S.light ? "rgba(30,90,120,.45)" : "rgba(170,225,245,.38)"; g.lineWidth = 0.1; g.beginPath(); g.moveTo(0, r.H / 2); g.lineTo(r.W, r.H / 2); g.stroke(); g.beginPath(); g.arc(r.W / 2, r.H / 2, 1.8, 0, 7); g.stroke();
+    for (const topSide of [true, false]) { const y = topSide ? 0 : r.H; g.strokeStyle = topSide ? "rgba(224,68,90,.55)" : "rgba(44,107,214,.55)"; g.beginPath(); g.arc(r.W / 2, y, r.GOAL / 2 + 0.4, topSide ? 0 : Math.PI, topSide ? Math.PI : 0); g.stroke(); }
+    const tex = new THREE.CanvasTexture(e); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    if (ice3) d3.scene.remove(ice3);
+    ice3 = new THREE.Mesh(new THREE.BoxGeometry(r.W, r.H, 0.4), [new THREE.MeshStandardMaterial({ color: "#2D6378" }), new THREE.MeshStandardMaterial({ color: "#2D6378" }), new THREE.MeshStandardMaterial({ color: "#2D6378" }), new THREE.MeshStandardMaterial({ color: "#2D6378" }), new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.35 }), new THREE.MeshStandardMaterial({ color: "#2D6378" })]);
+    ice3.receiveShadow = true; d3.place(ice3, r.W / 2, r.H / 2, -0.2); d3.scene.add(ice3);
+  }
   function goal(mine: boolean) {
     flash = 1; flashMine = mine; trail = [];
     const [x, y] = st.toHost(r.W / 2, mine ? 1.2 : r.H - 1.2);
@@ -49,6 +80,19 @@ export function start(api: Api): Handle {
   }
   function draw(c: CanvasRenderingContext2D) {
     const S = api.look.scheme, ice = S.light ? "#E9F3F7" : "#123A4A", line = S.light ? "rgba(30,90,120,.35)" : "rgba(170,225,245,.28)";
+    if (d3) {
+      const key = `${api.width} ${api.height} ${st.scale}`; if (key !== fitKey) { fitKey = key; d3.fit(st, api.width, api.height); }
+      paintIce(); d3.place(me3!, s.me.x, s.me.y, 0); d3.place(it3!, s.it.x, s.it.y, 0); d3.place(puck3!, s.puck.x, s.puck.y, 0);
+      (me3!.children[0] as THREE.Mesh).scale.setScalar(1 + glow * 0.06); d3.render();
+      // Goal light and the scores sit on top.
+      for (const top of [true, false]) if (flash && flashMine === top) { c.fillStyle = `rgba(255,226,122,${flash})`; c.fillRect(r.W / 2 - r.GOAL / 2, top ? -0.3 : r.H - 0.1, r.GOAL, 0.4); }
+      trail.forEach(([x, y], i) => { c.globalAlpha = (i / trail.length) * 0.25; c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y, r.PUCK * (i / trail.length), 0, 7); c.fill(); }); c.globalAlpha = 1;
+      for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.07, b.y - 0.07, 0.14, 0.14); } c.globalAlpha = 1;
+      c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 1.3px Figtree"; c.fillStyle = S.light ? "rgba(30,60,80,.35)" : "rgba(255,255,255,.3)"; c.fillText(`${s.theirs}`, r.W / 2, r.H / 2 - 1.2); c.fillText(`${s.mine}`, r.W / 2, r.H / 2 + 1.3);
+      if (ready && !over) { c.font = "700 0.6px Figtree"; c.fillStyle = S.light ? "#1B3B35" : "#fff"; c.fillText(s.mine || s.theirs ? "Touch to carry on" : friend ? "Each player touches their own half" : "Touch your half to start", r.W / 2, r.H * 0.68); }
+      if (!ready && s.wait > 0 && !over && !s.mine && !s.theirs) { c.font = "700 0.6px Figtree"; c.fillStyle = S.light ? "#1B3B35" : "#fff"; c.fillText("Slide your finger to move", r.W / 2, r.H * 0.8); }
+      return;
+    }
     c.beginPath(); c.roundRect(0, 0, r.W, r.H, 0.8); c.fillStyle = ice; c.fill(); c.lineWidth = 0.18; c.strokeStyle = S.light ? "#7FA9BA" : "#2D6378"; c.stroke();
     c.strokeStyle = line; c.lineWidth = 0.08; c.beginPath(); c.moveTo(0, r.H / 2); c.lineTo(r.W, r.H / 2); c.stroke(); c.beginPath(); c.arc(r.W / 2, r.H / 2, 1.8, 0, 7); c.stroke();
     for (const top of [true, false]) { const y = top ? 0 : r.H; c.beginPath(); c.arc(r.W / 2, y, r.GOAL / 2 + 0.4, top ? 0 : Math.PI, top ? Math.PI : 0); c.stroke(); c.fillStyle = flash && flashMine === top ? `rgba(255,226,122,${flash})` : top ? ramps[2][0] : ramps[0][0]; c.fillRect(r.W / 2 - r.GOAL / 2, top ? -0.1 : r.H - 0.2, r.GOAL, 0.3); }
@@ -76,7 +120,7 @@ export function start(api: Api): Handle {
   api.score(s.mine); api.status("");
 
   return {
-    destroy() { clearTimeout(timer); st.destroy(); }, resize: st.resize, relook: st.wake,
+    destroy() { clearTimeout(timer); d3?.destroy(); st.destroy(); }, resize: () => { fitKey = ""; st.resize(); }, relook: () => { markKey = ""; st.wake(); },
     pilot() { if (over) return null; const [x, y] = r.guide(s); return st.toHost(x, y + LIFT); },
     demo(): Gesture | null { if (over) return null; const [x, y] = r.guide(s); return [st.toHost(x, y + LIFT)]; },
   };
