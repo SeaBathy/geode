@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.9 (all games)
+
+Music and sound, part one of the big overhaul (plan in web/docs/OVERHAUL-PLAN.md):
+- Background music for every game: sixteen original songs made on the spot by a small music engine (no recordings), each in its own style. Calm piano for logic puzzles, bouncy marimba for match games, driving synths for racing, jazz for cards, a harpsichord for board games, a royal march for Gem Manor, and more. Mahjong keeps its own music.
+- Music is now on at half volume for new players. The Music slider in Settings controls it.
+- Every game's sound effects are fuller: each tone now has a second voice and a little room echo.
+
 ## 1.1.8 (web)
 
 - Old copies of the web app now move to the new version by themselves too: when a new version arrives, any open page too old to reload itself is reloaded, about eight seconds after opening the app. Newer pages still wait while a game is open.

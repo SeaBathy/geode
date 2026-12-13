@@ -77,11 +77,13 @@ let music: Howl | null = null;
 /** Every sound asked for, for the tests. */
 export const heard: string[] = [];
 export function play(name: string, gain = 1) { if (settings().sound <= 0) return; heard.push(name); if (heard.length > 400) heard.shift(); const s = sounds[name]; if (s) s.volume(gain * settings().sound, s.play()); }
-function refreshSound() {
+/** Mahjong keeps its own recorded music; every other screen has a song from src/arcade/music.ts. */
+const mahjongNow = () => screen.value === "mahjong" || screen.value === "game";
+export function refreshSound() {
   Howler.volume(1);
   for (const s of Object.values(sounds)) s.volume(settings().sound);
   const v = settings().music * 0.6;
-  if (v > 0) { music ??= new Howl({ src: ["./sounds/music.mp3"], loop: true }); music.volume(v); if (!music.playing() && !document.hidden) music.play(); } else music?.pause();
+  if (v > 0 && mahjongNow()) { music ??= new Howl({ src: ["./sounds/music.mp3"], loop: true }); music.volume(v); if (!music.playing() && !document.hidden) music.play(); } else music?.pause();
 }
 export const canBuzz = "vibrate" in navigator && matchMedia("(pointer: coarse)").matches;
 export function buzz(ms: number) { const h = settings().haptics; if (canBuzz && h !== "OFF" && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(h === "STRONG" ? ms * 2 : ms); }

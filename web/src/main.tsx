@@ -11,6 +11,8 @@ import { DIAMOND, mix, stoneOf, tileCanvas } from "./art";
 import { Core, type WebGame, type WebLayout } from "./core";
 import * as m from "./model";
 import { keepFresh } from "./update";
+import { effect } from "@preact/signals";
+import { playSong, songFor, songNow, stopSong } from "./arcade/music";
 import { clock, Cluster, dpr, Drawn, Gem, Icon, IconButton, Main, night, num, Page, plural, scheme, Sheet } from "./parts";
 
 // ---- small parts ----------------------------------------------------------------------------
@@ -291,5 +293,12 @@ m.won.add((g) => { play.tell({ type: "win", id: "mahjong", category: "match", cl
 night.addEventListener("change", () => { m.profile.value = { ...m.profile.value }; });
 render(<App />, document.getElementById("app")!);
 keepFresh();
+// Each screen's music: a game's own song, the home song elsewhere, and Mahjong's recording in Mahjong.
+effect(() => {
+  const s = m.screen.value, id = m.gameId.value; m.refreshSound();
+  if (s === "mahjong" || s === "game") stopSong();
+  else if (s === "play") { const meta = arcade.metaOf(id); playSong(meta ? songFor(meta.id, meta.category) : "home"); }
+  else playSong("home");
+});
 // A handle for the tests.
-Object.assign(window, { geode: { ...m, Core, elapsed: () => m.elapsed, arcade, play } });
+Object.assign(window, { geode: { ...m, Core, elapsed: () => m.elapsed, arcade, play, songNow } });

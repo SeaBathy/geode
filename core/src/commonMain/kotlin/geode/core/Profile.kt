@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class Settings(
     val sound: Float = 0.7f,
-    val music: Float = 0f,
+    val music: Float = 0.5f,
     val haptics: Haptics = Haptics.LIGHT,
     val effects: Effects = Effects.FULL,
     val speed: Float = 1f,
