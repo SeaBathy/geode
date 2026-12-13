@@ -1,4 +1,6 @@
 // Bubble Pop: touch, movement and drawing.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { SHOTS } from "./data";
@@ -16,6 +18,7 @@ export function start(api: Api): Handle {
   let { s, log }: Saved = ok ? api.saved : { s: first, log: [] };
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const j = new Juice(api.host, () => api.look.calm, canvas);
 
   let d = 1, u = 40, ox = 0, oy = 0, balls: HTMLCanvasElement[] = [], frame = 0, last = 0, time = 0, over = false, card = 0;
   /** What is on screen. Cells leave it one by one as their pop comes due. */
@@ -125,7 +128,7 @@ export function start(api: Api): Handle {
     for (let i = push.length - 1; i >= 0; i--) if ((push[i].t += dt / 0.32) >= 1) push.splice(i, 1);
     pops = pops.filter((p) => {
       const before = p.t; p.t += dt;
-      if (before < 0 && p.t >= 0) { const [x, y] = r.at(p.i); seen[p.i] = -1; api.burst(X(x), Y(y), p.c, 0.35); if (p.n < 12) api.chime(min(12, p.n + 1)); }
+      if (before < 0 && p.t >= 0) { const [x, y] = r.at(p.i); seen[p.i] = -1; api.burst(X(x), Y(y), p.c, 0.35); j.gem(X(x), Y(y), p.c, 22, 0.7); if (p.n < 12) api.chime(min(12, p.n + 1)); }
       return p.t < 0.17;
     });
     falls = falls.filter((f) => {
@@ -133,7 +136,7 @@ export function start(api: Api): Handle {
       f.vy += 34 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.x < 0.5 || f.x > r.W - 0.5) { f.vx = -f.vx; f.x = min(max(f.x, 0.5), r.W - 0.5); }
       if (f.y < TALL - 0.5 && !calm) return true;
-      api.burst(X(f.x), Y(min(f.y, TALL - 0.5)), f.c, 0.3); if (f.n % 2 === 0) api.chime(min(12, 4 + f.n / 2)); return false;
+      api.burst(X(f.x), Y(min(f.y, TALL - 0.5)), f.c, 0.3); j.gem(X(f.x), Y(min(f.y, TALL - 0.5)), f.c, 18, 0.6); if (f.n % 2 === 0) api.chime(min(12, 4 + f.n / 2)); return false;
     });
     if (finale >= 0) finish(dt);
     else if (was && !busy()) settled();
@@ -149,10 +152,10 @@ export function start(api: Api): Handle {
 
   function arrived() {
     const { c: g, to, done: { pop, drop }, path } = shot!, end = path[path.length - 1]; shot = null;
-    if (to < 0) { api.burst(X(end[0]), Y(end[1]), g, 0.5); api.sound("deselect"); return; }
+    if (to < 0) { api.burst(X(end[0]), Y(end[1]), g, 0.5); sfx.land(); return; }
     seen[to] = g; const [x, y] = r.at(to);
     if (!api.look.calm) for (const j of r.around[to]) { const [a, b] = r.at(j); if (seen[j] >= 0 && !pop.includes(j)) push.push({ i: j, x: a - x, y: b - y, t: 0 }); for (const k of r.around[j]) if (seen[k] >= 0 && k !== to && !r.around[to].includes(k) && !pop.includes(k) && !push.some((p) => p.i === k)) { const [e, f] = r.at(k); push.push({ i: k, x: (e - x) * 0.25, y: (f - y) * 0.25, t: 0 }); } }
-    if (!pop.length) { streak = 0; api.sound("deselect"); api.buzz(7); return; }
+    if (!pop.length) { streak = 0; sfx.land(); api.buzz(7); return; }
     streak++; api.buzz(min(20, 8 + pop.length + drop.length));
     pops = pop.map((i, n) => ({ i, c: seen[i], t: -n * (api.look.calm ? 0 : 0.035) - 0.001, n }));
     falls = drop.map((i, n) => { const [a, b] = r.at(i), q = seen[i]; seen[i] = -1; return { c: q, x: a, y: b, vx: (a - x) * 0.5 + sin(i * 9) * 1.2, vy: -2.5, wait: 0.08 + pop.length * 0.02 + (n % 9) * 0.015, n }; });
@@ -161,9 +164,9 @@ export function start(api: Api): Handle {
   }
   function five() { over = false; s = { ...s, shots: s.shots + 5 }; load = 0; api.save({ s, log }); api.sound("surge", 0.6); api.buzz(12); bar(); wake(); }
   function settled() {
-    if (r.won(s)) { finale = 0; left = min(s.shots, 8); api.say("All clear", X(r.W / 2), Y(4), 4); api.sound("surge", 0.7); }
+    if (r.won(s)) { finale = 0; left = min(s.shots, 8); api.say("All clear", X(r.W / 2), Y(4), 4); api.sound("surge", 0.7); sfx.win(); j.confetti(api.width / 2, Y(1), api.width); }
     else if (s.shots <= 0 && api.chances) api.sound("hint", 0.6);
-    else if (s.shots <= 0 && !over) { over = true; api.sound("blocked"); timers.push(window.setTimeout(() => api.end({ won: false, title: "Out of shots", text: "So close. Have another go.", more: { label: "Five more shots", act: five } }), 700)); }
+    else if (s.shots <= 0 && !over) { over = true; sfx.lose(); timers.push(window.setTimeout(() => api.end({ won: false, title: "Out of shots", text: "So close. Have another go.", more: { label: "Five more shots", act: five } }), 700)); }
     bar();
   }
   /** Shots to spare go up as fireworks. */
@@ -199,7 +202,7 @@ export function start(api: Api): Handle {
   function fire(a: NonNullable<typeof aim>) {
     const done = r.fire(s, a.to); log = [...log, s].slice(-120);
     shot = { c: s.now, path: a.path, far: 0, to: a.to, done, trail: [] }; s = done.s; load = 0; trade = 1;
-    api.save({ s, log }); api.sound("select", 0.9); api.buzz(8); bar(); wake();
+    api.save({ s, log }); sfx.swap(); api.buzz(8); bar(); wake();
   }
   const spot = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
   /** Points the launcher at the finger. Below the launcher there is nothing to aim at, so letting go there cancels. */
@@ -232,7 +235,7 @@ export function start(api: Api): Handle {
   layout(); bar(); power(); if (r.won(s) || (s.shots <= 0 && !api.chances)) settled();
 
   return {
-    destroy() { cancelAnimationFrame(frame); frame = -1; timers.forEach(clearTimeout); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); frame = -1; timers.forEach(clearTimeout); j.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (busy() || over || pointer >= 0 || trade < 1 || load < 1 || arrive < 1 || r.won(s)) return null;

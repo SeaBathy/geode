@@ -1,4 +1,6 @@
 // Bus Bay: touch, movement and drawing. The rules run ahead at once; buses and passengers here act out what they decided.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix } from "../../art";
 import { seatAt, Sprites } from "./art";
@@ -26,6 +28,7 @@ export function start(api: Api): Handle {
   let { s, log, undone }: Saved = isNew ? { s: r.fresh(L), log: [], undone: false } : structuredClone(api.saved);
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   let d = 1, cell = 40, ox = 0, oy = 0, bw = 40, bayY = 0, laneY = 0, roadY = 0, left = 0, right = 0, side = false, folk = 30, rows = 2, art = new Sprites(40, false), back = document.createElement("canvas");
   let frame = 0, last = 0, time = 0, over = false, card = 0, hint = -1, wait = 0, streak = 0, quiet = 0, run = 0, finale = -1;
@@ -253,7 +256,7 @@ export function start(api: Api): Handle {
       // A note for every second passenger, climbing for as long as the stream keeps flowing.
       if (streak % 2 === 1 && !full) api.chime(1 + (streak >> 1) % 8);
       if (!full) { if (streak % 2) api.buzz(5); return false; }
-      run++; api.burst(o.x, o.y, b.c, min(2, 0.7 + run * 0.25 + b.len * 0.08)); api.chime(min(12, 6 + run)); api.buzz(min(20, 12 + run * 2));
+      run++; api.burst(o.x, o.y, b.c, min(2, 0.7 + run * 0.25 + b.len * 0.08)); sfx.trio(min(4, run - 1)); jc.ring(o.x, o.y, cell * 1.5); jc.stars(o.x, o.y, cell, 6); api.chime(min(12, 6 + run)); api.buzz(min(20, 12 + run * 2));
       api.reward(b.c, min(3, run), o.x, o.y); if (run > 1) api.say(run > 4 ? `Grand tour ×${run}` : `×${run}`, o.x, o.y - cell, b.c); if (run === 4) api.sound("surge", 0.5);
       return false;
     });
@@ -332,7 +335,7 @@ export function start(api: Api): Handle {
   if (isNew && !api.look.calm) cars.forEach((k, i) => (k.born = -0.12 * ((i * 7) % 5)));
 
   return {
-    destroy() { over2 = true; cancelAnimationFrame(frame); canvas.remove(); },
+    destroy() { over2 = true; cancelAnimationFrame(frame); jc.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (over || cars.some((k) => k.born < 1)) return null;

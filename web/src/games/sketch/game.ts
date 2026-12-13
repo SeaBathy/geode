@@ -1,4 +1,6 @@
 // Sketch Guess: take turns drawing a secret word while everyone else shouts out guesses. One phone, two to eight people.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { CATEGORIES } from "../outsider/words";
@@ -20,6 +22,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let W = 360, H = 600, dpr = 1, pad = { x: 10, y: 50, w: 340, h: 420 };
   function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; pad = { x: 8, y: 54, w: W - 16, h: H - 54 - 130 }; draw(); }
   /** A drawing can't be kept, so the saved game says the round is still waiting to start. */
@@ -36,7 +39,7 @@ export function start(api: Api): Handle {
   }
   function scored(p: number) {
     clearInterval(clock);
-    if (p >= 0) { k.scores[p]++; k.scores[drawer()]++; api.sound("surge"); api.burst(W / 2, H * 0.3, gemOf(p), 1.2); api.say(`${name(p)} got it!`, W / 2, H * 0.3, gemOf(p)); } else api.tone("lose", 1, 0.4);
+    if (p >= 0) { k.scores[p]++; k.scores[drawer()]++; api.sound("surge"); api.burst(W / 2, H * 0.3, gemOf(p), 1.2); sfx.made(); jc.stars(W / 2, H * 0.3, 50, 10); api.say(`${name(p)} got it!`, W / 2, H * 0.3, gemOf(p)); } else api.tone("lose", 1, 0.4);
     k.round++; if (k.round >= k.players * 2) { finish(); return; } go("pass");
   }
   function finish() {
@@ -91,7 +94,7 @@ export function start(api: Api): Handle {
   api.status(""); api.tools([]); layout();
 
   return {
-    destroy() { clearInterval(clock); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: draw,
+    destroy() { clearInterval(clock); clearTimeout(timer); jc.destroy(); canvas.remove(); }, resize: layout, relook: draw,
     demo(): Gesture | null {
       if (over || !buttons.length) return null;
       // A quick scribble, then someone guesses it.

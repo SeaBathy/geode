@@ -1,4 +1,6 @@
 // Gem Hole: touch, movement and drawing.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { TIME } from "./data";
@@ -19,6 +21,7 @@ export function start(api: Api): Handle {
   const ok = good(api.saved, L), t = new r.Table(L, allowed, tell, ok ? api.saved : undefined);
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   let d = 1, wide = false, full = 30, u = 40, left = 0, top = 0, vw = 100, vh = 100, cx = r.W / 2, cy = r.H / 2, frame = 0, timer = 0, last = 0, acc = 0, time = 0, dead = false, over = false, card = 0, saved = performance.now();
   let sprites: HTMLCanvasElement[] = [], pit: HTMLCanvasElement;
@@ -146,13 +149,13 @@ export function start(api: Api): Handle {
     if (e.t === "in") {
       const k = e.item.k, size = L.kinds[k].r, now = performance.now(); streak = now - streakAt < 1300 ? streak + 1 : 0; streakAt = now; eaten++; gulp = 1; hint = hint === e.item ? null : hint;
       falls.push({ k, dx: e.dx, dy: e.dy, a: e.item.a, spin: (e.dx > 0 ? 1 : -1) * (0.6 + (eaten % 3) * 0.5), t: 0 }); note(size > 1 ? 4 : size > 0.6 ? 2 : 0); api.buzz(size > 0.7 ? 18 : 5);
-      if (size > 0.55) { api.burst(hx, hy, things[k].gem, min(2, size * 1.2)); if (size > 0.75) api.reward(things[k].gem, 1, hx, hy); } else if (streak % 4 === 3) api.burst(hx, hy, things[k].gem, 0.35);
+      if (size > 0.55) { api.burst(hx, hy, things[k].gem, min(2, size * 1.2)); jc.gem(hx, hy, things[k].gem, u * size, 1); jc.ring(hx, hy, shownR * u * 1.3); if (size > 0.9) { sfx.crate(true); jc.shake(4); } if (size > 0.75) api.reward(things[k].gem, 1, hx, hy); } else if (streak % 4 === 3) api.burst(hx, hy, things[k].gem, 0.35);
       if (e.goal >= 0) flies.push({ k, x: hx, y: hy, goal: e.goal, t: flies.length > 14 ? 0.6 : 0 }); if (e.done) api.reward(things[k].gem, 2, hx, hy); else if (eaten % 8 === 0) api.reward(things[k].gem, 1, hx, hy);
       if (streak && (streak + 1) % 10 === 0) api.say(`×${streak + 1}`, hx, hy - shownR * u - 20, things[k].gem);
-    } else if (e.t === "grow") { ring = 0; shownR *= 0.96; api.say("Bigger", hx, hy - shownR * u - 26, 4); api.burst(hx, hy, 3, 1.5); api.sound("surge", 0.6); api.buzz(16); L.kinds.forEach((q, k) => { if (q.r <= t.R && q.r > r.SIZES[t.stage - 1]) hop[k] = 1; }); }
-    else if (e.t === "big") { const now = performance.now(); if (now - saidBig > 4000) { if (!saidBig) api.say("Too big yet", hx, hy - shownR * u - 26, 7); saidBig = now; api.sound("blocked", 0.35); } }
+    } else if (e.t === "grow") { ring = 0; shownR *= 0.96; api.say("Bigger", hx, hy - shownR * u - 26, 4); api.burst(hx, hy, 3, 1.5); api.sound("surge", 0.6); sfx.magic(3); jc.ring(hx, hy, shownR * u * 2.5); jc.stars(hx, hy, u, 10); api.buzz(16); L.kinds.forEach((q, k) => { if (q.r <= t.R && q.r > r.SIZES[t.stage - 1]) hop[k] = 1; }); }
+    else if (e.t === "big") { const now = performance.now(); if (now - saidBig > 4000) { if (!saidBig) api.say("Too big yet", hx, hy - shownR * u - 26, 7); saidBig = now; sfx.nope(); } }
     else if (e.t === "late") { late = true; pointer = -1; save(); settled(); }
-    else if (e.t === "won") { finale = 0; pointer = -1; hint = null; api.say("All yours", hx, hy - shownR * u - 40, 4); api.sound("surge", 0.8); api.buzz(20); }
+    else if (e.t === "won") { finale = 0; pointer = -1; hint = null; api.say("All yours", hx, hy - shownR * u - 40, 4); api.sound("surge", 0.8); sfx.win(); jc.confetti(api.width / 2, api.height * 0.3, api.width); api.buzz(20); }
   }
   /** At the end the hole drinks up the whole table. */
   function gone(q: r.Item, x: number, y: number) { streak++; gulp = 1; if (swept.size % 6 === 0) api.burst(x, y, things[q.k].gem, 0.6); const now = performance.now(); if (now - sounded > 75) { sounded = now; api.chime(min(12, 1 + floor(swept.size / max(1, t.items.length / 12)))); } }
@@ -162,7 +165,7 @@ export function start(api: Api): Handle {
   }
   function settled() {
     if (api.chances) { api.sound("hint", 0.6); wake(); return; }
-    if (over) return; over = true; api.sound("blocked"); const n = t.goals.reduce((a, g) => a + g.need - g.got, 0);
+    if (over) return; over = true; sfx.lose(); const n = t.goals.reduce((a, g) => a + g.need - g.got, 0);
     timers.push(window.setTimeout(() => api.end({ won: false, title: "Out of time", text: `${n === 1 ? "One thing was" : `${n} things were`} still wanted. Have another go.`, more: { label: `${MORE} more seconds`, act: more } }), 600));
   }
   function more() { over = false; late = false; second = 99; t.more(MORE); waiting = true; api.sound("surge", 0.6); api.buzz(12); save(); wake(); }
@@ -191,7 +194,7 @@ export function start(api: Api): Handle {
   layout(); if (ok && t.time <= 0) { late = t.done = true; settled(); }
 
   return {
-    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(timer); timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", hide); canvas.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(timer); timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", hide); jc.destroy(); canvas.remove(); },
     resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || pointer >= 0 || finale >= 0) return null;

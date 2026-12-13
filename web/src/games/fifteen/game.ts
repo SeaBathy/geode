@@ -1,4 +1,6 @@
 // Slide Tiles: slide the pieces back into place. Tap any tile in line with the gap and the row slides.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 
@@ -19,6 +21,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let dpr = 1, u = 60, ox = 0, oy = 0, art: HTMLCanvasElement | null = null;
   function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 20) / N, (api.height - 20) / N, 110); ox = (api.width - u * N) / 2; oy = (api.height - u * N) / 2; art = null; wake(); }
   /** The picture the tiles make, painted once at full size. */
@@ -65,7 +68,7 @@ export function start(api: Api): Handle {
     if (after > before) api.tone("pluck", 0.7 + after / n, 0.4);
     api.save({ b, moves }); bar(); wake();
     if (b.every((t, k) => t === solvedBoard[k])) {
-      over = true; glow = 1; api.sound("surge"); api.chime(10); api.buzz(20); api.burst(api.width / 2, api.height / 2, gemA, 1.8); api.reward(gemA, N, api.width / 2, api.height / 2);
+      over = true; glow = 1; api.sound("surge"); sfx.made(); jc.ring(api.width / 2, api.height / 2, api.width * 0.4); api.chime(10); api.buzz(20); api.burst(api.width / 2, api.height / 2, gemA, 1.8); api.reward(gemA, N, api.width / 2, api.height / 2);
       timer = window.setTimeout(() => api.end({ won: true, figures: [["Moves", `${moves}`]], perfect: moves <= [0, 0, 0, 40, 140, 320, 600][N] }), 1300);
     }
   }
@@ -86,7 +89,7 @@ export function start(api: Api): Handle {
     return [];
   }
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); jc.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over) return null;
       if (N === 3) { if (!plan.length) plan = solveSmall(); const j = plan.shift(); return j === undefined ? null : [centre(j)]; }

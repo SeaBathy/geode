@@ -1,4 +1,6 @@
 // Car Jam: drawing and touch. Solver and generator are in rules.ts, the first 240 levels in data.ts.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, RUBY } from "../../art";
 import { drawCar } from "./art";
@@ -22,6 +24,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let u = 50, ox = 0, oy = 0;
   function layout() {
     const W = api.width, H = api.height, d = Math.min(devicePixelRatio || 1, 3);
@@ -94,7 +97,7 @@ export function start(api: Api): Handle {
     if (over) return;
     done(); over = true; away = 0; drag = null; bar();
     const x = ox + 6 * u, y = oy + (EXIT_ROW + 0.5) * u, perfect = moves <= best && !hints;
-    api.chime(8); api.burst(x, y, RUBY, 1.2); api.reward(RUBY, 2 + Math.round(best / 4), x, y); api.buzz(20);
+    api.chime(8); api.burst(x, y, RUBY, 1.2); sfx.rocket(); jc.flash(x, y, u * 2); jc.stars(x, y, u, 10); api.reward(RUBY, 2 + Math.round(best / 4), x, y); api.buzz(20);
     timer = window.setTimeout(() => { api.chime(12); if (perfect) api.say("Perfect", api.width / 2, oy + u, 4); api.burst(api.width / 2, oy + 3 * u, 4, 1.6); timer = window.setTimeout(() => api.end({ won: true, perfect, title: perfect ? "Perfect" : undefined, text: perfect ? "Nobody could do it in fewer moves." : undefined, figures: [["Moves", `${moves}`], ["Best possible", `${best}`]] }), 420); }, 330);
   }
 
@@ -128,7 +131,7 @@ export function start(api: Api): Handle {
   if (at[0] === OUT) win();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); jc.destroy(); canvas.remove(); },
     resize() { drag = null; layout(); }, relook: wake,
     demo(): Gesture | null {
       if (over || drag || show.some((p, i) => p !== at[i])) return null;

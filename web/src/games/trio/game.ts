@@ -1,4 +1,6 @@
 // Tile Trio: touch, movement and drawing. The rules answer at once; tiles here fly to wherever the rules have put them.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix } from "../../art";
 import { DEEP, drawFace, faces, Sprites } from "./art";
@@ -29,6 +31,7 @@ export function start(api: Api): Handle {
   let { s, log, undone, saves }: Saved = isNew ? { s: r.fresh(), log: [], undone: false, saves: 0 } : structuredClone(api.saved);
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   const xs = L.tiles.map((t) => t.x), ys = L.tiles.map((t) => t.y), x0 = min(...xs), y0 = min(...ys), wide = (max(...xs) - x0) / 2 + 1, tall = (max(...ys) - y0) / 2 + 1;
   const order = L.tiles.map((_, i) => i).sort((a, b) => +L.tiles[a].pile - +L.tiles[b].pile || L.tiles[a].z - L.tiles[b].z || L.tiles[a].y - L.tiles[b].y || L.tiles[a].x - L.tiles[b].x);
@@ -136,18 +139,18 @@ export function start(api: Api): Handle {
   function landed(i: number) { if (!line.includes(i)) return; const same = line.filter((t) => L.tiles[t].k === L.tiles[i].k); if (same.length === 2) same.forEach((t) => (view[t].hop = 1)); else view[i].hop = 0.6; api.sound("deselect", same.length === 2 ? 0.7 : 0.35); }
   function merge(q: Set3) {
     const v = view[q.ids[1]], x = v.x + v.z / 2, y = v.y + v.z * 0.35, g = gem(q.ids[0]); chain = time - merged < 2.6 ? chain + 1 : 1; merged = time; flash = 1;
-    line = line.filter((i) => !q.ids.includes(i)); api.burst(x, y, g, min(2.2, 0.8 + chain * 0.22)); api.chime(min(12, 1 + chain * 2)); api.buzz(min(20, 11 + chain * 2)); api.reward(g, chain > 2 ? 2 : 1, x, y);
+    line = line.filter((i) => !q.ids.includes(i)); api.burst(x, y, g, min(2.2, 0.8 + chain * 0.22)); sfx.trio(chain - 1); jc.gem(x, y, g, slot * 0.6, 1.2); jc.ring(x, y, slot); if (chain >= 3) { sfx.combo(); jc.shake(3 + chain); } api.chime(min(12, 1 + chain * 2)); api.buzz(min(20, 11 + chain * 2)); api.reward(g, chain > 2 ? 2 : 1, x, y);
     const praise = ["", "", "", "Lovely", "", "Splendid", "", "Magnificent"][chain]; if (chain > 1) api.say(praise ? `${praise} ×${chain}` : `×${chain}`, max(70, min(api.width - 70, x)), y - slot * 0.8, g); if (chain === 5) api.sound("surge", 0.5);
     tidy();
   }
   function still() {
     if (over) return;
     if (r.won(L, s)) {
-      over = true; finale = 0; api.sound("surge", 0.7);
+      over = true; finale = 0; api.sound("surge", 0.7); sfx.win(); jc.confetti(api.width / 2, oy, api.width);
       for (let k = 0; k < (api.look.calm ? 1 : 7); k++) setTimeout(() => { if (dead) return; api.chime(5 + k); const [x, y, z] = slotAt(k); api.burst(x + z / 2, y + z / 2, (k * 3) % 8, 1); }, k * 80);
       setTimeout(() => { if (!dead) api.end({ won: true, perfect: !saves && !undone, figures: [["Tiles", `${n}`], ["Trios", `${n / 3}`]] }); }, 1050);
     } else if (r.lost(s) && api.chances <= 0) {
-      over = true; api.sound("blocked"); s.tray.forEach((i) => (view[i].no = 1)); const left = n - s.gone.length;
+      over = true; sfx.lose(); s.tray.forEach((i) => (view[i].no = 1)); const left = n - s.gone.length;
       setTimeout(() => { if (!dead) api.end({ won: false, title: "The tray is full", text: `${left} tiles to go. Have another go.`, more: { label: "Put three back", act: () => { over = false; putBack(); } } }); }, 650);
     }
   }
@@ -163,7 +166,7 @@ export function start(api: Api): Handle {
     if (set.length) sets.push({ ids: line.filter((t) => set.includes(t)), t: 0 });
     const v = view[i]; v.go = null; if (shelf && !s.shelf.length) layout(); else tidy(); v.go = { x: v.x, y: v.y, z: v.z, t: -wait, d: api.look.calm ? 0.1 : 0.27, arc: u * (0.5 + 0.12 * (flights++ % 3)) };
   }
-  function tap(i: number) { log = [...log, s].slice(-12); hint = []; lift(i); sync(); api.sound("select", 0.9); api.buzz(7); keep(); bar(); wake(); }
+  function tap(i: number) { log = [...log, s].slice(-12); hint = []; lift(i); sync(); sfx.pick(L.tiles[i].k); api.buzz(7); keep(); bar(); wake(); }
   function putBack() { let out: number[]; [s, out] = r.rescue(L, s); line = line.filter((i) => !out.includes(i)); saves++; log = []; sync(); layout(); out.forEach((i, j) => { const v = view[i]; v.go = { x: v.x, y: v.y, z: v.z, t: -j * 0.06, d: 0.3, arc: slot }; }); api.sound("deal", 0.9); api.buzz(14); keep(); bar(); wake(); }
   function power() {
     api.power({ icon: "star", label: "Magnet", need: 15, act: (spend) => {
@@ -190,7 +193,7 @@ export function start(api: Api): Handle {
     const away = new Set([...s.tray, ...s.gone, ...s.shelf]), list = order.filter((i) => !away.has(i)).reverse(), hit = list.find((i) => on(i, 0)) ?? list.find((i) => open.has(i) && on(i, 7));
     if (hit === undefined) return;
     if (open.has(hit)) { tap(hit); return; }
-    view[hit].no = 1; L.over[hit].forEach((j) => { if (!away.has(j)) view[j].hop = 0.7; }); api.sound("blocked", 0.7); api.buzz(8); wake();
+    view[hit].no = 1; L.over[hit].forEach((j) => { if (!away.has(j)) view[j].hop = 0.7; }); sfx.nope(); api.buzz(8); wake();
   }
   canvas.addEventListener("pointerdown", down);
 
@@ -199,7 +202,7 @@ export function start(api: Api): Handle {
   if (isNew && !api.look.calm) view.forEach((v, i) => { const t = L.tiles[i]; v.go = { x: v.x, y: v.y - api.height * 0.5 - u * 2, z: v.z, t: -(t.pile ? 0.3 + t.z * 0.02 : t.z * 0.11 + (t.x + t.y) * 0.006), d: 0.34, arc: 0 }; v.y = v.go.y - api.height; });
 
   return {
-    destroy() { dead = true; cancelAnimationFrame(frame); canvas.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(frame); jc.destroy(); canvas.remove(); },
     resize: () => layout(), relook: wake,
     demo(): Gesture | null {
       if (over || r.won(L, s)) return null;

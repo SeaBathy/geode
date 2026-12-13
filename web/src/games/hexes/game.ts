@@ -1,4 +1,6 @@
 // Hex Stack: touch, movement and drawing. The rules finish each move at once; the screen then acts it out in order.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -16,6 +18,7 @@ export function start(api: Api): Handle {
   let { s, log }: Saved = ok ? api.saved : { s: first, log: [] };
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   const xs = L.cells.map((q) => q[0]), rows = max(...L.cells.map((q) => q[1])) + 1, wide = (max(...xs) - min(...xs)) / 2 + 1;
   let d = 1, w = 60, cx = 0, top = 0, slots: { x: number; y: number; w: number; h: number; by: number }[] = [], gauge = { x: 0, y: 0, w: 0 };
@@ -144,7 +147,7 @@ export function start(api: Api): Handle {
         if (act.landed === act.n) { drop[act.to] = 0.6; act = null; }
       } else {
         while (act.sent < act.n && act.t >= 0.14 + act.sent * 0.035) { const [x, y] = spot(act.at); api.burst(x, y - view[act.at].length * thick(), act.c, act.sent % 3 ? 0.22 : 0.6); view[act.at].pop(); act.sent++; shown++; bulge = 1; if (act.sent % 2) api.chime(min(12, 2 + ++notes)); }
-        if (act.sent === act.n) { const [x, y] = spot(act.at); api.burst(x, y, act.c, 1.6); act = null; }
+        if (act.sent === act.n) { const [x, y] = spot(act.at); api.burst(x, y, act.c, 1.6); sfx.made(); jc.ring(x, y, 70); jc.stars(x, y, 40, 8); act = null; }
       }
       if (!busy()) settled();
       go = true;
@@ -161,7 +164,7 @@ export function start(api: Api): Handle {
     chain = 0; clears = 0; shown = s.got; bar();
     if (r.won(L, s) && !over) { over = true; api.sound("surge", 0.7); view.forEach((a, i) => { if (a.length) { const [x, y] = spot(i); api.burst(x, y - a.length * thick(), a[a.length - 1], 0.8); } }); view = view.map(() => []); timer = window.setTimeout(() => api.end({ won: true, figures: [["Stacks placed", `${s.used}`]] }), 650); wake(); }
     else if (r.dead(L, s) && api.chances) { api.sound("hint", 0.7); wake(); }
-    else if (r.dead(L, s) && !over) { over = true; api.sound("blocked"); timer = window.setTimeout(() => api.end({ won: false, title: "The board is full", text: "So close. Have another go.", more: { label: "Clear the worst stack", act: () => { over = false; const i = r.worst(s), g = view[i].at(-1)!, [a, b] = spot(i); log = [...log, s].slice(-120); s = r.remove(s, i); view[i] = []; api.burst(a, b, g, 1.4); api.sound("deal"); api.save({ s, log }); bar(); wake(); } } }), 900); wake(); }
+    else if (r.dead(L, s) && !over) { over = true; sfx.lose(); timer = window.setTimeout(() => api.end({ won: false, title: "The board is full", text: "So close. Have another go.", more: { label: "Clear the worst stack", act: () => { over = false; const i = r.worst(s), g = view[i].at(-1)!, [a, b] = spot(i); log = [...log, s].slice(-120); s = r.remove(s, i); view[i] = []; api.burst(a, b, g, 1.4); api.sound("deal"); api.save({ s, log }); bar(); wake(); } } }), 900); wake(); }
   }
 
   // ---- play -----------------------------------------------------------------------------------
@@ -225,7 +228,7 @@ export function start(api: Api): Handle {
   layout(); power(); if (r.won(L, s) || (r.dead(L, s) && !api.chances)) settled();
 
   return {
-    destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(timer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(timer); jc.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (over || busy() || drag || home || arrive.some((x) => x < 1)) return null;

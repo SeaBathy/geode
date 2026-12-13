@@ -1,4 +1,6 @@
 // Number Merge. The rules are in rules.ts; this is drawing, touch and celebration.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { advise, type Board, canMove, type Slid, slide, spawn, VECTORS } from "./rules";
@@ -53,6 +55,7 @@ export function start(api: Api): Handle {
   let anim: { slid: Slid; born: number; t: number; landed: boolean } | null = null, over = false, hint = -1, frame = 0, timer = 0, nudge = { dir: 0, t: 0 }, wave: { at: number; t: number } | null = null, deal = 0;
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   let u = 80, gap = 8, bx = 0, by = 0, size = 300, dpr = 1, art = new Map<string, HTMLCanvasElement>();
   function layout() {
@@ -128,11 +131,11 @@ export function start(api: Api): Handle {
     if (!joins.length) return;
     const big = joins[0], [x, y] = mid(big.at);
     joins.forEach((j) => { const [jx, jy] = mid(j.at); if (j.v >= 3) api.burst(jx, jy, tint(j.v), Math.min(1.6, 0.15 + j.v * 0.1)); });
-    api.chime(Math.min(12, big.v + joins.length - 1)); api.buzz(Math.min(18, 5 + big.v));
+    api.chime(Math.min(12, big.v + joins.length - 1)); api.buzz(Math.min(18, 5 + big.v)); sfx.burst(Math.min(9, big.v - 1)); joins.forEach((q) => { const [qx, qy] = mid(q.at); jc.gem(qx, qy, tint(q.v), u * 0.45, 0.5 + q.v * 0.06); });
     if (big.v >= 4) api.reward(tint(big.v), 1, x, y);
     if (peak) {
       const v = peak; peak = 0;
-      api.say(`${2 ** v}!`, x, y - u * 0.4, tint(v)); api.burst(x, y, 4, Math.min(2.5, v / 4)); wave = { at: big.at, t: 0 };
+      api.say(`${2 ** v}!`, x, y - u * 0.4, tint(v)); api.burst(x, y, 4, Math.min(2.5, v / 4)); wave = { at: big.at, t: 0 }; sfx.made(); jc.ring(x, y, u * 1.4); jc.stars(x, y, u, 8); if (v >= 9) { sfx.combo(); jc.shake(6); jc.confetti(x, y - u, u * 4); }
       if (v >= 7) { api.sound(v >= 10 ? "diamond" : "surge", 0.8); api.reward(7, v - 6, x, y); }
       if (v === 11) for (let i = 0; i < 4; i++) api.burst(...mid([0, n - 1, n * n - n, n * n - 1][i]), [2, 4, 0, 1][i], 2);
     } else if (joins.length >= 3) api.say(`×${joins.length}`, x, y, tint(big.v));
@@ -169,7 +172,7 @@ export function start(api: Api): Handle {
   function check() {
     if (canMove(s.b, n)) return;
     over = true; bar();
-    timer = window.setTimeout(() => { timer = 0; api.end({ won: false, title: "No moves left", figures: [["Highest", `${2 ** s.top}`], ["Moves", `${s.moves}`]], undo: s.history.length ? undo : undefined }); }, 900);
+    sfx.lose(); timer = window.setTimeout(() => { timer = 0; api.end({ won: false, title: "No moves left", figures: [["Highest", `${2 ** s.top}`], ["Moves", `${s.moves}`]], undo: s.history.length ? undo : undefined }); }, 900);
   }
   function go(dir: number) {
     if (over) return;
@@ -177,12 +180,12 @@ export function start(api: Api): Handle {
     if (anim) { land(); anim = null; }
     hint = -1;
     const r = slide(s.b, n, dir);
-    if (!r.moved) { nudge = { dir, t: 1 }; api.sound("blocked", 0.5); wake(); return; }
+    if (!r.moved) { nudge = { dir, t: 1 }; sfx.nope(); wake(); return; }
     const before: Snap = { b: s.b, score: s.score, rolled }, b = [...r.board], born = spawn(b, roll), top = Math.max(s.top, ...r.board);
     if (top > s.top && top >= 4) peak = top;
     s = { b, score: s.score + r.gain, rolled, top, moves: s.moves + 1, history: [...s.history, before].slice(-HISTORY) };
     anim = { slid: r, born, t: 0, landed: false };
-    api.sound("select", 0.4); api.save(s); bar(); check(); wake();
+    sfx.swap(); api.save(s); bar(); check(); wake();
   }
 
   let from: [number, number] | null = null;
@@ -203,7 +206,7 @@ export function start(api: Api): Handle {
   layout(); bar(); power(); check();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", key); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", key); jc.destroy(); canvas.remove(); },
     resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || anim) return null;

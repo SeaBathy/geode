@@ -1,4 +1,6 @@
 // Gem Mine: drawing and touch. What lies in the rock and what it is worth is in rules.ts, the pictures in art.ts.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawBlock, drawCart, drawCracks, drawFind, drawMole, drawPal, drawTool, TONES } from "./art";
 import * as r from "./rules";
@@ -24,6 +26,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; canvas.setAttribute("aria-label", "Mine shaft and tools"); api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   // ---- where things are -----------------------------------------------------------------------
 
@@ -78,7 +81,7 @@ export function start(api: Api): Handle {
       for (let q = 0; q < k && finds.length < 46; q++) finds.push({ kind: b.kind === r.CHEST ? r.GEM + (q * 3) % 8 : b.kind, pal: b.kind === r.PAL ? lay : -1, x, y, vx: (Math.random() - 0.5) * u * 5, vy: -u * (2.5 + Math.random() * 3), t: 0, a: 0, size: r.isGem(b.kind) ? 0.62 : 0.8, hx: 0, hy: 0 });
       combo = calmFor < 1.6 ? combo + 1 : 1; calmFor = 0; api.chime(min(12, (r.isGem(b.kind) ? 1 + floor((b.kind - r.GEM) / 2) : 5) + min(7, combo - 1))); api.burst(x, y, g, b.kind === r.CHEST ? 2 : r.isGem(b.kind) ? 0.4 + (b.kind - r.GEM) * 0.07 : 1.2); api.buzz(8);
       if (r.isFossil(b.kind)) { api.say(`${r.FOSSILS[b.kind - r.FOSSIL]}! Ore +2%`, x, y, 4); api.reward(7, 1, x, y); api.sound("surge", 0.5); }
-      else if (b.kind === r.CHEST) { api.say(`+${r.short(b.ore)} ore`, x, y, 4); api.reward(4, 3, x, y); api.sound("diamond"); if (!api.look.calm) shake = max(shake, 0.4); }
+      else if (b.kind === r.CHEST) { api.say(`+${r.short(b.ore)} ore`, x, y, 4); api.reward(4, 3, x, y); api.sound("diamond"); sfx.magic(4); jc.stars(x, y, u, 10); if (!api.look.calm) shake = max(shake, 0.4); }
       else if (b.kind === r.PAL) { api.say(`A friend! +${r.short(b.ore)}`, x, y, 5); api.reward(5, 1, x, y); }
       else if (combo > 0 && combo % 8 === 0) { api.say(`×${combo}`, x, y, g); api.reward(g, 1, x, y); }
     }
@@ -95,13 +98,13 @@ export function start(api: Api): Handle {
     if (!r.bare(s, i)) return false;
     const [x, y] = spot(i), f = r.power(s), out = struck(i, f), lay = layer(r.rowOf(i));
     if (r.below(s) > 0) struck(i + r.COLS, f * r.below(s));
-    if (!out.length) { rubble(x, y - u * 0.2, lay, 2, 0.7); api.sound("select", 0.45); } else { api.sound("deselect", 0.7); api.buzz(6); }
+    if (!out.length) { rubble(x, y - u * 0.2, lay, 2, 0.7); sfx.tick(); } else { sfx.hammer(); api.buzz(6); }
     save(); return true;
   }
   function boom(i: number, kind: number, n: number) {
     const [x, y] = spot(i), far = kind === r.KEG ? r.reach(s) + 0.6 : kind === -1 ? r.reach(s) + 0.5 : 1, f = r.blast(s) * (kind === -1 ? 2 : 1);
     if (n) { chain = max(chain + 1, 1); chainAt = 0.35; }
-    rings.push({ x, y, t: 0, size: far * u * 1.15 }); rubble(x, y, layer(r.rowOf(i)), kind === r.SPARK ? 8 : 18, 1.4); api.burst(x, y, kind === r.SPARK ? 4 : 2, kind === r.SPARK ? 0.6 : 1.5); api.chime(min(12, max(1, chain))); api.buzz(kind === r.SPARK ? 8 : 18);
+    rings.push({ x, y, t: 0, size: far * u * 1.15 }); rubble(x, y, layer(r.rowOf(i)), kind === r.SPARK ? 8 : 18, 1.4); if (kind === r.SPARK) sfx.rocket(); else { sfx.bomb(); jc.smoke(x, y, u, 8); jc.flash(x, y, far * u * 2, "#FFD27A"); jc.shake(6); } api.burst(x, y, kind === r.SPARK ? 4 : 2, kind === r.SPARK ? 0.6 : 1.5); api.chime(min(12, max(1, chain))); api.buzz(kind === r.SPARK ? 8 : 18);
     if (!api.look.calm) { shake = min(0.9, shake + (kind === r.SPARK ? 0.1 : 0.4)); if (kind !== r.SPARK) flash = 0.5; }
     if (kind === -1) struck(i, f * 1.5);
     // Sparkstone sets its own kind off whatever the rock says.
@@ -114,8 +117,8 @@ export function start(api: Api): Handle {
   }
   function buy(t: number) {
     const b = tools[t], x = b.x + b.w / 2, y = b.y + b.h / 2;
-    if (!r.buy(s, t)) { api.sound("blocked", 0.5); toolPop[t] = -0.6; wake(); return; }
-    toolPop[t] = 1; api.burst(x, y, [6, 0, 2, 4, 5][t], 0.8); api.chime(4 + (s.lv[t] % 5)); api.buzz(12);
+    if (!r.buy(s, t)) { sfx.nope(); toolPop[t] = -0.6; wake(); return; }
+    toolPop[t] = 1; api.burst(x, y, [6, 0, 2, 4, 5][t], 0.8); sfx.build(); api.chime(4 + (s.lv[t] % 5)); api.buzz(12);
     const first = s.lv[t] === 1 && t === r.MOLE; if (first) { api.say("Hello!", ...molePos(), 4); buddy.wait = 0.4; } else if (t === r.BLAST && (s.lv[t] === 4 || s.lv[t] === 12)) api.say("Wider blasts", x, y - 30, 2); else if (s.lv[t] % 10 === 0) { api.say(`${r.TOOLS[t]} ${s.lv[t]}`, x, y - 30, 4); api.reward(4, 1, x, y); }
     dirty = true; save(); bar(); wake();
   }
@@ -265,7 +268,7 @@ export function start(api: Api): Handle {
   layout(); bar(); power();
 
   return {
-    destroy() { bye = true; cancelAnimationFrame(frame); canvas.remove(); },
+    destroy() { bye = true; cancelAnimationFrame(frame); jc.destroy(); canvas.remove(); },
     resize: layout, relook() { sprites = new Map(); dirty = true; wake(); },
     demo(): Gesture | null {
       if (over || press || fuses.length || later.length || abs(cam - r.top(s)) > 0.1) return null;

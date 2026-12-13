@@ -1,4 +1,6 @@
 // Colour Pour. Also the worked example for new games: rules.ts holds pure functions, here are drawing and touch.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
 import * as rules from "./rules";
@@ -19,6 +21,7 @@ export function start(api: Api): Handle {
   const lift: number[] = [], flash: number[] = [];
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   // Where each bottle stands: as large as fits, in one to three rows.
   let w = 40, at: [number, number][] = [];
@@ -76,7 +79,7 @@ export function start(api: Api): Handle {
   function landed(b: number) {
     if (!full(s.tubes[b])) return;
     const [x, y] = at[b], g = s.tubes[b][0], done = s.tubes.filter(full).length;
-    flash[b] = 1; api.burst(x, y, g, 1.2); api.reward(g, 2, x, y); api.chime(done + 1); api.buzz(16);
+    flash[b] = 1; api.burst(x, y, g, 1.2); sfx.made(); jc.ring(x, y, 60); jc.stars(x, y, 40, 8); api.reward(g, 2, x, y); api.chime(done + 1); api.buzz(16);
     if (solved(s.tubes) && !over) { over = true; setTimeout(() => api.end({ won: true, figures: [["Pours", `${s.moves}`]] }), 650); }
   }
 
@@ -111,7 +114,7 @@ export function start(api: Api): Handle {
       const next = way?.from === s.tubes && way.moves[0]?.[0] === a && way.moves[0][1] === i ? way.moves.slice(1) : null; way = next && { from: tubes, moves: next };
       s = { ...s, tubes, history: [...s.history, s.tubes].slice(-200), moves: s.moves + 1 };
       flow = { a, b: i, c: g, k, t: 0 }; picked = -1; api.sound("select", 0.7); changed();
-    } else { picked = s.tubes[i].length && !full(s.tubes[i]) ? i : -1; api.sound("blocked"); }
+    } else { picked = s.tubes[i].length && !full(s.tubes[i]) ? i : -1; sfx.nope(); }
     wake();
   }
   const down = (e: PointerEvent) => {
@@ -122,7 +125,7 @@ export function start(api: Api): Handle {
   layout(); bar();
 
   return {
-    destroy() { cancelAnimationFrame(frame); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); jc.destroy(); canvas.remove(); },
     resize: layout, relook: wake,
     demo(): Gesture | null {
       if (flow || over) return null;

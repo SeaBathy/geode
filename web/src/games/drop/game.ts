@@ -1,4 +1,6 @@
 // Gem Drop. Physics at the top (world units, y down), drawing and touch below.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import { type Body, Circle, Edge, Vec2, World } from "planck";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawCut, drawLight, GEM, KINDS, NAMES } from "./gems";
@@ -102,7 +104,7 @@ export function start(api: Api): Handle {
     g.body.setAngularVelocity(drops % 2 ? 0.4 : -0.4);
     hand = next; next = deal(dealt++); drops++;
     held = dropping = false; wait = 0.34; fresh = 0; chain = 0; armed = true; still = 0;
-    api.sound("deselect", 0.6); api.buzz(6); save(); unsaved = true; bar();
+    sfx.pick(hand); api.buzz(6); save(); unsaved = true; bar();
   }
 
   const busy = () => bang > 0 || gems.some((g) => g.fuse >= 0);
@@ -120,11 +122,11 @@ export function start(api: Api): Handle {
     const g = add(k, Math.min(W - R[k], Math.max(R[k], x)), Math.min(FLOOR - R[k], y), R[k - 1]);
     g.grow = 0; g.hit = true; g.pop = 1; g.body.setLinearVelocity(new Vec2(vx * 0.5, Math.min(vy * 0.5, 0) - 0.6)); g.body.setAngularVelocity((u.x - v.x) * 0.2);
     score += (k * (k + 1)) / 2;
-    api.burst(sx, sy, gem, 0.35 + k * 0.19); api.chime(Math.min(12, k + chain - 1)); api.buzz(Math.min(20, 6 + k * 1.5));
+    api.burst(sx, sy, gem, 0.35 + k * 0.19); j.gem(sx, sy, gem, 20 + k * 6, 1 + k * 0.15); j.ring(sx, sy, 16 + k * 6); sfx.burst(Math.min(9, k + chain - 1)); if (k >= 5) j.shake(2 + k); api.chime(Math.min(12, k + chain - 1)); api.buzz(Math.min(20, 6 + k * 1.5));
     if (k >= 2) api.reward(gem, k >= 8 ? 3 : k >= 5 ? 2 : 1, sx, sy);
     if (k > 5 && !api.look.calm) shake = (k - 5) * 0.2;
     const hit = k >= WAVE && k < STAR ? light(x, y, (e, d) => e !== g && e.kind <= k - 4 && (k === STAR - 1 || d < R[k] + e.size + 0.35 * (k - 4))) : 0;
-    if (k === STAR) { bang = BANG; api.say(`${NAMES[k]}!`, sx, sy, 4); api.sound("surge"); }
+    if (k === STAR) { bang = BANG; api.say(`${NAMES[k]}!`, sx, sy, 4); api.sound("surge"); sfx.orb(); j.flash(sx, sy, 160); j.stars(sx, sy, 60, 10); }
     else if (k > top && k >= 4) { api.say(`${NAMES[k]}!`, sx, sy, gem); if (k >= 6) api.sound("surge", 0.7); }
     else if (hit > 2) api.say("Shockwave!", sx, sy, gem);
     else if (chain >= 3) api.say(`×${chain}`, sx, sy, gem);
@@ -136,7 +138,7 @@ export function start(api: Api): Handle {
     if (!star) return;
     const p = star.body.getPosition(), [x, y] = toScreen(p.x, p.y);
     light(p.x, p.y, () => true); bangs++; score += 500;
-    api.burst(x, y, 4, 2.5); api.burst(x, y, GEM[STAR], 2.5); api.sound("diamond"); api.buzz(40); api.reward(4, 8, x, y); api.say("Jar cleared! +500", x, y, 4);
+    api.burst(x, y, 4, 2.5); api.burst(x, y, GEM[STAR], 2.5); api.sound("diamond"); sfx.combo(); j.confetti(x, y - 40, api.width); j.shake(10); api.buzz(40); api.reward(4, 8, x, y); api.say("Jar cleared! +500", x, y, 4);
     if (!api.look.calm) shake = 1.1;
     bar();
   }
@@ -167,7 +169,7 @@ export function start(api: Api): Handle {
   }
   function lose() {
     over = true; bar(); api.buzz(20);
-    timer = window.setTimeout(() => { timer = 0; api.end({ won: false, title: "The jar is full", figures: [["Drops", `${drops}`], ["Largest", NAMES[top]], ...(bangs ? [["Jars cleared", `${bangs}`] as [string, string]] : [])], undo }); }, 700);
+    sfx.lose(); timer = window.setTimeout(() => { timer = 0; api.end({ won: false, title: "The jar is full", figures: [["Drops", `${drops}`], ["Largest", NAMES[top]], ...(bangs ? [["Jars cleared", `${bangs}`] as [string, string]] : [])], undo }); }, 700);
   }
   const asleep = () => !busy() && gems.every((g) => !g.body.isAwake() && g.grow >= 1);
 
@@ -175,6 +177,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; canvas.setAttribute("aria-label", "Jar of gems"); api.host.append(canvas);
+  const j = new Juice(api.host, () => api.look.calm, canvas);
   let s = 60, ox = 0, oy = 0, side = false, dpr = 1;
   let cuts = new Map<string, HTMLCanvasElement>();
   const toScreen = (x: number, y: number): [number, number] => [ox + x * s, oy + y * s];
@@ -302,7 +305,7 @@ export function start(api: Api): Handle {
     return at;
   }
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", key); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", key); j.destroy(); canvas.remove(); },
     resize: layout, relook() { cuts = new Map(); wake(); },
     demo(): Gesture | null {
       if (over || !held || dropping || !asleep()) return null;

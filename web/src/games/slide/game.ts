@@ -1,4 +1,6 @@
 // Slide Out. Rules and solver are in rules.ts; here are the dragging and the drawing.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { LEVELS } from "./levels";
@@ -108,6 +110,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   // On a wide screen the board lies on its side: x and y change places on the way to the screen.
   let u = 40, ox = 0, oy = 0, turned = false, dpr = 1;
   const toScreen = (x: number, y: number): P => (turned ? [ox + y * u, oy + x * u] : [ox + x * u, oy + y * u]);
@@ -188,7 +191,7 @@ export function start(api: Api): Handle {
       v.t = Math.min(1, v.t + dt / (0.14 + deep * 0.09)); glow[l.gates.indexOf(v.gate)] = 1;
       // Crystals spray from the gate, a little for each half cell.
       while (v.puffs < v.t * deep * 2) { v.puffs++; const [x, y] = mouth(v); api.burst(x, y, v.c[0], 0.5); }
-      if (v.t >= 1) { const [x, y] = mouth(v); api.burst(x, y, v.c[0], 1.1 + SHAPES[b.shape].length * 0.12); api.reward(v.c[0], SHAPES[b.shape].length > 3 ? 2 : 1, x, y); api.chime(v.step); api.buzz(16); }
+      if (v.t >= 1) { const [x, y] = mouth(v); api.burst(x, y, v.c[0], 1.1 + SHAPES[b.shape].length * 0.12); sfx.made(); jc.ring(x, y, 60); jc.stars(x, y, 40, 6); api.reward(v.c[0], SHAPES[b.shape].length > 3 ? 2 : 1, x, y); api.chime(v.step); api.buzz(16); }
     }
     if (leaving.some((v) => v.t >= 1)) { leaving = leaving.filter((v) => v.t < 1); if (done(s) && !leaving.length) finish(); }
     draw();
@@ -302,7 +305,7 @@ export function start(api: Api): Handle {
 
   let plan: { at: number[]; moves: { i: number; to: number }[] } | null = null;
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); jc.destroy(); canvas.remove(); },
     resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over || drag || leaving.length || done(s)) return null;

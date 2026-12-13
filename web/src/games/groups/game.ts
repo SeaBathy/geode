@@ -1,4 +1,5 @@
 import type { Api, Gesture, Handle } from "../../arcade/types";
+import { sfx } from "../../arcade/sfx";
 import { drawGem, ramps } from "../../art";
 import { wordList } from "../guess/words";
 import { type Group, puzzles } from "./data";
@@ -99,7 +100,7 @@ export async function start(api: Api): Promise<Handle> {
     if (most < 4) {
       const again = s.tried.includes(key); if (!again) { s.tried = [...s.tried, key].slice(-200); s.mistakes++; }
       note.textContent = again ? "You have tried those four." : most === 3 ? "So close: one away." : "Not a group. Try again.";
-      api.sound("blocked"); api.buzz(14); if (!calm) s.picked.forEach((i) => tiles[i].animate([0, -6, 6, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 280));
+      sfx.nope(); api.buzz(14); if (!calm) s.picked.forEach((i) => tiles[i].animate([0, -6, 6, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 280));
       changed(); return;
     }
     // The four hop, slide together into the next row, and turn into one band.
@@ -109,7 +110,7 @@ export async function start(api: Api): Promise<Handle> {
     later(() => { four.forEach((i) => (tiles[i].style.zIndex = "1")); place(); }, hop * 4 + (calm ? 0 : 90));
     later(() => {
       const b = band(g); place(); if (!calm) b.animate([{ transform: "scale(.94)", opacity: 0.4 }, { transform: "scale(1.03)", opacity: 1 }, { transform: "scale(1)" }], 240);
-      const [x, y] = middle(b); for (const k of [-1.5, -0.5, 0.5, 1.5]) api.burst(x + k * tw, y, gems[g], 0.6); api.reward(gems[g], 1 + g, x, y); api.buzz(14); busy = false;
+      const [x, y] = middle(b); for (const k of [-1.5, -0.5, 0.5, 1.5]) api.burst(x + k * tw, y, gems[g], 0.6); api.reward(gems[g], 1 + g, x, y); sfx.made(); api.buzz(14); busy = false;
       if (over) finish();
     }, hop * 4 + (calm ? 20 : 350));
   }

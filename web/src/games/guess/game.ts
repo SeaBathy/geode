@@ -1,4 +1,5 @@
 import type { Api, Gesture, Handle } from "../../arcade/types";
+import { sfx } from "../../arcade/sfx";
 import { ramps } from "../../art";
 import { answers } from "./data";
 import { fits, type Mark, marksOf } from "./rules";
@@ -132,7 +133,7 @@ export async function start(api: Api): Promise<Handle> {
     if (!api.look.calm) grid[s.guesses.length - from][s.typed.length - 1].animate([{ scale: 0.86 }, { scale: 1.08 }, { scale: 1 }], { duration: 130, easing: "ease-out" });
   }
   function refuse(text: string) {
-    say(text); api.sound("blocked"); api.buzz(12);
+    say(text); sfx.nope(); api.buzz(12);
     if (!api.look.calm) grid[s.guesses.length - from][0].parentElement!.animate([0, -7, 7, -5, 5, 0].map((x) => ({ translate: `${x}px` })), 260);
   }
   function enter() {
@@ -167,7 +168,7 @@ export async function start(api: Api): Promise<Handle> {
     const left = s.tries - s.guesses.length, words = ["Just in time", "Well found", "Good", "Great", "Superb", "Wow"];
     cells.forEach((c, i) => {
       if (!api.look.calm) c.animate([{ translate: "0 0" }, { translate: "0 -22px", offset: 0.4, easing: "ease-in" }, { translate: "0 0", offset: 0.75 }, { translate: "0 -5px", offset: 0.88 }, { translate: "0 0" }], { duration: 480, delay: i * 70, easing: "ease-out" });
-      later(() => { api.burst(...middle(c), [3, 5, 0, 6, 4, 1][i], 0.9); api.chime(5 + i); }, 120 + i * 70);
+      later(() => { api.burst(...middle(c), [3, 5, 0, 6, 4, 1][i], 0.9); api.chime(5 + i); if (!i) sfx.made(); }, 120 + i * 70);
     });
     const [x, y] = middle(cells[Math.floor(size / 2)]);
     api.buzz(20); api.say(words[Math.min(left, 5)], x, Math.max(50, y - 40), 3); api.reward(3, 3 + Math.min(left, 3), x, y);

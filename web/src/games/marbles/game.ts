@@ -1,4 +1,6 @@
 // Marble Loop: touch, movement and drawing.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { SPEED } from "./data";
@@ -16,6 +18,7 @@ export function start(api: Api): Handle {
   const ok = good(api.saved), g = new r.Game(L, track, tell, ok ? { ...api.saved, shots: api.saved.shots.filter((q: r.Shot) => !q.bolt) } : undefined);
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!, ground = document.createElement("canvas");
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   let d = 1, u = 40, ox = 0, oy = 0, wide = false, frame = 0, timer = 0, last = 0, acc = 0, time = 0, dead = false, over = false, card = 0, shake = 0, saved = performance.now();
   let balls: HTMLCanvasElement[] = [], gems: HTMLCanvasElement[] = [], shine: HTMLCanvasElement, marks: HTMLCanvasElement[] = [];
@@ -135,7 +138,7 @@ export function start(api: Api): Handle {
     if (lost && drain < 1) { drain = min(1, drain + dt / (api.look.calm ? 0.2 : 0.8)); if (drain >= 1) fallen(); } else if (!lost && drain > 0) drain = max(0, drain - dt * 2.5);
     if (load < 1) load = min(1, load + dt / 0.16); if (trade < 1) trade = min(1, trade + dt / 0.18); shake = max(0, shake - dt * 3);
     if (flash && (flash.t += dt) > 0.35) flash = null;
-    pops = pops.filter((p) => { const was = p.t; p.t += dt; if (was < 0 && p.t >= 0) { const [x, y] = P(p.x, p.y); api.burst(x, y, p.c, 0.4); if (p.n < 12) api.chime(min(12, p.chain * 2 - 1 + p.n)); } return p.t < 0.2; });
+    pops = pops.filter((p) => { const was = p.t; p.t += dt; if (was < 0 && p.t >= 0) { const [x, y] = P(p.x, p.y); api.burst(x, y, p.c, 0.4); jc.gem(x, y, p.c, u * 0.5, 0.7); if (p.n < 12) api.chime(min(12, p.chain * 2 - 1 + p.n)); } return p.t < 0.2; });
     if (g.front > r.DANGER && g.rolled && !warned && !lost) { warned = true; const [x, y] = P(...track.at(track.length)); api.say("Careful", x, y - u, 2); api.sound("hint", 0.7); api.buzz(20); } else if (g.front < r.DANGER - 0.12) warned = false;
     if (finale >= 0) finish(dt);
     if (!waiting && !lost && g.fired && finale < 0 && now - saved > 3000) save();
@@ -145,17 +148,17 @@ export function start(api: Api): Handle {
 
   function tell(e: r.Event) {
     if (e.t === "in") { api.sound("select", 0.5); api.buzz(4); save(); }
-    else if (e.t === "meet") { api.sound("deselect", 0.8); api.buzz(6); }
+    else if (e.t === "meet") { sfx.land(); api.buzz(6); }
     else if (e.t === "miss") { if (e.bolt) { bolt = flying; flying = null; power(); } }
     else if (e.t === "bolt") { flying?.(); flying = null; power(); flash = { c: e.c, t: 0, from: g.m.filter((m) => m.c === e.c && m.s > 0).map((m) => track.at(m.s)) }; shake = 1; }
     else if (e.t === "pop") {
       const n = e.list.length, [x, y] = P(e.x, e.y), calm = api.look.calm; pops.push(...e.list.map((q, i) => ({ ...q, t: calm ? -0.001 : -0.03 - i * 0.035, n: i, chain: e.chain })));
-      api.reward(e.list[0].c, min(5, (n > 5 ? 2 : 1) + max(0, e.chain - 1)), x, y); api.buzz(min(20, 6 + n + e.chain * 3));
-      for (const q of e.list) if (q.k) { const [a, b] = P(q.x, q.y); if (q.k === r.BOMB) { api.burst(a, b, 4, 1.8); shake = 1; api.sound("surge", 0.7); } else { api.say(q.k === r.SLOW ? "Slow" : "Roll back", a, b - u, q.k === r.SLOW ? 6 : 3); api.sound("diamond", 0.6); } }
-      if (e.chain > 1) { api.say(`Chain ×${e.chain}`, x, y - u * 0.4, e.list[0].c); api.burst(x, y, e.list[0].c, min(2, 0.6 + e.chain * 0.3)); if (e.chain > 2) shake = 1; } else if (n > 4) api.say(`${n} at once`, x, y - u * 0.4, e.list[0].c);
+      api.reward(e.list[0].c, min(5, (n > 5 ? 2 : 1) + max(0, e.chain - 1)), x, y); sfx.burst(min(9, n - 3 + e.chain * 2)); jc.ring(x, y, u * (1 + n * 0.2)); api.buzz(min(20, 6 + n + e.chain * 3));
+      for (const q of e.list) if (q.k) { const [a, b] = P(q.x, q.y); if (q.k === r.BOMB) { api.burst(a, b, 4, 1.8); shake = 1; sfx.bomb(); jc.smoke(a, b, u, 8); jc.ring(a, b, u * 2.5); } else { api.say(q.k === r.SLOW ? "Slow" : "Roll back", a, b - u, q.k === r.SLOW ? 6 : 3); api.sound("diamond", 0.6); } }
+      if (e.chain > 1) { sfx.combo(); api.say(`Chain ×${e.chain}`, x, y - u * 0.4, e.list[0].c); api.burst(x, y, e.list[0].c, min(2, 0.6 + e.chain * 0.3)); if (e.chain > 2) shake = 1; } else if (n > 4) api.say(`${n} at once`, x, y - u * 0.4, e.list[0].c);
       save(); bar();
-    } else if (e.t === "lost") { lost = true; drain = 0; aim = null; api.sound("undo"); api.buzz(20); save(); }
-    else if (e.t === "won") { finale = 0; finalFrom = 0; api.say("All clear", ...P(5, 4.5), 4); api.sound("surge", 0.8); }
+    } else if (e.t === "lost") { lost = true; drain = 0; aim = null; sfx.lose(); api.buzz(20); save(); }
+    else if (e.t === "won") { finale = 0; finalFrom = 0; api.say("All clear", ...P(5, 4.5), 4); api.sound("surge", 0.8); sfx.win(); jc.confetti(api.width / 2, api.height * 0.3, api.width); }
   }
   /** The empty track lights up from start to hole. */
   function finish(dt: number) {
@@ -187,7 +190,7 @@ export function start(api: Api): Handle {
   function up(e: PointerEvent) {
     if (e.pointerId !== pointer) return; pointer = -1; const b = canvas.getBoundingClientRect(), x = e.clientX - b.x, y = e.clientY - b.y, [lx, ly] = spot();
     if (e.type === "pointerup" && aim !== null && !lost && !over && finale < 0 && g.shots.length < 3 && hypot(x - lx, y - ly) > u * 0.9) {
-      point(x, y); waiting = false; g.fire(aim, !!bolt); if (bolt) { flying = bolt; bolt = null; power(); } load = 0; trade = 1; api.sound("deal", 0.5); api.buzz(6); save();
+      point(x, y); waiting = false; g.fire(aim, !!bolt); if (bolt) { flying = bolt; bolt = null; power(); } load = 0; trade = 1; sfx.swap(); api.buzz(6); save();
     }
     aim = null; wake();
   }
@@ -197,7 +200,7 @@ export function start(api: Api): Handle {
   layout(); bar(); power(); if (ok && g.m[0].s >= track.length && !g.retreat) { lost = true; drain = 1; g.done = true; fallen(); }
 
   return {
-    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(timer); timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", hide); canvas.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(timer); timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", hide); jc.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (over || pointer >= 0 || finale >= 0 || !g.rolled || g.retreat || g.shots.length || load < 1 || trade < 1) return null;

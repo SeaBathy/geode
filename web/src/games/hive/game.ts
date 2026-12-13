@@ -1,4 +1,6 @@
 // Letter Hive: make words from seven letters; every word needs the one in the middle.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { wordList } from "../guess/words";
@@ -38,6 +40,7 @@ export async function start(api: Api): Promise<Handle> {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let W = 360, H = 600, dpr = 1, R = 40, cx = 180, cy = 300, typedY = 100, keys: { x: number; y: number; w: number; h: number; t: string }[] = [], listY = 0;
   const cells = () => [[0, 0], ...[0, 1, 2, 3, 4, 5].map((k) => { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * R * 1.78, Math.sin(a) * R * 1.78]; })];
   function layout() {
@@ -89,13 +92,13 @@ export async function start(api: Api): Promise<Handle> {
   function enter() {
     if (over) return;
     const w = typed; typed = ""; keep();
-    const bad = (why: string) => { shake = 1; api.sound("blocked", 0.6); say(why); };
+    const bad = (why: string) => { shake = 1; sfx.nope(); say(why); };
     if (w.length < 4) return bad("At least four letters");
     if (!w.includes(p.centre)) return bad(`Every word needs ${p.centre.toUpperCase()}`);
     if (s.found.includes(w)) return bad("Found already");
     if (!dictionary.has(w)) return bad("Not in the word list");
     s.found.push(w); const pts = points(w, p.letters), pang = pts > w.length;
-    api.chime(Math.min(12, w.length - 2)); api.buzz(pang ? 25 : 8); api.burst(W / 2, typedY, pang ? 4 : (api.level * 3) % 7, pang ? 2 : 0.3 + w.length * 0.1);
+    api.chime(Math.min(12, w.length - 2)); api.buzz(pang ? 25 : 8); api.burst(W / 2, typedY, pang ? 4 : (api.level * 3) % 7, pang ? 2 : 0.3 + w.length * 0.1); if (pang) { sfx.orb(); jc.confetti(W / 2, typedY, W); jc.shake(5); } else sfx.burst(Math.min(9, w.length - 3)); jc.ring(W / 2, typedY, 30 + w.length * 8);
     say(pang ? `Every letter! +${pts}` : w.length >= 7 ? `Splendid! +${pts}` : w.length >= 5 ? `Good +${pts}` : `+${pts}`);
     if (pang || w.length >= 6) api.reward(pang ? 4 : (api.level * 3) % 7, pang ? 3 : 1, W / 2, typedY);
     if (pang) { api.sound("surge"); api.say("All seven!", W / 2, cy, 4); }
@@ -126,7 +129,7 @@ export async function start(api: Api): Promise<Handle> {
 
   const tapFor = (ch: string): [number, number] => { const i = [p.centre, ...s.order].indexOf(ch), [dx, dy] = cells()[i]; return [cx + dx, cy + dy]; };
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", type); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", type); jc.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over) return null;
       const want = p.answers.filter((w) => !s.found.includes(w)).sort((a, b) => b.length - a.length)[0];

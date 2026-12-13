@@ -1,4 +1,6 @@
 // Ball Burst: touch, movement and drawing.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { PAR, POWER } from "./data";
@@ -27,6 +29,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let d = 1, u = 40, ox = 0, oy = 0, frame = 0, timer = 0, last = 0, dead = false, over = false, card = 0, finale = -1;
   const tiles = new Map<number, HTMLCanvasElement>(), timers: number[] = [];
   let v: r.Volley | null = null, acc = 0, clock = 0, hurry = 0, slide = ok ? 0 : 3, launch = s.x, shake = 0;
@@ -168,10 +171,10 @@ export function start(api: Api): Handle {
     if (h.t === "hit") { struck++; flash[h.i] = 1; push[h.i] = [-h.nx, -h.ny, 1]; return; }
     if (h.t === "extra") { rings.push({ x, y, t: 0, g: 1, text: `+${h.c.hp}` }); api.burst(X(x), Y(y), 1, 0.4); api.sound("gem", 0.8); api.buzz(6); return; }
     if (h.t === "blast") {
-      if (h.k === r.SPLIT) { api.burst(X(x), Y(y), 7, 1); api.sound("diamond", 0.6); return; }
-      blasts++; beams.push({ ...h, t: 0 }); shake = min(1, shake + 0.45); api.burst(X(x), Y(y), h.k === r.BOMB ? 4 : 6, 1.5); api.sound("surge", 0.55); api.buzz(18); if (blasts > 1) api.say(`Chain ×${blasts}`, X(x), Y(y), 4); return;
+      if (h.k === r.SPLIT) { api.burst(X(x), Y(y), 7, 1); api.sound("diamond", 0.6); jc.stars(X(x), Y(y), u, 6); return; }
+      blasts++; beams.push({ ...h, t: 0 }); shake = min(1, shake + 0.45); api.burst(X(x), Y(y), h.k === r.BOMB ? 4 : 6, 1.5); if (h.k === r.BOMB) { sfx.bomb(); jc.ring(X(x), Y(y), u * 2.5); jc.smoke(X(x), Y(y), u, 6); } else { sfx.rocket(); jc.flash(X(x), Y(y), u * 2); } api.buzz(18); if (blasts > 1) api.say(`Chain ×${blasts}`, X(x), Y(y), 4); return;
     }
-    struck++; flash[h.i] = 0; if (bursts++ < 7) api.burst(X(x), Y(y), h.c.g, 0.45); api.buzz(7); paid++;
+    struck++; flash[h.i] = 0; if (bursts++ < 7) { api.burst(X(x), Y(y), h.c.g, 0.45); jc.gem(X(x), Y(y), h.c.g, u * 0.5, 0.8); } api.buzz(7); paid++;
     const n = v!.broken + 1; if (paid % 4 === 0) api.reward(h.c.g, 1, X(x), Y(y));
     // Praise grows with the volley, and never twice in a breath.
     if (n % 10 === 0 && performance.now() - saidAt > 500) { saidAt = performance.now(); api.say(`${n} bricks`, X(x), Y(y), h.c.g); }
@@ -179,7 +182,7 @@ export function start(api: Api): Handle {
     else if (!endless) bar();
   }
   function cleared(x: number, y: number, g: number) {
-    finale = 0; api.burst(X(x), Y(y), g, 2.4); api.sound("diamond"); api.buzz(20); api.say("All clear", X(W / 2), Y(H * 0.4), 4); if (!api.look.calm) shake = 0.8;
+    finale = 0; api.burst(X(x), Y(y), g, 2.4); api.sound("diamond"); sfx.win(); jc.confetti(api.width / 2, api.height * 0.3, api.width); api.buzz(20); api.say("All clear", X(W / 2), Y(H * 0.4), 4); if (!api.look.calm) shake = 0.8;
   }
   /** Balls still in the air go off like fireworks. */
   function finish(dt: number) {
@@ -204,7 +207,7 @@ export function start(api: Api): Handle {
     if (r.won(s)) { if (finale < 0 && !over) finale = 0; }
     else if (r.lost(s)) {
       if (api.chances) api.sound("hint", 0.6);
-      else if (!over) { over = true; api.sound("blocked"); timers.push(window.setTimeout(() => api.end({ won: false, title: endless ? `Row ${s.row}` : "The bricks got through", text: endless ? `You had ${s.balls} balls in play.` : `${r.count(s)} ${r.count(s) === 1 ? "brick was" : "bricks were"} left. Have another go.`, more: { label: "Clear two rows", act: clear } }), 600)); }
+      else if (!over) { over = true; sfx.lose(); timers.push(window.setTimeout(() => api.end({ won: false, title: endless ? `Row ${s.row}` : "The bricks got through", text: endless ? `You had ${s.balls} balls in play.` : `${r.count(s)} ${r.count(s) === 1 ? "brick was" : "bricks were"} left. Have another go.`, more: { label: "Clear two rows", act: clear } }), 600)); }
     }
     bar(); wake();
   }
@@ -252,7 +255,7 @@ export function start(api: Api): Handle {
 
   let thought: { s: r.State; angle: number } | null = null;
   return {
-    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(timer); timers.forEach(clearTimeout); canvas.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(timer); timers.forEach(clearTimeout); jc.destroy(); canvas.remove(); },
     resize: layout, relook: () => { tiles.clear(); wake(); },
     demo(): Gesture | null {
       if (over || pointer >= 0 || finale >= 0) return null;

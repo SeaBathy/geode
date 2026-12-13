@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.9 (all games)
+
+Part eleven of the big overhaul: effects and sounds for the match, sort and word shelves.
+- A shared effects layer brings Gem Manor's particles to 39 games: gem shards, light rings, stars, smoke, splinters, confetti and screen shake on big moments.
+- Layered sounds tuned to each moment: rising glassy bursts for matches and chains, rockets, bombs and prisms for special pieces, a sparkle when a special is made, crates that crack, a fanfare on a clear and a sad fall when you run out.
+- Match: Gem Match, Bubble Pop, Gem Drop, Block Fit, Ball Burst, Gem Hole, Marble Loop, Number Merge, Merge Workshop, Tile Trio and Gem Mine.
+- Sort: a finished tube, bus, stack, path or picture now rings out with stars. Words: found words, spelling bee pangrams and solved groups get their own sounds.
+
 ## 1.2.8 (all games)
 
 Part ten of the big overhaul: more board games in 3D.

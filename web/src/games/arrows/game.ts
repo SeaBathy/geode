@@ -1,4 +1,6 @@
 // Arrow Escape: drawing and touch. Boards come from rules.ts.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { ahead, DX, DY, make, occupy } from "./rules";
@@ -21,6 +23,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   let u = 30, ox = 0, oy = 0, turned = false, tracks: Track[] = [];
   const spot = (cell: number): P => { const x = cell % b.w, y = Math.floor(cell / b.w); return turned ? [ox + (b.h - y - 0.5) * u, oy + (x + 0.5) * u] : [ox + (x + 0.5) * u, oy + (y + 0.5) * u]; };
@@ -108,7 +111,7 @@ export function start(api: Api): Handle {
       q.t += dt;
       const a = b.arrows[i], [x, y] = spot(a.cells[0]), [dx, dy] = way(a.d), s = pace(q.t);
       const edge = (dx ? (dx > 0 ? ox + (turned ? b.h : b.w) * u - x : x - ox) : dy > 0 ? oy + (turned ? b.w : b.h) * u - y : y - oy);
-      if (!q.popped && s >= edge) { q.popped = true; lastOut = [x + dx * edge, y + dy * edge]; api.burst(...lastOut, a.gem, n - gone.size ? 0.45 : 1.6); api.reward(a.gem, 1, ...lastOut); if (gone.size === n && ![...leaving.values()].some((o) => !o.popped)) finish(); }
+      if (!q.popped && s >= edge) { q.popped = true; lastOut = [x + dx * edge, y + dy * edge]; api.burst(...lastOut, a.gem, n - gone.size ? 0.45 : 1.6); sfx.swap(); jc.gem(...lastOut, a.gem, 22, 0.7); api.reward(a.gem, 1, ...lastOut); if (gone.size === n && ![...leaving.values()].some((o) => !o.popped)) finish(); }
       if (s >= tracks[i].sum.at(-1)!) leaving.delete(i);
     });
     bump.forEach((q, i) => { const was = q.t; q.t += dt; if (was < 0.135 && q.t >= 0.135) struck.set(q.hit, 1); if (q.t >= 0.3) bump.delete(i); });
@@ -171,7 +174,7 @@ export function start(api: Api): Handle {
   if (gone.size === n) { lastOut = [api.width / 2, api.height / 2]; finish(); }
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); jc.destroy(); canvas.remove(); },
     resize: layout, relook: wake,
     demo(): Gesture | null { const i = over ? -1 : next(); return i < 0 ? null : [spot(b.arrows[i].cells[0])]; },
   };

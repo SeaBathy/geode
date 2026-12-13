@@ -1,4 +1,6 @@
 // Merge Workshop: drawing and touch. The rules and the sensible player are in rules.ts, the pictures in art.ts.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ramps } from "../../art";
 import { drawCustomer, drawDust, drawGift, drawItem, drawMaker, HUE } from "./art";
@@ -29,6 +31,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; canvas.setAttribute("aria-label", "Workshop board and customers"); api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   // ---- where things are -----------------------------------------------------------------------
 
@@ -94,7 +97,7 @@ export function start(api: Api): Handle {
     const out = r.merge(s, a, b), v = s.cells[b], t = r.tier(v), g = HUE[r.fam(v)], [x, y] = at(b);
     streak = calmFor < 2 ? streak + 1 : 0; calmFor = 0;
     pulse[b] = 1; look = v; swish(out.swept);
-    api.burst(x, y, g, min(2, 0.35 + t * 0.2 + n * 0.25)); api.chime(min(12, t + n * 2 + min(3, floor(streak / 2)))); api.buzz(min(20, 6 + t * 2 + n * 3));
+    api.burst(x, y, g, min(2, 0.35 + t * 0.2 + n * 0.25)); sfx.made(); jc.ring(x, y, u * (0.8 + n * 0.3)); jc.stars(x, y, u * 0.8, 4 + t); api.chime(min(12, t + n * 2 + min(3, floor(streak / 2)))); api.buzz(min(20, 6 + t * 2 + n * 3));
     if (t >= 3 || n) api.reward(g, t >= 5 ? 2 : 1, x, y);
     if (n) api.say(`Chain ×${n + 1}`, x, y - u * 0.5, g);
     if (out.fresh) fresh(v);
@@ -107,7 +110,7 @@ export function start(api: Api): Handle {
   function settle() { while (chain) link(); }
 
   function pop(i: number) {
-    if (r.room(s) === 0 && s.cells[i] !== 201) { api.sound("blocked"); pulse[i] = 0.5; api.say("No room", ...at(i)); wake(); return false; }
+    if (r.room(s) === 0 && s.cells[i] !== 201) { sfx.nope(); pulse[i] = 0.5; api.say("No room", ...at(i)); wake(); return false; }
     keep();
     const gift = r.isGift(s.cells[i]), j = r.pop(day, s, i);
     if (j < 0) { log = log.slice(0, -1); return false; }
@@ -134,7 +137,7 @@ export function start(api: Api): Handle {
     flies.push({ v, x: px ?? x0, y: py ?? y0, to: () => [target[0], target[1]], from: u, size: target[2], t: 0, time: fast, cell: -1, arc: px === undefined ? u * 0.5 : 0, land: () => {
       const b = card(k), cx = b.x + (wide ? b.h * 0.45 : b.w / 2), cy = b.y + b.h * 0.4;
       if (!out.filled) { joy[k] = 1; api.burst(target[0], target[1], g, 0.5); api.chime(3 + r.tier(v)); api.buzz(8); return; }
-      api.burst(cx, cy, o.grand ? 4 : g, o.grand ? 2.2 : 0.9 + n * 0.25); api.chime(min(12, 5 + n + (s.filled % 4))); api.buzz(16);
+      api.burst(cx, cy, o.grand ? 4 : g, o.grand ? 2.2 : 0.9 + n * 0.25); sfx.magic(n * 2); if (o.grand) { jc.confetti(cx, cy, u * 4); jc.shake(5); } api.chime(min(12, 5 + n + (s.filled % 4))); api.buzz(16);
       if (!o.extra) api.reward(g, o.grand ? 5 : n + (r.tier(v) > 3 ? 1 : 0), cx, cy);
       if (o.grand) api.sound("diamond"); if (n === 3 || o.grand) api.say(o.grand ? "Magnificent!" : "All three!", cx, cy + 20, 4);
     } });
@@ -156,7 +159,7 @@ export function start(api: Api): Handle {
       later.push({ t: 1.35 + n * 0.07, f: () => { const top = s.best.map((t, f) => [t, f]).sort((a, b) => b[0] - a[0])[0]; api.end({ won: true, title: api.daily ? undefined : `Day ${api.level} done`, perfect: !s.sold, text: s.sold ? "Finish without selling anything for the third star." : undefined, figures: [["Orders", `${s.filled}`], ["Joins", `${s.merges}`], ["Finest", r.NAME[top[1]][top[0]]]] }); } });
       wake();
     } else if (r.dead(s)) {
-      panel = 0; armed = false; drop(); if (!quiet) { api.buzz(20); api.sound("blocked"); }
+      panel = 0; armed = false; drop(); if (!quiet) { api.buzz(20); sfx.lose(); }
       if (!api.chances) { over = true; later.push({ t: 0.8, f: () => api.end({ won: false, title: "No room left", text: `${s.orders.length} ${s.orders.length === 1 ? "order" : "orders"} to go. Have another go.`, more: { label: "Clear away five items", act: () => { over = false; sweep(); } } }) }); }
       bar(); wake();
     }
@@ -346,7 +349,7 @@ export function start(api: Api): Handle {
     const other = s.cells[j]; keep(); s.cells[j] = v; s.cells[d.i] = other;
     flies.push({ v, x: d.x, y: d.y, to: () => at(j), from: u * 1.1, size: u, t: 0, time: 0.1, cell: j, arc: 0 });
     if (other) { const [x, y] = at(j); flies.push({ v: other, x, y, to: () => at(d.i), from: u, size: u, t: 0, time: 0.16, cell: d.i, arc: 0 }); }
-    api.sound("deselect", 0.6); changed();
+    sfx.land(); changed();
   };
   const back = (d: { i: number; x: number; y: number }, v: number) => { flies.push({ v, x: d.x, y: d.y, to: () => at(d.i), from: u, size: u, t: 0, time: 0.16, cell: d.i, arc: 0 }); wake(); };
   const cancel = () => { drag = null; wake(); };
@@ -355,7 +358,7 @@ export function start(api: Api): Handle {
   layout(); bar(); power(); check(true);
 
   return {
-    destroy() { bye = true; cancelAnimationFrame(frame); canvas.remove(); },
+    destroy() { bye = true; cancelAnimationFrame(frame); jc.destroy(); canvas.remove(); },
     resize: layout, relook() { sprites = new Map(); bar(); wake(); },
     demo(): Gesture | null {
       if (over || busy() || drag) return null;

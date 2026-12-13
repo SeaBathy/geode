@@ -1,4 +1,6 @@
 // Block Fit: touch, movement and drawing.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { DIAMOND, drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -29,6 +31,7 @@ export function start(api: Api): Handle {
   let { s, log }: Saved = ok ? kept : { s: deal, log: [] };
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const j = new Juice(api.host, () => api.look.calm, canvas);
 
   let d = 1, cell = 40, ox = 0, oy = 0, small = 20, lift = 50, slots: { x: number; y: number; w: number; h: number }[] = [];
   let back = document.createElement("canvas"), tiles: HTMLCanvasElement[] = [];
@@ -121,7 +124,7 @@ export function start(api: Api): Handle {
     let busy = false;
     for (let i = 0; i < 64; i++) if (born[i] < 1) { born[i] = min(1, born[i] + (dt * quick) / 0.2); busy = true; }
     for (let i = 0; i < 3; i++) if (arrive[i] < 1) { arrive[i] = min(1, arrive[i] + (dt * quick) / 0.22); busy = true; }
-    going = going.filter((g) => { const was = g.t; g.t += dt; if (was < 0 && g.t >= 0 && g.power) api.burst(ox + ((g.i % N) + 0.5) * cell, oy + (floor(g.i / N) + 0.5) * cell, g.c, g.power); return g.t < 0.24; });
+    going = going.filter((g) => { const was = g.t; g.t += dt; if (was < 0 && g.t >= 0 && g.power) { api.burst(ox + ((g.i % N) + 0.5) * cell, oy + (floor(g.i / N) + 0.5) * cell, g.c, g.power); j.gem(ox + ((g.i % N) + 0.5) * cell, oy + (floor(g.i / N) + 0.5) * cell, g.c, cell * 0.5, 0.6); } return g.t < 0.24; });
     if (home && (home.t += (dt * quick) / 0.2) >= 1) { home = null; busy = true; }
     if (drag && drag.grow < 1) { drag.grow = min(1, drag.grow + dt / 0.09); busy = true; }
     shake = max(0, shake - dt * 3);
@@ -167,12 +170,12 @@ export function start(api: Api): Handle {
   /** Nothing fits: say so, pause long enough to see it, then offer to undo. */
   function check() {
     if (s.x && !s.x.length && !over) {
-      over = true; api.say("All free", ox + cell * 4, oy + cell * 4, 7); api.sound("surge", 0.8);
+      over = true; api.say("All free", ox + cell * 4, oy + cell * 4, 7); api.sound("surge", 0.8); sfx.win(); j.confetti(api.width / 2, oy, api.width);
       s.g.forEach((g, i) => { if (g >= 0) going.push({ i, c: g, t: -0.25 - (floor(i / N) + (i % N)) * 0.03, power: 0.4 }); }); s = { ...s, g: s.g.map(() => -1) }; wake();
       timer = window.setTimeout(() => api.end({ won: true, figures: [["Pieces", `${log.length}`], ["Lines", `${s.lines}`]] }), 1300); return;
     }
     if (!r.stuck(s) || over) return;
-    over = true; bar(); api.sound("blocked");
+    over = true; bar(); sfx.lose();
     timer = window.setTimeout(() => api.end({ won: false, title: "No room left", text: "None of these pieces fit.", figures: [["Lines", `${s.lines}`]], undo: log.length ? undo : undefined }), 900);
   }
 
@@ -189,12 +192,12 @@ export function start(api: Api): Handle {
       for (const i of cells) if (s.g[i] < 0) going.push({ i, c: p.c, t: api.look.calm ? 0 : -Math.hypot((i % N) - mx, floor(i / N) - my) * 0.032 - 0.02, power: cells.size > 20 ? 0.2 : 0.32 });
       for (const i of spot) if (!cells.has(i)) born[i] = 0;
       const n = q.lines.length; api.chime(min(12, s.streak + n - 1)); for (let k = 1; k < n; k++) setTimeout(() => api.chime(min(12, s.streak + n - 1 + k * 2)), k * 90);
-      api.burst(x, y, p.c, 0.5 + n * 0.4); api.reward(p.c, min(4, n), x, y); api.buzz(min(20, 8 + n * 4));
+      api.burst(x, y, p.c, 0.5 + n * 0.4); sfx.burst(min(9, s.streak + n - 1)); if (n >= 2) { sfx.combo(); j.shake(3 + n * 2); } j.ring(x, y, cell * (1 + n)); api.reward(p.c, min(4, n), x, y); api.buzz(min(20, 8 + n * 4));
       if (n > 1 && !api.look.calm) shake = min(1, n * 0.25);
-      if (q.clean) { api.say("Board clear", ox + cell * 4, oy + cell * 4, 7); api.reward(7, 3, ox + cell * 4, oy + cell * 4); api.sound("surge"); }
+      if (q.clean) { j.confetti(api.width / 2, oy, api.width); sfx.magic(5); api.say("Board clear", ox + cell * 4, oy + cell * 4, 7); api.reward(7, 3, ox + cell * 4, oy + cell * 4); api.sound("surge"); }
       else if (n > 1) api.say(["", "", "Double", "Triple", "Four lines", "Five lines", "Six lines"][n] ?? "Wow", x, y - cell, p.c);
       if (s.streak > 1) api.say(`×${s.streak}`, x, y + (n > 1 || q.clean ? cell * 0.6 : -cell * 0.4), 4);
-    } else { for (const i of spot) born[i] = 0; api.sound("deselect", 0.8); api.buzz(8); }
+    } else { for (const i of spot) born[i] = 0; sfx.land(); api.buzz(8); }
     if (was.hand.filter(Boolean).length === 1) { arrive = [0, -0.25, -0.5]; api.sound("deal", 0.5); }
     api.save({ s, log }); bar(); check(); wake();
   }
@@ -231,7 +234,7 @@ export function start(api: Api): Handle {
   api.score(s.score); layout(); bar(); power(); check();
 
   return {
-    destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(timer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(timer); j.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (over || drag || home || going.length || arrive.some((x) => x < 1)) return null;

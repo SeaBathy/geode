@@ -1,4 +1,6 @@
 // Pixel Pop: touch, movement and drawing. The rules advance in ticks; shots, pops and rolling are drawn in between.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix } from "../../art";
 import { ball, block, tag } from "./art";
@@ -32,6 +34,7 @@ export function start(api: Api): Handle {
   let s = isNew ? r.fresh(L) : open(api.saved.s), log: Kept[] = isNew ? [] : api.saved.log, undone = !isNew && !!api.saved.undone;
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!, board = document.createElement("canvas"), bc = board.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
 
   let d = 1, u = 10, ox = 0, oy = 0, off = 20, rt = 17, rb = 24, gap = 52, pitch = 60, box = { x: 0, y: 0, w: 0, h: 0 }, slotY = 0, slotW = 56, colY = 0, mid = 0, floorY = 0;
   let back = document.createElement("canvas"), blocks: HTMLCanvasElement[] = [], balls: HTMLCanvasElement[] = [], tags: HTMLCanvasElement[] = [];
@@ -179,7 +182,7 @@ export function start(api: Api): Handle {
     if (popped % 9 === 0) api.burst(x, y, gem, 0.12);
     if (!q.last) return;
     // Spent: the blaster itself goes up.
-    chain = time - lastBurst < 1.3 ? chain + 1 : 1; lastBurst = time; api.burst(q.x, q.y, gem, min(2, 0.75 + chain * 0.25)); api.chime(min(12, 5 + chain * 2)); api.buzz(min(20, 12 + chain * 2)); shake = api.look.calm ? 0 : min(1, 0.4 + chain * 0.2);
+    chain = time - lastBurst < 1.3 ? chain + 1 : 1; lastBurst = time; api.burst(q.x, q.y, gem, min(2, 0.75 + chain * 0.25)); sfx.trio(min(4, chain - 1)); jc.gem(q.x, q.y, gem, u * 1.5, 1); jc.ring(q.x, q.y, u * 3); api.chime(min(12, 5 + chain * 2)); api.buzz(min(20, 12 + chain * 2)); shake = api.look.calm ? 0 : min(1, 0.4 + chain * 0.2);
     api.reward(gem, chain > 2 ? 2 : 1, q.x, q.y); if (chain > 1) api.say(`×${chain}`, max(40, min(api.width - 40, q.x)), q.y - 20, gem); from.delete(b);
   }
 
@@ -248,7 +251,7 @@ export function start(api: Api): Handle {
   stuck = r.lost(L, s); layout(); bar(); power();
 
   return {
-    destroy() { dead = true; cancelAnimationFrame(frame); canvas.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(frame); jc.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (over || busy() || born < 1) return null;

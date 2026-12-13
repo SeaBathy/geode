@@ -1,4 +1,6 @@
 // Path Link: drawing and touch. Boards come from data.ts, each with its only solution.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { boards } from "./data";
@@ -39,6 +41,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let u = 40, ox = 0, oy = 0;
   function layout() {
     const W = api.width, H = api.height, d = Math.min(devicePixelRatio || 1, 3);
@@ -128,7 +131,7 @@ export function start(api: Api): Handle {
 
   function landed(i: number) {
     const done = answer.filter((_, j) => joined(j)).length, [x, y] = spot(lines[i].at(-1)!);
-    pulse[i] = 1; api.chime(done); api.buzz(14); api.burst(x, y, gems[i], 0.8);
+    pulse[i] = 1; api.chime(done); api.buzz(14); api.burst(x, y, gems[i], 0.8); sfx.made(); jc.ring(x, y, 50);
     if (!paid.has(i)) { paid.add(i); api.reward(gems[i], 2, x, y); }
     if (done === k && covered() === n * n) win();
   }
@@ -190,7 +193,7 @@ export function start(api: Api): Handle {
   if (answer.every((_, i) => joined(i)) && covered() === n * n) win();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); jc.destroy(); canvas.remove(); },
     resize() { if (drag) drop(); layout(); }, relook: wake,
     demo(): Gesture | null { const i = over || drag ? undefined : wrong()[0]; return i === undefined ? null : answer[i].map(spot); },
   };

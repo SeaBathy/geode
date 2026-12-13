@@ -1,4 +1,6 @@
 // Word Steps: change one letter at a time to climb from the first word to the last. Every step must be a real word.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { wordList } from "../guess/words";
@@ -17,6 +19,7 @@ export async function start(api: Api): Promise<Handle> {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let W = 360, H = 600, dpr = 1, kw = 32, kh = 46, ky = 400, tile = 50, curY = 300;
   function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; kw = Math.min(46, (W - 16) / 10.2); kh = Math.min(54, kw * 1.3); ky = H - kh * 3 - 26; tile = Math.min(58, (W - 40) / L, (ky - 40) / 7); curY = ky - tile - 24; wake(); }
   const keyAt = (row: number, i: number): [number, number] => [W / 2 + (i - (KEYS[row].length - 1) / 2) * kw * 1.04, ky + row * (kh + 8)];
@@ -58,14 +61,14 @@ export async function start(api: Api): Promise<Handle> {
     const w = now(), v = w.slice(0, pos) + ch + w.slice(pos + 1);
     if (v === w) return;
     if (!words.has(v)) { shake = 1; api.tone("hit", 1.4, 0.4); api.buzz(10); api.notice(`${v.toUpperCase()} isn't in the word list.`); wake(); return; }
-    if (chain.includes(v)) { shake = 1; api.sound("blocked", 0.5); api.notice("You've been there already."); wake(); return; }
+    if (chain.includes(v)) { shake = 1; sfx.nope(); api.notice("You've been there already."); wake(); return; }
     chain.push(v); hint = ""; popT = 0; api.notice("");
     const right = [...v].filter((x, i) => x === P.to[i]).length;
     api.tone("chirp", 0.8 + right * 0.12, 0.55); api.buzz(5); api.burst(tileX(pos, tile) + tile / 2, curY + tile / 2, 1, 0.3 + right * 0.1);
     pos = -1; api.save({ chain }); bar(); wake();
     if (v === P.to) {
       over = true; const used = chain.length - 1, best = used <= P.steps;
-      api.sound("surge"); api.chime(10); api.burst(W / 2, curY, 4, 1.4); api.reward(4, 1 + Math.floor(L / 2) + (best ? 1 : 0), W / 2, curY);
+      api.sound("surge"); api.chime(10); api.burst(W / 2, curY, 4, 1.4); sfx.made(); jc.stars(W / 2, curY, 50, 10); jc.ring(W / 2, curY, W * 0.3); api.reward(4, 1 + Math.floor(L / 2) + (best ? 1 : 0), W / 2, curY);
       if (best) api.say("Shortest way!", W / 2, curY - 20, 4);
       timer = window.setTimeout(() => api.end({ won: true, title: P.to.toUpperCase(), figures: [["Steps", `${used}`], ["Fewest", `${P.steps}`]], perfect: best }), 1200);
     }
@@ -98,7 +101,7 @@ export async function start(api: Api): Promise<Handle> {
   layout(); bar();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", keys); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", keys); jc.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over) return null;
       const way = r.path(now(), P.to, words); if (!way) return null;

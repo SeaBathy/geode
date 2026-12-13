@@ -1,4 +1,6 @@
 // Gem Match: touch, movement and drawing. The rules run ahead one wave at a time and the pieces here chase them.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { Sprites } from "./art";
@@ -29,6 +31,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const j = new Juice(api.host, () => api.look.calm, canvas);
   let d = 1, cell = 40, ox = 0, oy = 0, art = new Sprites(40, false), back = document.createElement("canvas");
   let head = { x: 0, y: 0, w: 0, h: 0, tall: false };
 
@@ -219,7 +222,7 @@ export function start(api: Api): Handle {
     chain++; notes = 0; phase = "clear"; due = [...now.hits].sort((a, b) => a.at - b.at); clock = 0;
     beams.push(...now.beams.map((b) => ({ ...b, t: -b.at })));
     const n = now.hits.length, mx = now.hits.reduce((t, h) => t + col(h.i), 0) / n, my = now.hits.reduce((t, h) => t + row(h.i), 0) / n, big = now.hits.find((x) => r.colour(x.p) >= 0) ?? now.hits[0], g = big.p >= 32 ? 4 : big.p & 7;
-    api.chime(chain + now.matches - (now.matches ? 1 : 0)); api.buzz(min(20, 6 + n));
+    api.chime(chain + now.matches - (now.matches ? 1 : 0)); api.buzz(min(20, 6 + n)); sfx.burst(chain - 1); if (chain >= 4) { sfx.combo(); j.shake(6); }
     if (chain > 1 && left >= 0 && !finale.length) api.say(`×${chain}`, px(mx), py(my), g);
     else if (n >= 26 && !finale.length) cheer = [px(mx), py(my), g];
     api.reward(big.p >> 3 === r.STONE ? 3 : g, n > 12 ? 3 : n > 4 ? 2 : 1, px(mx), py(my));
@@ -232,6 +235,12 @@ export function start(api: Api): Handle {
       const h = due.shift()!, v = on[h.i] ?? piece(h.i), x = px(col(h.i)), y = py(row(h.i)), k = r.kind(h.p); v.p = h.p; v.x = col(h.i); v.y = row(h.i); on[h.i] = null;
       if (h.into !== undefined) gone.push({ v, t: 0, tx: col(h.into), ty: row(h.into) });
       else { gone.push({ v, t: 0 }); api.burst(x, y, k === r.STONE ? 3 : k === r.PRISM ? 7 : r.crate(h.p) ? 4 : h.p & 7, k === r.STONE ? 1.2 : k ? 0.9 : w.hits.length > 20 ? 0.18 : 0.32); }
+      if (h.into === undefined && w.hits.length <= 30) j.gem(x, y, k === r.STONE ? 3 : r.crate(h.p) ? 4 : h.p & 7, cell * 0.55, k ? 1.3 : 0.8);
+      if (k === r.ROW || k === r.COL) { sfx.rocket(); j.flash(x, y, cell * 1.6); }
+      if (k === r.BLAST) { sfx.bomb(); j.ring(x, y, cell * 2.2); j.smoke(x, y, cell, 8); j.shake(7); }
+      if (k === r.PRISM) { sfx.orb(); j.flash(x, y, cell * 3); j.ring(x, y, cell * 4, "rgba(255,255,255,1)"); j.shake(8); }
+      if (k === r.STONE) j.stars(x, y, cell, 8);
+      if (r.crate(h.p)) { sfx.crate(k === r.CRATE); j.splinters(x, y, cell); }
       if (k > r.PLAIN && k < r.STONE) { if (!api.look.calm) shake = min(1, shake + (k === r.BLAST ? 0.6 : 0.35)); api.chime(min(12, chain + ++notes)); api.buzz(18); if (k === r.PRISM) api.sound("surge", 0.5); }
       if (k === r.STONE) { api.sound("diamond", 0.7); api.buzz(20); }
       if (r.crate(h.p)) { api.sound("deal", 0.5); api.buzz(12); }
@@ -247,7 +256,7 @@ export function start(api: Api): Handle {
     const end = max(...w.hits.map((h) => h.at)) + (w.made.length ? MERGE : POP * 0.65);
     if (clock < end) return;
     if (cheer) { api.say("Spectacular", ...cheer); cheer = null; }
-    for (const m of w.made) { on[m.i] = { ...piece(m.i), p: m.p, born: 0 }; api.burst(px(col(m.i)), py(row(m.i)), m.p >= 32 ? 7 : m.p & 7, 0.5); if (m.p >= 32) api.sound("diamond", 0.5); }
+    for (const m of w.made) { on[m.i] = { ...piece(m.i), p: m.p, born: 0 }; api.burst(px(col(m.i)), py(row(m.i)), m.p >= 32 ? 7 : m.p & 7, 0.5); sfx.made(); j.stars(px(col(m.i)), py(row(m.i)), cell, 7); j.ring(px(col(m.i)), py(row(m.i)), cell * 0.8); if (m.p >= 32) api.sound("diamond", 0.5); }
     const drops = r.fall(L, s), order = Array(L.w).fill(0);
     for (const f of drops) {
       const v: Piece = f.fresh ? { p: f.p, x: f.x, y: f.from, ty: f.to, vy: 0, wait: 0, land: 0, born: 1 } : on[f.from * L.w + f.x]!;
@@ -264,7 +273,7 @@ export function start(api: Api): Handle {
     api.sound("shuffle"); wake();
   }
   function settle(mixed = false) {
-    if (finale.length) { phase = "over"; api.end({ won: true, perfect: !extra, figures: [["Moves used", `${s.used}`]] }); return; }
+    if (finale.length) { phase = "over"; sfx.win(); j.confetti(api.width / 2, oy, api.width); api.end({ won: true, perfect: !extra, figures: [["Moves used", `${s.used}`]] }); return; }
     if (r.won(s)) { left = min(s.moves, 7); finale = [-1]; stopAt = 0; phase = "finale"; clock = 0; return; }
     if (!mixed && !r.moves(L, s).length) { mixUp(); api.say("Shuffle", px((L.w - 1) / 2), py((L.h - 1) / 2), 7); return; }
     idle();
@@ -291,7 +300,7 @@ export function start(api: Api): Handle {
     }
     const set = s.p.flatMap((q, i) => (q >= 0 && r.kind(q) > r.PLAIN && r.kind(q) < r.STONE ? [i] : []));
     chain = 0; stopAt = 2;
-    if (set.length) go({ set }); else { stopAt = 0; clock = 0; phase = "over"; setTimeout(() => api.end({ won: true, perfect: !extra, figures: [["Moves used", `${s.used}`]] }), 450); }
+    if (set.length) go({ set }); else { stopAt = 0; clock = 0; phase = "over"; sfx.win(); j.confetti(api.width / 2, oy, api.width); setTimeout(() => api.end({ won: true, perfect: !extra, figures: [["Moves used", `${s.used}`]] }), 450); }
   }
 
   // ---- moves ----------------------------------------------------------------------------------
@@ -304,7 +313,7 @@ export function start(api: Api): Handle {
     const ok = r.legal(L, s.p, a, b);
     if (!ok) {
       // Lean towards each other and spring home.
-      api.sound("blocked"); api.buzz(8); phase = "back";
+      sfx.nope(); api.buzz(8); phase = "back";
       va.x += (col(b) - va.x) * 0.45; va.y += (row(b) - va.y) * 0.45; vb.x += (col(a) - vb.x) * 0.45; vb.y += (row(a) - vb.y) * 0.45;
       slide(va, col(a), row(a), 0.22); slide(vb, col(b), row(b), 0.22); wake(); return;
     }
@@ -313,7 +322,7 @@ export function start(api: Api): Handle {
     api.save({ s: r.play(L, s, a, b), log, extra });
     s.moves--; s.used++; tick = 1; [s.p[a], s.p[b]] = [s.p[b], s.p[a]]; on[a] = vb; on[b] = va;
     slide(va, col(b), row(b), 0.16); slide(vb, col(a), row(a), 0.16);
-    phase = "swap"; chain = 0; api.sound("select", 0.6); api.buzz(6); bar(); wake();
+    phase = "swap"; chain = 0; sfx.swap(); api.buzz(6); bar(); wake();
   }
   /** Blast: sets off everything within a cell and a half of the gem you tap, without using a move. */
   let fuse: (() => void) | null = null;
@@ -331,7 +340,7 @@ export function start(api: Api): Handle {
     fuse!(); fuse = null; power(); go({ set }); wake();
   }
   /** No moves and no second chances: the level is lost. */
-  function lost() { if (s.moves > 0 || r.won(s) || api.chances > 0 || phase === "over") return; phase = "over"; api.sound("blocked"); setTimeout(() => api.end({ won: false, title: "Out of moves", text: "So close. Have another go.", more: { label: "Five more moves", act: () => { phase = "idle"; five(); } } }), 700); }
+  function lost() { if (s.moves > 0 || r.won(s) || api.chances > 0 || phase === "over") return; phase = "over"; sfx.lose(); setTimeout(() => api.end({ won: false, title: "Out of moves", text: "So close. Have another go.", more: { label: "Five more moves", act: () => { phase = "idle"; five(); } } }), 700); }
   function more() { if (api.chance()) five(); }
   function five() { s.moves += 5; extra += 5; tick = 1; api.save({ s, log, extra }); api.sound("surge", 0.6); api.buzz(12); bar(); wake(); }
 
@@ -389,7 +398,7 @@ export function start(api: Api): Handle {
   else if (fresh && !api.look.calm) { on.forEach((v, i) => { if (v) { v.y -= L.h + 1; v.wait = (L.h - row(i)) * 0.03 + col(i) * 0.025; } }); phase = "fall"; }
 
   return {
-    destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(idleTimer); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); frame = -1; clearTimeout(idleTimer); j.destroy(); canvas.remove(); },
     resize: layout, relook: look,
     demo(): Gesture | null {
       if (phase !== "idle" || drag) return null;

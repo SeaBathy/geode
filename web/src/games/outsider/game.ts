@@ -1,4 +1,6 @@
 // Who's Out?: a party game for one phone and three to eight people. Everyone sees the secret word except the outsider.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -16,6 +18,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let W = 360, H = 600, dpr = 1;
   function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; draw(); }
   function go(phase: Phase, seat = k.seat) { k.phase = phase; k.seat = seat; api.save(k); draw(); }
@@ -70,7 +73,7 @@ export function start(api: Api): Handle {
   }
   function finish(accused: number, guess: number) {
     if (over) return; over = true; const win = r.result(R, accused, guess), word = words()[R.word];
-    api.sound(win === "group" ? "surge" : "diamond"); api.burst(W / 2, H * 0.4, win === "group" ? 1 : 2, 1.5);
+    api.sound(win === "group" ? "surge" : "diamond"); api.burst(W / 2, H * 0.4, win === "group" ? 1 : 2, 1.5); sfx.win(); jc.confetti(W / 2, H * 0.3, W);
     const title = win === "group" ? "The outsider is caught!" : accused !== R.outsider ? `Wrong! ${name(R.outsider)} was the outsider` : `${name(R.outsider)} guessed the word!`;
     timer = window.setTimeout(() => api.end({ won: false, title, text: `The word was ${word.toUpperCase()} (${R.category}).`, figures: [["Outsider", name(R.outsider)], ["Voted out", name(accused)]] }), 900);
   }
@@ -78,7 +81,7 @@ export function start(api: Api): Handle {
   api.status(""); api.tools([]); layout();
 
   return {
-    destroy() { clearTimeout(timer); canvas.remove(); }, resize: layout, relook: draw,
+    destroy() { clearTimeout(timer); jc.destroy(); canvas.remove(); }, resize: layout, relook: draw,
     demo(): Gesture | null {
       if (over || !buttons.length) return null;
       // In the vote the players tend to suspect the outsider about half the time; the demo always picks the outsider, then guesses right.

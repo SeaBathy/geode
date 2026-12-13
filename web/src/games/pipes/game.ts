@@ -1,4 +1,6 @@
 // Pipe Turn: tap tiles to turn them until light flows from the crystal to every pipe.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -14,6 +16,7 @@ export function start(api: Api): Handle {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let dpr = 1, u = 50, ox = 0, oy = 0;
   function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / l.w, (api.height - 16) / l.h, 96); ox = (api.width - u * l.w) / 2; oy = (api.height - u * l.h) / 2; wake(); }
   function tile(i: number) {
@@ -49,7 +52,7 @@ export function start(api: Api): Handle {
     api.save({ spun, taps }); bar();
     if (r.solved(l, r.lie(l, spun))) {
       over = true; wave = 0; api.sound("surge"); api.buzz(20);
-      const [x, y] = [ox + (l.source % l.w + 0.5) * u, oy + (Math.floor(l.source / l.w) + 0.5) * u]; api.burst(x, y, gem, 1.8); api.reward(gem, 2 + Math.floor(n / 20), x, y);
+      const [x, y] = [ox + (l.source % l.w + 0.5) * u, oy + (Math.floor(l.source / l.w) + 0.5) * u]; api.burst(x, y, gem, 1.8); sfx.magic(2); jc.ring(x, y, u * 3); api.reward(gem, 2 + Math.floor(n / 20), x, y);
       timer = window.setTimeout(() => api.end({ won: true, figures: [["Turns", `${taps}`], ["Fewest", `${least}`]], perfect: taps <= least + Math.ceil(n * 0.1) }), 1200);
     }
     wake();
@@ -66,7 +69,7 @@ export function start(api: Api): Handle {
   layout(); bar();
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); jc.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over) return null;
       // Works outwards from what is already lit, as a person would.

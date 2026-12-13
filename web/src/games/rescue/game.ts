@@ -1,4 +1,6 @@
 // Word Rescue: guess the hidden word a letter at a time before the crystal cracks apart.
+import { Juice } from "../../arcade/juice";
+import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { wordList } from "../guess/words";
@@ -16,6 +18,7 @@ export async function start(api: Api): Promise<Handle> {
 
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
+  const jc = new Juice(api.host, () => api.look.calm, canvas);
   let W = 360, H = 600, dpr = 1, kw = 32, kh = 46, ky = 400, slot = 34;
   function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr; kw = Math.min(46, (W - 16) / 10.2); kh = Math.min(56, kw * 1.35); ky = H - kh * 3 - 30; slot = Math.min(44, (W - 24) / word.length); wake(); }
   const keyAt = (row: number, i: number): [number, number] => [W / 2 + (i - (KEYS[row].length - 1) / 2) * kw * 1.04, ky + row * (kh + 8)];
@@ -50,10 +53,10 @@ export async function start(api: Api): Promise<Handle> {
     if (word.includes(ch)) {
       const n = [...word].filter((x) => x === ch).length, y = ky - 50, x0 = W / 2 - (word.length * slot) / 2; pop = word.indexOf(ch); popT = 0;
       api.tone("chirp", 1 + n * 0.1, 0.6); api.burst(x0 + pop * slot + slot / 2, y, gem, 0.3 + n * 0.2); if (n >= 2) api.say(`×${n}`, x0 + pop * slot + slot / 2, y - 30, gem);
-      if (found()) { over = true; api.sound("surge"); api.chime(10); api.burst(W / 2, ky / 2, gem, 1.6); api.reward(gem, 1 + Math.max(0, allowed() - wrong()) / 2, W / 2, ky / 2); timer = window.setTimeout(() => api.end({ won: true, title: word.toUpperCase(), figures: [["Wrong letters", `${wrong()}`]], perfect: wrong() <= 1 }), 1100); }
+      if (found()) { over = true; api.sound("surge"); sfx.win(); jc.confetti(W / 2, ky / 2, W); api.chime(10); api.burst(W / 2, ky / 2, gem, 1.6); api.reward(gem, 1 + Math.max(0, allowed() - wrong()) / 2, W / 2, ky / 2); timer = window.setTimeout(() => api.end({ won: true, title: word.toUpperCase(), figures: [["Wrong letters", `${wrong()}`]], perfect: wrong() <= 1 }), 1100); }
     } else {
       shake = 1; api.tone("hit", 1.4, 0.5); api.buzz(14);
-      if (wrong() >= allowed()) { over = true; api.tone("boom", 1.4, 0.6); for (let i = 0; i < 6; i++) api.burst(W / 2 + (Math.random() - 0.5) * 80, ky / 2 + (Math.random() - 0.5) * 80, gem, 0.8); timer = window.setTimeout(() => api.end({ won: false, title: "The crystal broke", text: `The word was ${word.toUpperCase()}.`, more: { label: "Two more cracks", act: () => { extra += 2; over = false; api.save({ tried, extra }); bar(); wake(); } } }), 1100); }
+      if (wrong() >= allowed()) { over = true; api.tone("boom", 1.4, 0.6); sfx.lose(); jc.smoke(W / 2, ky / 2, 60, 10); jc.shake(8); for (let i = 0; i < 6; i++) api.burst(W / 2 + (Math.random() - 0.5) * 80, ky / 2 + (Math.random() - 0.5) * 80, gem, 0.8); timer = window.setTimeout(() => api.end({ won: false, title: "The crystal broke", text: `The word was ${word.toUpperCase()}.`, more: { label: "Two more cracks", act: () => { extra += 2; over = false; api.save({ tried, extra }); bar(); wake(); } } }), 1100); }
     }
     bar(); wake();
   }
@@ -73,7 +76,7 @@ export async function start(api: Api): Promise<Handle> {
   /** A sensible guesser: common letters first, then letters that fit what is showing. */
   const ORDER = "etaoinsrhldcumfpgwybvkxjqz";
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", type); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { cancelAnimationFrame(frame); clearTimeout(timer); removeEventListener("keydown", type); jc.destroy(); canvas.remove(); }, resize: layout, relook: wake,
     demo(): Gesture | null {
       if (over) return null;
       const fit = easy.filter((w) => [...w].every((ch, i) => (tried.includes(word[i]) ? ch === word[i] : !tried.includes(ch)))), counts = new Map<string, number>();

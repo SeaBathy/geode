@@ -1,4 +1,5 @@
 import type { Api, Gesture, Handle } from "../../arcade/types";
+import { sfx } from "../../arcade/sfx";
 import { DIAMOND, mix, ramps } from "../../art";
 import { letters as plain, wordList } from "../guess/words";
 import { levels, pool } from "./data";
@@ -160,12 +161,12 @@ export async function start(api: Api): Promise<Handle> {
       spans[i].forEach((c, k) => flights.push({ l: word[k], x: spots[path[k]][0], y: spots[path[k]][1], cell: c, t: (-k * wait) / 0.24, step: 1 + chain + k }));
       s.found.push(word); api.buzz(12);
       const ms = api.look.calm ? 60 : 260 + word.length * 55, mid = spans[i][Math.floor(word.length / 2)];
-      later(() => { api.burst(...middle(mid), gem, 0.9); api.reward(gem, 1, ...middle(mid)); if (word.length >= 6) api.say("Great", ...middle(mid), gem); }, ms);
+      later(() => { api.burst(...middle(mid), gem, 0.9); sfx.made(); api.reward(gem, 1, ...middle(mid)); if (word.length >= 6) api.say("Great", ...middle(mid), gem); }, ms);
       settle(ms);
     } else if (i >= 0) { spans[i].forEach((c) => (cells[c].nudge = 1)); api.sound("deselect"); api.say("Already there", wx, pill - 16, gem); }
     else if (word.length >= 3 && dictionary.has(word)) {
       if (s.bonus.includes(word)) { api.sound("deselect"); api.say("Had that one", wx, pill - 16, gem); return; }
-      s.bonus.push(word); api.save({ ...s }); bar(); api.chime(3); api.burst(wx, pill, DIAMOND, 0.5); api.buzz(8);
+      s.bonus.push(word); api.save({ ...s }); bar(); api.chime(3); sfx.pick(word.length); api.burst(wx, pill, DIAMOND, 0.5); api.buzz(8);
       if (s.bonus.length % 3 === 0) { api.sound("diamond"); api.reward(DIAMOND, 1, wx, pill); api.say("Bonus gem", wx, pill - 16, DIAMOND); } else api.say("Bonus word", wx, pill - 16, DIAMOND);
     } else { gone.bad = true; gone.t = 0; api.sound("blocked", 0.6); }
   }
