@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2 (all games)
+
+Two new games, 117 in all:
+- Gem Manor: swap gems to reach each level's goals, with rockets, bombs, rainbow orbs and pinwheels that fly to whatever is needed. Break crates, clear the lawn, and every level you clear rebuilds a piece of the manor. Moves left over turn into rockets.
+- Trinket Heap: a heap of things on the table. Tap any you can see into the tray, clear them in threes and beat the clock. Every level builds one more place in your town.
+
+The web version and the home-screen app on iPhone and Android now update themselves: no need to visit the link again. A new version waits until you are back on the home screen, so no game is cut short.
+
+Fix: shading in 19 games (among them Checkers, Backgammon, Snakes and Ladders, Fleet Hunt and Air Puck) used a colour the drawing code could not read, so some shadows and dark edges were missing. They now show as intended.
+
 ## 1.1.1 (all games)
 
 Play together, each on your own phone: five new games played between phones on the same Wi-Fi or a phone's hotspot. One phone hosts, the others tap Join. Nothing goes online, there are no accounts, and every game also has a practice mode against computer players.

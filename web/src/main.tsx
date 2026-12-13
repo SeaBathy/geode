@@ -10,6 +10,7 @@ import { wear } from "./arcade/goods";
 import { DIAMOND, mix, stoneOf, tileCanvas } from "./art";
 import { Core, type WebGame, type WebLayout } from "./core";
 import * as m from "./model";
+import { keepFresh } from "./update";
 import { clock, Cluster, dpr, Drawn, Gem, Icon, IconButton, Main, night, num, Page, plural, scheme, Sheet } from "./parts";
 
 // ---- small parts ----------------------------------------------------------------------------
@@ -289,5 +290,6 @@ function App() {
 m.won.add((g) => { play.tell({ type: "win", id: "mahjong", category: "match", clean: g.flawless }); play.tell({ type: "chain", n: g.bestCombo }); play.tell({ type: "gems", n: g.gemCount }); });
 night.addEventListener("change", () => { m.profile.value = { ...m.profile.value }; });
 render(<App />, document.getElementById("app")!);
+keepFresh();
 // A handle for the tests.
 Object.assign(window, { geode: { ...m, Core, elapsed: () => m.elapsed, arcade, play } });

@@ -1,6 +1,6 @@
 # Geode
 
-115 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
+117 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
 
 No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the Android app's only network use is the Play together games, which talk straight to friends' phones on the same Wi-Fi or a phone's hotspot. The web version works offline after the first visit.
 
@@ -13,6 +13,7 @@ No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the An
 - **In your browser, on any phone or computer:** [seabathy.github.io/geode](https://seabathy.github.io/geode/). After the first visit it works with no connection.
 - **iPhone and iPad:** open that link in Safari, tap the Share button, then **Add to Home Screen**. Geode then opens full screen like an app and works offline.
 - **Android:** install the APK from the [latest release](https://github.com/SeaBathy/geode/releases/latest), or open the link in Chrome and tap **Install**. The Play together games need the APK on each phone.
+- **Updates come by themselves** in the browser and home-screen version: Geode checks for a new version when it opens and every hour, and switches over on the home screen, never in the middle of a game.
 
 ## The games
 
@@ -20,7 +21,7 @@ No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the An
 |---|---|
 | Play together | Gem Gulp, Crystal Clash, Gem Volley, Twin Snap, Crystal Crew |
 | Arcade | Crystal Tower, Bubble Bastion, Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak, Crystal Pinball, Sky Shield, Air Puck, Sky Bridge, Colour Gate, Rock Drift, Moon Lander, Gem Archery, Gem Tap, Odd Gem, Darts, Echo, Cave Claw, Canyon Rally, Crystal Bowl, Balloon Rise, Light Trails, Crater Duel, Duel Pack |
-| Match and merge | Mahjong, Gem Match, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
+| Match and merge | Mahjong, Gem Match, Gem Manor, Trinket Heap, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
 | Sort and escape | Colour Pour, Hex Stack, Slide Out, Arrow Escape, Car Jam, Path Link, Bus Bay, Pixel Pop, Pipe Turn, Slide Tiles |
 | Brain teasers | Sudoku, Crowns, Minefield, Picture Cross, Chess, Four in a Line, Slice, Checkers, Reversi, Mancala, Dots and Boxes, Five in a Row, Fleet Hunt, Pairs, Code Breaker, Mill, Zero One, Gem Isles, Untangle, Skyline, Flip Grid, Ice Glide, Crate Cave, Cross Sums, Nine Boards |
 | Words | Word Guess, Word Wheel, Word Search, Word Groups, Letter Hive, Word Rescue, Word Steps, Who's Out?, Guess It!, Sketch Guess |

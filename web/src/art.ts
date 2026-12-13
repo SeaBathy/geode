@@ -22,7 +22,8 @@ export const ramps: Ramp[] = [
   ["#8A4A06", "#EBA21F", "#FFD779", "#FFF7DE"], ["#8C3560", "#E787AE", "#FFC2D9", "#FFF1F7"], ["#0B5F6E", "#2FB6C6", "#93ECF2", "#E7FEFF"], ["#6E8CA8", "#BFD9EC", "#EAF7FF", "#FFFFFF"],
 ];
 
-const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+/** Red, green and blue of "#rrggbb" or the short "#rgb". */
+const rgb = (h: string) => (h.length === 4 ? [1, 2, 3].map((i) => parseInt(h[i] + h[i], 16)) : [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 export const mix = (a: string, b: string, t: number) => { const k = Math.min(1, Math.max(0, t)), p = rgb(a), q = rgb(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, "0")).join(""); };
 const alpha = (h: string, a: number) => `rgba(${rgb(h).join(",")},${a})`;
 const shade = (r: Ramp, v: number) => (v < 0.45 ? mix(r[0], r[1], v / 0.45) : v < 0.8 ? mix(r[1], r[2], (v - 0.45) / 0.35) : mix(r[2], r[3], (v - 0.8) / 0.2));
