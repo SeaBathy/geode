@@ -1,6 +1,7 @@
 // Background music made on the spot: a small sequencer with synthesised instruments playing sixteen original songs.
 // Each song is chords, a bass line, drums and a melody grown from a seeded motif, in A and B sections, so it varies
 // but is the same song every time. No audio files. Follows the Music slider and stops when the app is hidden.
+import { echo, master } from "./mixbus";
 import { Howler } from "howler";
 import { settings } from "../model";
 
@@ -55,11 +56,11 @@ export const songFor = (id: string, shelf: string) => BY_GAME[id] ?? BY_SHELF[sh
 let out: GainNode | null = null, room: GainNode | null = null, ctxOf: AudioContext | null = null, noiseBuf: AudioBuffer | null = null;
 function bus(x: AudioContext) {
   if (out && ctxOf === x) return out;
-  ctxOf = x; const comp = x.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.connect(x.destination);
+  ctxOf = x; const comp = x.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.connect(master(x));
   out = x.createGain(); out.gain.value = 0; out.connect(comp);
   const len = Math.floor(x.sampleRate * 2.2), b = x.createBuffer(2, len, x.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
-  const conv = x.createConvolver(); conv.buffer = b; room = x.createGain(); room.gain.value = 0.3; room.connect(conv); conv.connect(out);
+  void b; room = x.createGain(); room.gain.value = 0.3; room.connect(echo(x));
   noiseBuf = x.createBuffer(1, x.sampleRate, x.sampleRate); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   return out;
 }
@@ -142,7 +143,7 @@ function tick() {
   if (level <= 0 || hidden) { now.next = x.currentTime + 0.1; return; }
   const s = now.s, sixteenth = 60 / s.bpm / 4;
   if (now.next < x.currentTime) now.next = x.currentTime + 0.05;
-  while (now.next < x.currentTime + 0.2) { schedule(x, now, now.next); now.step++; now.next += sixteenth * (now.step % 2 ? 1 + s.swing : 1 - s.swing); }
+  while (now.next < x.currentTime + 0.4) { schedule(x, now, now.next); now.step++; now.next += sixteenth * (now.step % 2 ? 1 + s.swing : 1 - s.swing); }
 }
 function schedule(x: AudioContext, p: Playing, t: number) {
   const s = p.s, total = 4 * 8 * 16, i = p.step % total, part = FORM[Math.floor(i / 128)], inSec = i % 128, bar = Math.floor(inSec / 16), beat = inSec % 16;
@@ -184,7 +185,7 @@ export function playSong(id: string) {
   const start = () => { now = { id, s, step: 0, next: 0, melA: melody(s, s.A, s.seed), melB: melody(s, s.B, s.seed + 1000) }; };
   if (now && x && out) { out.gain.setTargetAtTime(0, x.currentTime, 0.15); window.setTimeout(() => { if (want === id) start(); }, 450); }
   else start();
-  if (!timer) timer = window.setInterval(tick, 40);
+  if (!timer) timer = window.setInterval(tick, 60);
 }
 export function stopSong() { want = ""; now = null; const x = Howler.ctx as AudioContext | undefined; if (x && out) out.gain.setTargetAtTime(0, x.currentTime, 0.2); }
 export const songNow = () => now?.id ?? "";

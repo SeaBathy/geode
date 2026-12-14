@@ -1,6 +1,7 @@
 // The app's state and everything a player can do. Rules live in geode-core; pictures in scene.ts.
 import { signal } from "@preact/signals";
 import { Howl, Howler } from "howler";
+import { attachHowler } from "./arcade/mixbus";
 import { arcade, markDone, metaOf, replace, touch, update } from "./arcade/arcade";
 import { Core, type WebFinish, type WebGame } from "./core";
 import { Scene } from "./scene";
@@ -75,6 +76,7 @@ Howler.autoSuspend = false;
 function wakeAudio() {
   const x = Howler.ctx as AudioContext | undefined; if (!x || document.hidden) return;
   if (x.state !== "running") void x.resume().catch(() => { /* needs a touch first; the next one will do it */ });
+  attachHowler();
 }
 for (const ev of ["pointerdown", "touchend", "keydown", "click"]) addEventListener(ev, wakeAudio, { capture: true, passive: true });
 for (const ev of ["focus", "pageshow"]) addEventListener(ev, wakeAudio);
@@ -85,7 +87,7 @@ window.setInterval(() => { const x = Howler.ctx as AudioContext | undefined; if 
 const names = ["select", "deselect", "blocked", "gem", "diamond", "surge", "deal", "shuffle", "undo", "hint", "win", ...Array.from({ length: 12 }, (_, i) => `match_${`${i + 1}`.padStart(2, "0")}`)];
 let sounds: Record<string, Howl> = {};
 // Fetched once the page is ready, so sounds never hold up the first picture.
-const loadSounds = () => { sounds = Object.fromEntries(names.map((n) => [n, new Howl({ src: [`./sounds/${n}.mp3`], pool: 6 })])); refreshSound(); };
+const loadSounds = () => { sounds = Object.fromEntries(names.map((n) => [n, new Howl({ src: [`./sounds/${n}.mp3`], pool: 6 })])); refreshSound(); attachHowler(); };
 if (document.readyState === "complete") setTimeout(loadSounds); else addEventListener("load", () => setTimeout(loadSounds));
 let music: Howl | null = null;
 /** Every sound asked for, for the tests. */

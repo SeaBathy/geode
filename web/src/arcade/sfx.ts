@@ -2,6 +2,7 @@
 // filtered noise and a little room echo. They follow the Sounds slider and stay silent when it is off.
 import { Howler } from "howler";
 import { heard, settings } from "../model";
+import { echo, master, voice } from "./mixbus";
 
 type Ctx = AudioContext;
 let room: ConvolverNode | null = null, wet: GainNode | null = null, noiseBuf: AudioBuffer | null = null, ctxOf: Ctx | null = null;
@@ -10,10 +11,8 @@ const last = new Map<string, number>();
 function ctx(): Ctx | null { const x = Howler.ctx; return x && x.state === "running" ? x : null; }
 /** A short soft room: a made-up echo tail that rounds sounds off. */
 function reverb(x: Ctx) {
-  if (room && ctxOf === x) return wet!;
-  ctxOf = x; const len = Math.floor(x.sampleRate * 1.1), b = x.createBuffer(2, len, x.sampleRate);
-  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.6; }
-  room = x.createConvolver(); room.buffer = b; wet = x.createGain(); wet.gain.value = 0.22; room.connect(wet); wet.connect(x.destination);
+  if (wet && ctxOf === x) return wet;
+  ctxOf = x; wet = x.createGain(); wet.gain.value = 0.22; wet.connect(echo(x)); void room;
   return wet;
 }
 function noise(x: Ctx) { if (!noiseBuf || ctxOf !== x) { noiseBuf = x.createBuffer(1, x.sampleRate, x.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; }
@@ -25,7 +24,8 @@ function open(name: string, gain: number, spacing = 30): Out | null {
   const now = performance.now(); if (now - (last.get(name) ?? -99) < spacing) return null; last.set(name, now);
   heard.push(name); if (heard.length > 400) heard.shift();
   const x = ctx(); if (!x) return null;
-  reverb(x); const node = x.createGain(); node.gain.value = 1; node.connect(x.destination); node.connect(room!);
+  if (!voice(x, 0.9)) return null;
+  const toRoom = reverb(x), node = x.createGain(); node.gain.value = 1; node.connect(master(x)); node.connect(toRoom);
   return { node, t: x.currentTime + 0.005, x, loud };
 }
 /** An envelope: quick rise, then a fall over `len` seconds. */

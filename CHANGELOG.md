@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6 (all games)
+
+Clean sound while you play.
+- Fixed crackling and stutter during busy moments: every sound in Geode (recorded sounds, game effects, tones and music) now goes through one mixer with a soft limiter, so many sounds at once never clip.
+- One shared room echo instead of three: the echoes were heavy enough that, with a 3D game drawing, the phone couldn't keep up and the sound stuttered.
+- At most 32 sounds ring at once; in a flood of pops the newest are dropped instead of overloading the phone.
+- The music plans its notes further ahead, so a slow frame no longer makes it hiccup.
+
 ## 1.3.5 (all games)
 
 Sound that stays on, and Bubble Bastion rebuilt.

@@ -1,4 +1,5 @@
 // Arcade sounds made on the spot, so they need no files and can vary with what happened.
+import { echo, master, voice } from "./mixbus";
 import { Howler } from "howler";
 import { heard, settings } from "../model";
 
@@ -32,19 +33,17 @@ let roomOf: AudioContext | null = null, roomIn: GainNode | null = null;
 /** A short soft room shared by all tones. */
 function room(x: AudioContext) {
   if (roomIn && roomOf === x) return roomIn;
-  roomOf = x; const len = Math.floor(x.sampleRate * 0.7), b = x.createBuffer(2, len, x.sampleRate);
-  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
-  const c = x.createConvolver(); c.buffer = b; roomIn = x.createGain(); roomIn.gain.value = 0.16; roomIn.connect(c); c.connect(x.destination); return roomIn;
+  roomOf = x; roomIn = x.createGain(); roomIn.gain.value = 0.16; roomIn.connect(echo(x)); return roomIn;
 }
 const last = new Map<string, number>();
 function sing(v0: Voice, gain: number) {
   const v = { ...v0, from: v0.from * pitchOf, to: v0.to * pitchOf, wave: character === "felt" && v0.wave !== "sine" ? "triangle" as OscillatorType : character === "wood" && v0.wave === "square" ? "triangle" as OscillatorType : v0.wave };
   const x = Howler.ctx, loud = settings().sound * gain;
-  if (!x || x.state !== "running" || loud <= 0) return;
+  if (!x || x.state !== "running" || loud <= 0 || !voice(x, v.ms / 1000 + 0.1)) return;
   const t = x.currentTime, end = t + v.ms / 1000;
   // Each tone goes out dry and a little into a soft room, so it sits in a space instead of buzzing in the ear.
   const wet = room(x), tail = end + Math.min(0.12, v.ms / 2000);
-  const out = (level: number) => { const g = x.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, tail); g.connect(x.destination); g.connect(wet); return g; };
+  const out = (level: number) => { const g = x.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, tail); g.connect(master(x)); g.connect(wet); return g; };
   const o = x.createOscillator(); o.type = v.wave; o.frequency.setValueAtTime(v.from, t); o.frequency.exponentialRampToValueAtTime(v.to, end); o.connect(out(v.gain * loud)); o.start(t); o.stop(tail + 0.02);
   // A second voice a touch apart and an octave of sparkle above, for body.
   const o2 = x.createOscillator(); o2.type = v.wave === "square" || v.wave === "sawtooth" ? "triangle" : v.wave; o2.detune.value = 9; o2.frequency.setValueAtTime(v.from, t); o2.frequency.exponentialRampToValueAtTime(v.to, end); o2.connect(out(v.gain * loud * 0.45)); o2.start(t); o2.stop(tail + 0.02);
