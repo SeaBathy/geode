@@ -10,6 +10,7 @@ import { type Running, run } from "../../net/match";
 import { type Net, practice } from "../../net/session";
 import { BACK, Deck } from "../klondike/cards";
 import * as r from "./rules";
+import { PokerScene } from "./scene";
 import { type Input, type Mode, type State, table, unlock, type View } from "./table";
 
 interface Kind { game: r.Game; mode: Mode; seats: number; tough: boolean; friends: boolean; stack: number }
@@ -30,13 +31,15 @@ export function start(api: Api): Handle {
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!; canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
   // This phone's own key for its hidden cards; it goes to the dealer once and is never shown to anyone.
   const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  let ps: PokerScene | null = null;
   let net: Net | null = null, match: Running<View> | null = null, g: ReturnType<typeof table> | null = null, room: CasinoRoom | null = null, seq = 1, over = false, timer = 0;
   let pre: "" | "checkfold" | "callany" = "", raiseTo = 0, panel: "" | "history" | "stats" = "", buttons: Button[] = [], slider = { x: 0, y: 0, w: 0, h: 0 }, dragging = false;
   const lob = kind.friends ? lobby(api, { id: "holdem", title: "Poker with friends", min: 2, max: 8, fill: kind.seats, blurb: "Texas Hold'em on everyone's own phone. Empty seats get computer players." }) : null;
   const begin = (n: Net) => {
     net = n; const names = n.seats.map((s, i) => (i === n.me ? "You" : s.name.replace(" (computer)", ""))), bots = n.seats.map((s) => s.bot), gems = n.seats.map((s) => s.gem);
     g = table({ game: kind.game, mode: kind.mode, seats: n.seats.length, stack: kind.stack, timer: kind.friends, tough: kind.tough }, names, bots, gems, n.solo ? saved : null);
-    room = CasinoRoom.make(api.host, canvas, { felt: kind.game === "omaha" ? "#123A6A" : "#0E5A3C", text: [kind.game === "omaha" ? "POT LIMIT OMAHA" : "NO LIMIT HOLD'EM"], oval: (W, H) => oval(W, H) });
+    ps = PokerScene.make(api.host, canvas, (f) => cardArt(f), kind.game === "omaha" ? "#123A6A" : "#0E5A3C");
+    if (!ps) room = CasinoRoom.make(api.host, canvas, { felt: kind.game === "omaha" ? "#123A6A" : "#0E5A3C", text: [kind.game === "omaha" ? "POT LIMIT OMAHA" : "NO LIMIT HOLD'EM"], oval: (W, H) => oval(W, H) });
     match = run(n, g, { event, done }, () => api.paused);
     match.control({ seq: 0, key } satisfies Input); layout(); wake();
   };
@@ -48,13 +51,17 @@ export function start(api: Api): Handle {
     W = api.width; H = api.height; d = Math.min(devicePixelRatio || 1, 2.5); canvas.width = W * d; canvas.height = H * d;
     const o = oval(W, H); av = Math.max(15, Math.min(28, Math.min(W, H) * 0.052)); cw = Math.max(26, Math.min(48, o.rx * 0.24)); ch = cw * 1.42; bw = Math.max(44, Math.min(72, W * 0.15)); bh = bw * 1.42;
     deck = new Deck(cw, ch, d, api.look.colourblind); big = new Deck(bw, bh, d, api.look.colourblind); faces.clear();
-    room?.draw(W, H); wake();
+    room?.draw(W, H); ps?.resize(W, H); wake();
   }
   const view = () => match?.view() ?? null, me = () => net?.me ?? 0;
   /** Where each seat sits, counted from this phone's seat at the bottom, round the table clockwise. */
-  function seatXY(i: number, n: number): [number, number] { const o = oval(W, H), k = (i - me() + n) % n, a = Math.PI / 2 + (k * Math.PI * 2) / n; return [Math.max(44, Math.min(W - 44, o.cx + Math.cos(a) * (o.rx + av * 0.9))), o.cy + Math.sin(a) * (o.ry + av * 1.15)]; }
+  function seatXY(i: number, n: number): [number, number] { if (ps) return ps.seatScreen(i, n); const o = oval(W, H), k = (i - me() + n) % n, a = Math.PI / 2 + (k * Math.PI * 2) / n; return [Math.max(44, Math.min(W - 44, o.cx + Math.cos(a) * (o.rx + av * 0.9))), o.cy + Math.sin(a) * (o.ry + av * 1.15)]; }
   const toward = (x: number, y: number, f: number): [number, number] => { const o = oval(W, H); return [x + (o.cx - x) * f, y + (o.cy - y) * f]; };
-  const dealerXY = (): [number, number] => { const o = oval(W, H); return [o.cx, o.cy - o.ry * 0.62]; };
+  const betXY = (i: number, n: number): [number, number] => (ps ? ps.betScreen(i, n) : toward(...seatXY(i, n), 0.42));
+  const dealerXY = (): [number, number] => { if (ps) return ps.dealerScreen(); const o = oval(W, H); return [o.cx, o.cy - o.ry * 0.62]; };
+
+  const art3 = new Deck(128, 182, 1, false);
+  const cardArt = (f: number) => art3.card(f < 0 ? BACK : f);
 
   // ---- faces --------------------------------------------------------------------------------
   const faces = new Map<string, HTMLCanvasElement>();
@@ -88,13 +95,13 @@ export function start(api: Api): Handle {
   }
 
   // ---- animation ----------------------------------------------------------------------------
-  interface Fly { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; amount: number }
+  interface Fly { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; amount: number; from: number; to: number }
   let flies: Fly[] = [], lastV: View | null = null, dealAt = 0, frame = 0, last = 0, still = 0, sig = "";
   function track(v: View, now: number) {
     const o = oval(W, H), p = lastV;
     if (p && v.handNo !== p.handNo) dealAt = now;
-    if (p && v.handNo === p.handNo) v.seats.forEach((s, i) => { if (p.seats[i] && p.seats[i].bet > 0 && s.bet === 0) { const [x, y] = toward(...seatXY(i, v.seats.length), 0.42); flies.push({ x0: x, y0: y, x1: o.cx, y1: o.cy + o.ry * 0.38, t: 0, dur: 0.35, amount: p.seats[i].bet }); } });
-    if (p && v.won.length && !p.won.length) v.won.forEach((w, i) => { if (w > 0) { const [x, y] = seatXY(i, v.seats.length); flies.push({ x0: o.cx, y0: o.cy + o.ry * 0.38, x1: x, y1: y, t: -0.4, dur: 0.6, amount: w }); } });
+    if (p && v.handNo === p.handNo) v.seats.forEach((s, i) => { if (p.seats[i] && p.seats[i].bet > 0 && s.bet === 0) { const [x, y] = toward(...seatXY(i, v.seats.length), 0.42); flies.push({ x0: x, y0: y, x1: o.cx, y1: o.cy + o.ry * 0.38, t: 0, dur: 0.35, amount: p.seats[i].bet, from: i, to: -1 }); } });
+    if (p && v.won.length && !p.won.length) v.won.forEach((w, i) => { if (w > 0) { const [x, y] = seatXY(i, v.seats.length); flies.push({ x0: o.cx, y0: o.cy + o.ry * 0.38, x1: x, y1: y, t: -0.4, dur: 0.6, amount: w, from: -1, to: i }); } });
     lastV = v;
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
@@ -104,9 +111,10 @@ export function start(api: Api): Handle {
     draw(v, now);
     sig = sigOf(v, now); void still; void dt;
     // Full speed only while something moves; otherwise one picture per change, checked a few times a second.
-    if (flies.length || now - dealAt < 1100 || dragging) frame = requestAnimationFrame(tick); else { clearTimeout(poll); poll = window.setTimeout(pollView, 150); }
+    if (flies.length || now - dealAt < 1700 || dragging || boardAnim(now)) frame = requestAnimationFrame(tick); else { clearTimeout(poll); poll = window.setTimeout(pollView, 150); }
   }
-  let poll = 0;
+  let poll = 0, boardLen = 0, boardAt = 0;
+  const boardAnim = (now: number) => { const v = view(), n2 = v?.board.length ?? 0; if (n2 !== boardLen) { boardLen = n2; boardAt = now; } return now - boardAt < 450; };
   const sigOf = (v: View | null, now: number) => (v ? `${v.handNo} ${v.turn} ${v.phase} ${v.street} ${v.pot} ${v.seats.map((x) => x.stack + x.last + x.bet + x.cards.join("")).join()} ${v.wait > 0} ${Math.ceil(v.clock)} ${v.turn >= 0 && v.seats[v.turn]?.bot ? Math.floor(now / 300) % 3 : 0} ${panel}` : "");
   function pollView() { poll = 0; if (sigOf(view(), performance.now()) !== sig) wake(); else if (!over) poll = window.setTimeout(pollView, 150); }
 
@@ -120,40 +128,42 @@ export function start(api: Api): Handle {
   }
   function draw(v: View | null, now: number) {
     c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
-    if (!room) { const gr = c.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.4, H * 0.7); gr.addColorStop(0, "#17674A"); gr.addColorStop(1, "#071A12"); c.fillStyle = gr; c.fillRect(0, 0, W, H); const o = oval(W, H); c.fillStyle = "#3A1E0C"; c.beginPath(); c.ellipse(o.cx, o.cy, o.rx + 16, o.ry + 16, 0, 0, 7); c.fill(); c.fillStyle = "#0E5A3C"; c.beginPath(); c.ellipse(o.cx, o.cy, o.rx, o.ry, 0, 0, 7); c.fill(); }
+    if (ps && v) { const nn = v.seats.length, mineC = myCards(v), win2 = new Set(v.won.map((w, k) => (w > 0 ? k : -1)).filter((k) => k >= 0)), hot2 = new Set(v.best.filter((b) => win2.has(b.seat)).flatMap((b) => b.cards));
+      ps.draw({ n: nn, me: me(), seats: v.seats.map((s, k) => ({ face: face(s.gem, s.bot ? s.style : "You"), folded: s.folded, out: s.out, cards: k === me() ? mineC : s.cards, shown: v.best.some((b) => b.seat === k), bet: s.bet, turn: v.turn === k, win: win2.has(k) && v.won.length > 0, hide: s.out && v.mode === "sng" })), board: v.board, hot: hot2, pot: Math.max(0, v.pot - v.seats.reduce((a, s) => a + s.bet, 0)) * (v.won.length ? 0 : 1), button: v.button, dealAt, felt: "", flies: flies.filter((f) => f.t >= 0).map((f) => ({ from: f.from, to: f.to, k: Math.min(1, f.t / f.dur), amount: f.amount })) }, now); }
+    if (!room && !ps) { const gr = c.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.4, H * 0.7); gr.addColorStop(0, "#17674A"); gr.addColorStop(1, "#071A12"); c.fillStyle = gr; c.fillRect(0, 0, W, H); const o = oval(W, H); c.fillStyle = "#3A1E0C"; c.beginPath(); c.ellipse(o.cx, o.cy, o.rx + 16, o.ry + 16, 0, 0, 7); c.fill(); c.fillStyle = "#0E5A3C"; c.beginPath(); c.ellipse(o.cx, o.cy, o.rx, o.ry, 0, 0, 7); c.fill(); }
     if (!v) return;
     const o = oval(W, H), n = v.seats.length, mine = myCards(v), winners = new Set(v.won.map((w, i) => (w > 0 ? i : -1)).filter((i) => i >= 0)), hot = new Set(v.best.filter((b) => winners.has(b.seat)).flatMap((b) => b.cards));
     c.textAlign = "center"; c.textBaseline = "middle";
     // The dealer, at the head of the table.
-    const [dx, dy] = dealerXY(); c.drawImage(face(7, "dealer", true), dx - av * 1.1, dy - av * 1.1, av * 2.2, av * 2.2);
+    const [dx, dy] = dealerXY(); { const dr = ps ? av * 0.8 : av * 1.1; c.drawImage(face(7, "dealer", true), dx - dr, dy - dr, dr * 2, dr * 2); }
     // Board, pot and side pots.
     const gap = Math.min(cw * 1.12, (o.rx * 1.6) / 5), bx = o.cx - (gap * 5) / 2 + (gap - cw) / 2, by = o.cy - ch * 0.62;
-    for (let k = 0; k < 5; k++) { if (k < v.board.length) card(bx + k * gap, by, v.board[k], true, hot.has(v.board[k])); else { c.strokeStyle = "rgba(255,240,200,.16)"; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + k * gap, by, cw, ch, cw * 0.1); c.stroke(); } }
+    if (!ps) for (let k = 0; k < 5; k++) { if (k < v.board.length) card(bx + k * gap, by, v.board[k], true, hot.has(v.board[k])); else { c.strokeStyle = "rgba(255,240,200,.16)"; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + k * gap, by, cw, ch, cw * 0.1); c.stroke(); } }
     const middle = v.pot - v.seats.reduce((a, s) => a + s.bet, 0);
-    if (middle > 0 && !v.won.length) { const py = o.cy + o.ry * 0.38; drawChip(c, o.cx - 18, py, 9, middle); c.fillStyle = "#fff"; c.font = "800 13px Figtree"; c.textAlign = "left"; c.fillText(`Pot ${money(middle)}`, o.cx - 4, py + 1); c.textAlign = "center"; }
+    if (middle > 0 && !v.won.length) { const [pqx, pqy] = ps ? ps.potScreen() : [o.cx, o.cy + o.ry * 0.38], py = pqy + (ps ? 22 : 0); if (!ps) drawChip(c, pqx - 18, py, 9, middle); c.fillStyle = "#fff"; c.font = "800 13px Figtree"; c.textAlign = "left"; c.textAlign = ps ? "center" : "left"; c.fillText(`Pot ${money(middle)}`, ps ? pqx : pqx - 4, py + 1); c.textAlign = "center"; }
     if (v.pots.length > 1) { c.font = "700 10px Figtree"; c.fillStyle = "rgba(255,240,200,.85)"; c.fillText(v.pots.map((p, k) => `${k ? `Side ${k}` : "Main"} ${money(p.amount)}`).join("  ·  "), o.cx, by + ch + 12); }
     // Seats.
     v.seats.forEach((s, i) => {
       if (s.out && v.mode === "sng") return; const [x, y] = seatXY(i, n), turn = v.turn === i, isMe = i === me(), folded = s.folded || s.out;
-      if (turn) { c.strokeStyle = "#FFD34D"; c.lineWidth = 4; c.shadowColor = "#FFD34D"; c.shadowBlur = 14; c.beginPath(); c.arc(x, y, av + 3, 0, 7); c.stroke(); c.shadowBlur = 0; if (v.clock >= 0) { c.strokeStyle = v.clock < 6 ? "#FF6B6B" : "#7CF29C"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, av + 7, -Math.PI / 2, -Math.PI / 2 + (v.clock / 25) * Math.PI * 2); c.stroke(); } }
-      c.globalAlpha = folded ? 0.45 : 1; c.drawImage(face(s.gem, s.bot ? s.style : "You"), x - av, y - av, av * 2, av * 2); c.globalAlpha = 1;
-      if (winners.has(i) && v.won.length) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, av + 2, 0, 7); c.stroke(); }
+      if (!ps) { if (turn) { c.strokeStyle = "#FFD34D"; c.lineWidth = 4; c.shadowColor = "#FFD34D"; c.shadowBlur = 14; c.beginPath(); c.arc(x, y, av + 3, 0, 7); c.stroke(); c.shadowBlur = 0; if (v.clock >= 0) { c.strokeStyle = v.clock < 6 ? "#FF6B6B" : "#7CF29C"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, av + 7, -Math.PI / 2, -Math.PI / 2 + (v.clock / 25) * Math.PI * 2); c.stroke(); } } }
+      if (!ps) { c.globalAlpha = folded ? 0.45 : 1; c.drawImage(face(s.gem, s.bot ? s.style : "You"), x - av, y - av, av * 2, av * 2); c.globalAlpha = 1; }
+      if (!ps) { if (winners.has(i) && v.won.length) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, av + 2, 0, 7); c.stroke(); } }
       // Name and stack.
       const ny = y + av + 11; c.fillStyle = "rgba(0,0,0,.72)"; c.beginPath(); c.roundRect(x - 38, ny - 9, 76, 26, 7); c.fill();
       c.fillStyle = folded ? "#9AA4B0" : "#fff"; c.font = "700 10.5px Figtree"; c.fillText(s.name.slice(0, 11), x, ny - 1); c.fillStyle = s.allIn ? "#FF9AA8" : "#FFE27A"; c.font = "800 11px Figtree"; c.fillText(s.allIn ? "ALL IN" : s.out ? (v.mode === "cash" && isMe ? "Out of chips" : "Out") : money(s.stack), x, ny + 10);
       // Hole cards: small and face down for the others, unless shown.
-      if (!isMe && s.cards.length) { const shownCards = v.best.some((b) => b.seat === i); s.cards.forEach((q, k) => { const sx = x + (x > W / 2 ? -av * 0.55 - cw * 0.75 : av * 0.35) + k * cw * (s.cards.length > 2 ? 0.2 : 0.3), sy = y - av * 0.75; const late = (now - dealAt) / 1000 < 0.3 + k * 0.1 + i * 0.05; if (late) return; c.save(); c.translate(sx, sy); c.rotate(0.12 + k * 0.08); c.scale(0.6, 0.6); card(0, 0, shownCards ? q : -1, true, shownCards && hot.has(q)); c.restore(); }); }
+      if (!ps) { if (!isMe && s.cards.length) { const shownCards = v.best.some((b) => b.seat === i); s.cards.forEach((q, k) => { const sx = x + (x > W / 2 ? -av * 0.55 - cw * 0.75 : av * 0.35) + k * cw * (s.cards.length > 2 ? 0.2 : 0.3), sy = y - av * 0.75; const late = (now - dealAt) / 1000 < 0.3 + k * 0.1 + i * 0.05; if (late) return; c.save(); c.translate(sx, sy); c.rotate(0.12 + k * 0.08); c.scale(0.6, 0.6); card(0, 0, shownCards ? q : -1, true, shownCards && hot.has(q)); c.restore(); }); } }
       // Bets in front of the seat, the dealer button, and the last move.
-      if (s.bet > 0) { const [px, py] = toward(x, y, 0.42); drawChip(c, px, py, 8, s.bet); c.fillStyle = "#fff"; c.font = "700 10px Figtree"; c.fillText(money(s.bet), px, py + 15); }
-      if (v.button === i) { const [px, py] = toward(x, y, 0.25); c.fillStyle = "#F4F1EA"; c.beginPath(); c.arc(px + av * 0.9, py, 8, 0, 7); c.fill(); c.fillStyle = "#222"; c.font = "900 9px Figtree"; c.fillText("D", px + av * 0.9, py + 1); }
+      if (s.bet > 0) { const [px, py] = betXY(i, n); if (!ps) drawChip(c, px, py, 8, s.bet); c.fillStyle = "#fff"; c.font = "700 10px Figtree"; c.fillText(money(s.bet), px, py + (ps ? 18 : 15)); }
+      if (!ps) { if (v.button === i) { const [px, py] = toward(x, y, 0.25); c.fillStyle = "#F4F1EA"; c.beginPath(); c.arc(px + av * 0.9, py, 8, 0, 7); c.fill(); c.fillStyle = "#222"; c.font = "900 9px Figtree"; c.fillText("D", px + av * 0.9, py + 1); } }
       const said = turn && s.bot ? ["·", "··", "···"][Math.floor(now / 300) % 3] : s.last;
       if (said) { c.font = "800 10px Figtree"; const tw = c.measureText(said).width + 12; c.fillStyle = said === "Fold" ? "rgba(100,40,50,.92)" : /Raise|Bet|All/.test(said) ? "rgba(170,90,10,.95)" : "rgba(30,70,130,.92)"; c.beginPath(); c.roundRect(x - tw / 2, y - av - 20, tw, 16, 8); c.fill(); c.fillStyle = "#fff"; c.fillText(said, x, y - av - 12); }
       if (v.won[i] > 0) { c.fillStyle = "#7CF29C"; c.font = "900 13px Figtree"; c.fillText(`+${money(v.won[i])}`, x, y - av - 34); const b = v.best.find((q) => q.seat === i); if (b) { c.font = "700 10px Figtree"; c.fillText(b.name, x, y - av - 48); } }
     });
     // My cards, big, with what they make and how often they win from here.
     if (mine.length && !v.seats[me()].out) { const [mx, my] = seatXY(me(), n), k2 = mine.length, step = bw * (k2 > 2 ? 0.5 : 0.72), x0 = mx - (step * (k2 - 1) + bw) / 2, y0 = my - av - 22 - bh; mine.forEach((q, k) => card(x0 + k * step, y0, q, false, hot.has(q), v.seats[me()].folded));
-      const st = strength(v); if (st && v.phase === "act") { const sx = mx - av - 74, sy = my - 2; c.fillStyle = "rgba(0,0,0,.6)"; c.beginPath(); c.roundRect(sx, sy - 16, 64, 34, 8); c.fill(); c.fillStyle = "#fff"; c.font = "800 12px Figtree"; c.fillText(`${Math.round(st.eq * 100)}%`, sx + 32, sy - 4); c.fillStyle = st.eq > 0.5 ? "#7CF29C" : st.eq > 0.25 ? "#FFE27A" : "#FF9AA8"; c.fillRect(sx + 6, sy + 5, 52 * st.eq, 4); c.font = "600 8.5px Figtree"; c.fillStyle = "#D8E0E8"; c.fillText(st.name || "to win", sx + 32, sy + 14); } }
-    for (const f of flies) { const k = Math.max(0, Math.min(1, f.t / f.dur)), e = 1 - (1 - k) ** 2; if (f.t >= 0) drawChip(c, f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e, 8, f.amount); }
+      const st = strength(v); if (st && v.phase === "act") { const sx = ps ? mx - 32 : mx - av - 74, sy = ps ? my + av + 52 : my - 2; c.fillStyle = "rgba(0,0,0,.6)"; c.beginPath(); c.roundRect(sx, sy - 16, 64, 34, 8); c.fill(); c.fillStyle = "#fff"; c.font = "800 12px Figtree"; c.fillText(`${Math.round(st.eq * 100)}%`, sx + 32, sy - 4); c.fillStyle = st.eq > 0.5 ? "#7CF29C" : st.eq > 0.25 ? "#FFE27A" : "#FF9AA8"; c.fillRect(sx + 6, sy + 5, 52 * st.eq, 4); c.font = "600 8.5px Figtree"; c.fillStyle = "#D8E0E8"; c.fillText(st.name || "to win", sx + 32, sy + 14); } }
+    if (!ps) for (const f of flies) { const k = Math.max(0, Math.min(1, f.t / f.dur)), e = 1 - (1 - k) ** 2; if (f.t >= 0) drawChip(c, f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e, 8, f.amount); }
     // Top line: hand, blinds and the panels.
     c.textAlign = "left"; c.fillStyle = "rgba(255,255,255,.85)"; c.font = "700 11px Figtree"; c.fillText(`Hand ${v.handNo} · Blinds ${money(v.blinds[0])}/${money(v.blinds[1])}${v.ante ? ` · Ante ${v.ante}` : ""}${v.mode === "sng" ? ` · Level ${v.level + 1}` : ""}`, 8, 12);
     if (v.mode === "sng") { const left = v.seats.filter((s) => !s.out).length; c.fillText(`${left} of ${n} left`, 8, 27); }
@@ -238,7 +248,7 @@ export function start(api: Api): Handle {
   if (lob) void lob.result.then(begin); else begin(practice(kind.seats, Math.floor(api.random() * 2 ** 31)));
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(poll); clearTimeout(timer); match?.stop(); lob?.destroy(); room?.destroy(); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(poll); clearTimeout(timer); match?.stop(); lob?.destroy(); room?.destroy(); ps?.destroy(); canvas.remove(); },
     resize: layout, relook: () => { faces.clear(); layout(); },
     demo(): Gesture | null {
       if (!match) return lob?.demo() ?? null; const v = view(); if (!v || over) return null;

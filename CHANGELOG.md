@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3 (all games)
+
+Poker in real 3D.
+- The table is now a 3D scene seen from your chair: an oval of felt with a padded leather rail and a polished wooden body on a patterned carpet under a warm lamp. On a phone it runs lengthwise, as poker apps lay it out.
+- Real cards fly from the dealer's shoe round the table and turn over on the board; chips are real stacks by value that slide into the pot and out to the winner; a dealer button puck moves round; a glowing ring shows whose turn it is.
+- Your own cards, names, stacks and buttons stay sharp on top. The table draws only when something changes, so it's light on the battery.
+
 ## 1.3.2 (all games)
 
 Poker, rebuilt.
