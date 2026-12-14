@@ -3,6 +3,7 @@ import { STEP, stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import * as r from "./rules";
+import { type Box3, TowerScene } from "./scene";
 
 const W = 13, H = 20, TALL = 0.95, HUES = [0, 3, 6, 1, 7, 5, 2, 4];
 interface Bit extends r.Slab { y: number; vy: number; hue: number; turn: number }
@@ -17,6 +18,7 @@ export function start(api: Api): Handle {
   /** Ground and height to the picture, seen from a corner. */
   const at = (x: number, y: number, z: number): [number, number] => [W / 2 + (x - z) * 0.8, H * 0.6 + (x + z) * 0.4 - (y - lift) * TALL];
 
+  let sc: TowerScene | null = null;
   const st = stage(api, {
     width: W, height: H,
     step(dt) {
@@ -34,15 +36,25 @@ export function start(api: Api): Handle {
         f(mix(tint(n, 1), tint(n, 0), 0.6), at(x1, y + h, z1), at(x1, y + h, z0), at(x1, y, z0), at(x1, y, z1));
         f(mix(tint(n, 2), "#ffffff", shine * 0.7), at(x0, y + h, z0), at(x1, y + h, z0), at(x1, y + h, z1), at(x0, y + h, z1));
       };
-      // A column that fades into the background holds the lowest slab up.
       const low = s.slabs[0];
+      if (sc) {
+        // The same boxes, as solid crystal. The stage keeps the rings and words on top.
+        const list: Box3[] = [], put = (a: r.Slab, y: number, h: number, n: number, o: Partial<Box3> = {}) => list.push({ ...a, y, h, colour: tint(n, 1), ...o });
+        for (let i = 12; i > 0; i--) list.push({ ...low, y: floor - i, h: 1, colour: mix(tint(Math.max(0, floor - i), 1), S.bottom, i / 12) });
+        s.slabs.forEach((a, i) => { const last = i === s.slabs.length - 1; put(a, floor + i - 1, last ? 1 - squash * 0.25 : 1, floor + i, { shine: last ? glow : 0 }); });
+        if (!over) put(moving(), s.score + (api.look.calm ? 0 : 0.12), 1, s.score + 1);
+        for (const b of bits) put(b, b.y, 1, b.hue, { alpha: Math.max(0.15, 1 - b.turn * 0.6), spin: b.turn });
+        sc.draw(st, [W / 2, H * 0.6], api.width, api.height, lift, list);
+      } else {
+      // A column that fades into the background holds the lowest slab up.
       for (let i = 12; i > 0; i--) { c.globalAlpha = Math.max(0, 1 - i / 12); box(low, floor - i, 1, Math.max(0, floor - i)); } c.globalAlpha = 1;
       for (const b of bits) if (b.y < s.score) { c.globalAlpha = Math.max(0, 1 - b.turn * 0.9); box(b, b.y, 1, b.hue); } c.globalAlpha = 1;
       s.slabs.forEach((a, i) => { const last = i === s.slabs.length - 1; box(a, floor + i - 1, last ? 1 - squash * 0.25 : 1, floor + i, last ? glow : 0); });
+      }
       for (const q of rings) { q.t += dt * 2.2; const k = 1 + q.t * 0.35, w = (q.a.w / 2) * k + q.t * 0.4, d = (q.a.d / 2) * k + q.t * 0.4; c.globalAlpha = Math.max(0, 1 - q.t); c.strokeStyle = S.light ? tint(s.score, 1) : "#fff"; c.lineWidth = 0.14; c.beginPath(); for (const [x, z] of [[-w, -d], [w, -d], [w, d], [-w, d]]) c.lineTo(...at(q.a.x + x, q.y, q.a.z + z)); c.closePath(); c.stroke(); }
       rings = rings.filter((q) => q.t < 1); c.globalAlpha = 1;
-      if (!over) box(moving(), s.score + (api.look.calm ? 0 : 0.12), 1, s.score + 1);
-      for (const b of bits) if (b.y >= s.score) box(b, b.y, 1, b.hue);
+      if (!sc) { if (!over) box(moving(), s.score + (api.look.calm ? 0 : 0.12), 1, s.score + 1);
+      for (const b of bits) if (b.y >= s.score) box(b, b.y, 1, b.hue); }
       c.fillStyle = S.text; c.textAlign = "center"; c.font = "700 2.1px Figtree"; c.fillText(`${s.score}`, W / 2, 2.6);
       if (ready && !over) { c.font = "600 0.8px Figtree"; c.fillStyle = S.soft; c.fillText(s.score ? "Tap to carry on" : "Tap to start", W / 2, H - 0.9); }
     },
@@ -50,6 +62,7 @@ export function start(api: Api): Handle {
     paused() { if (!over) { ready = true; if (s.score) api.save(s); } },
   });
 
+  sc = TowerScene.make(api.host, st.canvas); st.wake();
   function tap() {
     if (over || api.paused) return;
     st.wake();
@@ -75,7 +88,7 @@ export function start(api: Api): Handle {
   if (s.score) api.score(s.score);
 
   return {
-    destroy() { clearTimeout(timer); removeEventListener("keydown", key); st.destroy(); }, resize: st.resize, relook: st.wake,
+    destroy() { clearTimeout(timer); removeEventListener("keydown", key); sc?.destroy(); st.destroy(); }, resize: st.resize, relook: st.wake,
     pilot: () => (!over && (ready || Math.abs(r.offset(s)) < r.speed(s) / 50) ? [api.width / 2, api.height * 0.7] : null),
     demo(): Gesture | null {
       const spot: Gesture = [[api.width / 2, api.height * 0.7]];

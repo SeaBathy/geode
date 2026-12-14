@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (all games)
+
+Part twelve of the big overhaul.
+- Crystal Tower in 3D: glossy crystal floors seen from a corner, lit from above so each floor shades the one below, with the cut-off pieces tumbling away as they fall.
+
 ## 1.2.9 (all games)
 
 Part eleven of the big overhaul: effects and sounds for the match, sort and word shelves.
