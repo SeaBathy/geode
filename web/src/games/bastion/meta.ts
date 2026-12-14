@@ -6,7 +6,8 @@ export const meta: Meta = {
   how: [
     "Bubbles float along the road. Drag a tower from the shop to the grass beside it, then start the round.",
     "Each pop peels off a layer, and bigger bubbles split into smaller ones. Every pop earns gold.",
-    "Tap a tower to upgrade it. Each has two paths of three: one may go to the top, the other only one step.",
+    "Tap a tower to upgrade it. Each has two paths of four: one may go all the way, the other only two steps.",
+    "Twelve towers: Shard, Spire, Mortar, Frost, Lance, Honey, Storm and Mine, plus the Glaive (curving blades that come back), the Shadow Seeker (hunting stars that see hidden bubbles), the Crystal Beacon (helps every tower in its glow) and the Nova Sentinel (a storm of light).",
     "Iron bubbles shrug off shards, and dotted ones are hidden: only some towers can see them. The line under the field says what comes next.",
     "Hold Start for rounds that start by themselves. Your game is saved at the start of every round.",
   ],

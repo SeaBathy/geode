@@ -46,45 +46,70 @@ export function nearPath(c: Course, x: number, y: number) {
 // ---- towers -----------------------------------------------------------------------------------
 
 /** sharp can't hurt iron; frost can't hold it. */
-export type Kind = "sharp" | "blast" | "frost" | "honey" | "shock" | "lance" | "mine";
+export type Kind = "sharp" | "blast" | "frost" | "honey" | "shock" | "lance" | "mine" | "glaive" | "beacon";
 export interface Stats {
   range: number; rate: number; dmg: number; pierce: number; count: number; speed: number; life: number;
   /** Splash radius, freeze time, slow share and time, melt per second, chain length, gems at the end of a round. */
   splash: number; freeze: number; slow: number; slowT: number; melt: number; chain: number; income: number; interest: number;
   camo: boolean; iron: boolean; stun: number; ring: boolean; all: boolean; brittle: boolean;
+  /** Glaives curve back (turn per second); seeker stars steer to their target. */
+  spin: number; home: boolean;
+  /** A beacon's help to every tower in its glow: reach, speed, sight, iron, damage and pierce. */
+  aRange: number; aRate: number; aCamo: boolean; aIron: boolean; aDmg: number; aPierce: number;
 }
 export interface Step { name: string; cost: number; text: string; f(s: Stats): void }
 export interface Design { id: string; name: string; short: string; cost: number; kind: Kind; base: Partial<Stats>; paths: [Step[], Step[]]; gem: number; text: string }
 const up = (name: string, cost: number, text: string, f: (s: Stats) => void): Step => ({ name, cost, text, f });
 export const DESIGNS: Design[] = [
   { id: "dart", short: "Shard", name: "Shardling", cost: 200, kind: "sharp", gem: 1, text: "Throws one shard", base: { range: 2.6, rate: 0.9, dmg: 1, pierce: 2, count: 1, speed: 13, life: 0.5 },
-    paths: [[up("Keen shards", 140, "Each goes through 2 more", (s) => (s.pierce += 2)), up("Long arm", 200, "Throws further", (s) => (s.range += 0.8)), up("Triple throw", 560, "Three shards at once", (s) => { s.count = 3; s.pierce += 1; })],
-      [up("Quick hands", 120, "Throws faster", (s) => (s.rate *= 0.75)), up("Hawk eye", 180, "Sees hidden bubbles", (s) => { s.camo = true; s.range += 0.4; }), up("Crystal spear", 820, "Hits twice as hard, even iron", (s) => { s.dmg = 2; s.pierce += 3; s.iron = true; s.rate *= 0.8; })]] },
+    paths: [[up("Keen shards", 140, "Each goes through 2 more", (s) => (s.pierce += 2)), up("Long arm", 200, "Throws further", (s) => (s.range += 0.8)), up("Triple throw", 560, "Three shards at once", (s) => { s.count = 3; s.pierce += 1; }), up("Shard storm", 3200, "Five shards, much faster", (s) => { s.count = 5; s.pierce += 4; s.rate *= 0.55; })],
+      [up("Quick hands", 120, "Throws faster", (s) => (s.rate *= 0.75)), up("Hawk eye", 180, "Sees hidden bubbles", (s) => { s.camo = true; s.range += 0.4; }), up("Crystal spear", 820, "Hits twice as hard, even iron", (s) => { s.dmg = 2; s.pierce += 3; s.iron = true; s.rate *= 0.8; }), up("Diamond javelin", 4200, "Five damage, sees everything", (s) => { s.dmg = 5; s.pierce += 8; s.camo = true; })]] },
   { id: "spire", short: "Spire", name: "Burst Spire", cost: 300, kind: "sharp", gem: 4, text: "Shards in every direction", base: { range: 1.55, rate: 1.2, dmg: 1, pierce: 1, count: 8, speed: 9, life: 0.2 },
-    paths: [[up("Ten points", 200, "Ten shards", (s) => (s.count = 10)), up("Blades", 320, "Each goes through 3", (s) => (s.pierce = 3)), up("Ring of fire", 1500, "Burns everything near it, even iron", (s) => { s.ring = true; s.iron = true; s.rate = 0.55; s.range += 0.4; })],
-      [up("Wound up", 150, "Faster", (s) => (s.rate *= 0.75)), up("Wound tight", 320, "Faster still", (s) => (s.rate *= 0.7)), up("Hurricane", 1300, "A storm of shards", (s) => { s.rate *= 0.4; s.range += 0.3; })]] },
+    paths: [[up("Ten points", 200, "Ten shards", (s) => (s.count = 10)), up("Blades", 320, "Each goes through 3", (s) => (s.pierce = 3)), up("Ring of fire", 1500, "Burns everything near it, even iron", (s) => { s.ring = true; s.iron = true; s.rate = 0.55; s.range += 0.4; }), up("Sun crown", 5200, "A blazing ring, three damage", (s) => { s.ring = true; s.iron = true; s.dmg = 3; s.rate = 0.35; s.range += 0.5; })],
+      [up("Wound up", 150, "Faster", (s) => (s.rate *= 0.75)), up("Wound tight", 320, "Faster still", (s) => (s.rate *= 0.7)), up("Hurricane", 1300, "A storm of shards", (s) => { s.rate *= 0.4; s.range += 0.3; }), up("Maelstrom", 3800, "Sixteen shards, twice as often", (s) => { s.count = 16; s.rate *= 0.5; s.pierce += 2; })]] },
   { id: "mortar", short: "Mortar", name: "Geode Mortar", cost: 520, kind: "blast", gem: 6, text: "Blasts groups, cracks iron", base: { range: 2.8, rate: 1.45, dmg: 1, pierce: 14, count: 1, speed: 8, life: 1, splash: 0.8, iron: true },
-    paths: [[up("Bigger bang", 300, "Wider blast", (s) => (s.splash = 1.1)), up("Heavy charge", 520, "Hits twice as hard", (s) => { s.dmg = 2; s.pierce += 8; }), up("Cluster", 1500, "Every blast scatters six more", (s) => { s.count = 7; s.pierce += 10; })],
-      [up("Long tube", 220, "Fires further", (s) => (s.range += 0.8)), up("Fast loader", 380, "Fires faster", (s) => (s.rate *= 0.72)), up("Stunner", 900, "Stuns what it hits", (s) => { s.stun = 0.9; s.rate *= 0.85; })]] },
+    paths: [[up("Bigger bang", 300, "Wider blast", (s) => (s.splash = 1.1)), up("Heavy charge", 520, "Hits twice as hard", (s) => { s.dmg = 2; s.pierce += 8; }), up("Cluster", 1500, "Every blast scatters six more", (s) => { s.count = 7; s.pierce += 10; }), up("Earthshaker", 5500, "Huge blasts, five damage", (s) => { s.splash = 1.6; s.dmg = 5; s.pierce += 25; })],
+      [up("Long tube", 220, "Fires further", (s) => (s.range += 0.8)), up("Fast loader", 380, "Fires faster", (s) => (s.rate *= 0.72)), up("Stunner", 900, "Stuns what it hits", (s) => { s.stun = 0.9; s.rate *= 0.85; }), up("Shockwave", 3600, "Long stuns, fires fast", (s) => { s.stun = 2; s.rate *= 0.65; s.range += 0.6; })]] },
   { id: "frost", short: "Frost", name: "Frost Prism", cost: 320, kind: "frost", gem: 7, text: "Freezes everything near it", base: { range: 1.45, rate: 2.2, freeze: 1, pierce: 40 },
-    paths: [[up("Deep cold", 200, "Freezes for longer", (s) => (s.freeze = 1.6)), up("Shatter", 360, "Frozen bubbles crack", (s) => (s.dmg = 1)), up("Glacier", 1100, "Huge reach, long freeze", (s) => { s.range += 0.9; s.freeze = 2.2; s.pierce = 100; })],
-      [up("Chill", 150, "Slows them after the thaw", (s) => { s.slow = 0.45; s.slowT = 2; }), up("Brittle", 420, "Frozen bubbles take one more", (s) => (s.brittle = true)), up("Absolute zero", 1300, "Freezes iron and hidden ones too", (s) => { s.iron = true; s.camo = true; s.rate *= 0.7; })]] },
+    paths: [[up("Deep cold", 200, "Freezes for longer", (s) => (s.freeze = 1.6)), up("Shatter", 360, "Frozen bubbles crack", (s) => (s.dmg = 1)), up("Glacier", 1100, "Huge reach, long freeze", (s) => { s.range += 0.9; s.freeze = 2.2; s.pierce = 100; }), up("Ice age", 4200, "Freezes the whole field and cracks two layers", (s) => { s.range += 1.6; s.freeze = 3; s.dmg = 2; s.pierce = 200; })],
+      [up("Chill", 150, "Slows them after the thaw", (s) => { s.slow = 0.45; s.slowT = 2; }), up("Brittle", 420, "Frozen bubbles take one more", (s) => (s.brittle = true)), up("Absolute zero", 1300, "Freezes iron and hidden ones too", (s) => { s.iron = true; s.camo = true; s.rate *= 0.7; }), up("Permafrost", 3300, "Pulses fast and cracks a layer", (s) => { s.dmg = Math.max(s.dmg, 1); s.rate *= 0.5; s.slow = 0.6; s.slowT = 4; })]] },
   { id: "lance", short: "Lance", name: "Star Lance", cost: 360, kind: "lance", gem: 2, text: "Hits anything, anywhere", base: { range: 30, rate: 1.6, dmg: 2, pierce: 1, iron: true },
-    paths: [[up("Full weight", 350, "4 damage", (s) => (s.dmg = 4)), up("Deadly aim", 950, "7 damage", (s) => (s.dmg = 7)), up("Shell breaker", 2600, "18 damage", (s) => (s.dmg = 18))],
-      [up("Night sight", 260, "Sees hidden bubbles", (s) => (s.camo = true)), up("Fast bolt", 480, "Fires faster", (s) => (s.rate *= 0.6)), up("Repeater", 2300, "Fires very fast", (s) => (s.rate *= 0.4))]] },
+    paths: [[up("Full weight", 350, "4 damage", (s) => (s.dmg = 4)), up("Deadly aim", 950, "7 damage", (s) => (s.dmg = 7)), up("Shell breaker", 2600, "18 damage", (s) => (s.dmg = 18)), up("Blimp breaker", 6000, "45 damage", (s) => (s.dmg = 45))],
+      [up("Night sight", 260, "Sees hidden bubbles", (s) => (s.camo = true)), up("Fast bolt", 480, "Fires faster", (s) => (s.rate *= 0.6)), up("Repeater", 2300, "Fires very fast", (s) => (s.rate *= 0.4)), up("Gatling lance", 5200, "A stream of bolts", (s) => { s.rate *= 0.35; s.dmg += 2; })]] },
   { id: "honey", short: "Honey", name: "Honey Gem", cost: 260, kind: "honey", gem: 3, text: "Slows them down", base: { range: 2.3, rate: 1.05, pierce: 1, count: 1, speed: 10, life: 0.6, slow: 0.5, slowT: 6 },
-    paths: [[up("Sour honey", 260, "Melts a layer every second", (s) => (s.melt = 1)), up("Acid honey", 620, "Melts three a second", (s) => (s.melt = 3)), up("Dissolve", 2000, "Melts even blimps fast", (s) => (s.melt = 9))],
-      [up("Splatter", 220, "Hits three at once", (s) => (s.pierce = 3)), up("Thick honey", 360, "Slows them more", (s) => (s.slow = 0.7)), up("Flood", 1100, "Covers everything in reach", (s) => { s.all = true; s.rate *= 0.8; })]] },
+    paths: [[up("Sour honey", 260, "Melts a layer every second", (s) => (s.melt = 1)), up("Acid honey", 620, "Melts three a second", (s) => (s.melt = 3)), up("Dissolve", 2000, "Melts even blimps fast", (s) => (s.melt = 9)), up("Meltdown", 4800, "Melts twenty layers a second", (s) => (s.melt = 20))],
+      [up("Splatter", 220, "Hits three at once", (s) => (s.pierce = 3)), up("Thick honey", 360, "Slows them more", (s) => (s.slow = 0.7)), up("Flood", 1100, "Covers everything in reach", (s) => { s.all = true; s.rate *= 0.8; }), up("Tar sea", 3500, "Nearly stops them, much wider", (s) => { s.all = true; s.slow = 0.85; s.range += 1.2; })]] },
   { id: "storm", short: "Storm", name: "Storm Crystal", cost: 650, kind: "shock", gem: 0, text: "Lightning jumps between bubbles, even iron", base: { range: 2.3, rate: 1.3, dmg: 1, chain: 4, iron: true },
-    paths: [[up("Longer arcs", 600, "Jumps to 7", (s) => (s.chain = 7)), up("Hard strike", 1100, "2 damage", (s) => (s.dmg = 2)), up("Tempest", 3000, "Jumps to 14, 3 damage", (s) => { s.chain = 14; s.dmg = 3; })],
-      [up("Charged", 450, "Strikes faster", (s) => (s.rate *= 0.65)), up("Static sense", 300, "Sees hidden bubbles", (s) => (s.camo = true)), up("Thunderhead", 2600, "Strikes very fast", (s) => (s.rate *= 0.4))]] },
+    paths: [[up("Longer arcs", 600, "Jumps to 7", (s) => (s.chain = 7)), up("Hard strike", 1100, "2 damage", (s) => (s.dmg = 2)), up("Tempest", 3000, "Jumps to 14, 3 damage", (s) => { s.chain = 14; s.dmg = 3; }), up("Sky fury", 7000, "Jumps to 24, 6 damage", (s) => { s.chain = 24; s.dmg = 6; })],
+      [up("Charged", 450, "Strikes faster", (s) => (s.rate *= 0.65)), up("Static sense", 300, "Sees hidden bubbles", (s) => (s.camo = true)), up("Thunderhead", 2600, "Strikes very fast", (s) => (s.rate *= 0.4)), up("Supercell", 5800, "Even faster, longer reach", (s) => { s.rate *= 0.45; s.range += 0.8; })]] },
   { id: "mine", short: "Mine", name: "Gem Mine", cost: 900, kind: "mine", gem: 5, text: "Gold at the end of every round", base: { income: 90 },
-    paths: [[up("Deeper seam", 500, "140 a round", (s) => (s.income = 140)), up("Rich vein", 950, "220 a round", (s) => (s.income = 220)), up("Mother lode", 2300, "380 a round", (s) => (s.income = 380))],
-      [up("Savings", 400, "Plus 2% of your gold", (s) => (s.interest = 0.02)), up("Bank", 900, "Plus 4% of your gold", (s) => (s.interest = 0.04)), up("Vault", 2400, "Plus 6%, and a life a round", (s) => (s.interest = 0.06))]] },
+    paths: [[up("Deeper seam", 500, "140 a round", (s) => (s.income = 140)), up("Rich vein", 950, "220 a round", (s) => (s.income = 220)), up("Mother lode", 2300, "380 a round", (s) => (s.income = 380)), up("Crystal empire", 5500, "700 a round", (s) => (s.income = 700))],
+      [up("Savings", 400, "Plus 2% of your gold", (s) => (s.interest = 0.02)), up("Bank", 900, "Plus 4% of your gold", (s) => (s.interest = 0.04)), up("Vault", 2400, "Plus 6%, and a life a round", (s) => (s.interest = 0.06)), up("Treasury", 5000, "Plus 10%, and a life a round", (s) => (s.interest = 0.1))]] },
+  { id: "glaive", short: "Glaive", name: "Glaive Thrower", cost: 380, kind: "glaive", gem: 5, text: "Curving blades that come back", base: { range: 2.7, rate: 1.05, dmg: 1, pierce: 6, count: 1, speed: 7, life: 1.15, spin: 3.4 },
+    paths: [[up("Sharp edges", 180, "Each cuts 4 more", (s) => (s.pierce += 4)), up("Twin glaives", 420, "Two at once", (s) => (s.count = 2)), up("Red-hot", 950, "Two damage, cuts iron", (s) => { s.dmg = 2; s.iron = true; }), up("Glaive lord", 4800, "Four burning glaives, faster", (s) => { s.count = 4; s.pierce += 10; s.rate *= 0.6; })],
+      [up("Long throw", 160, "Flies further", (s) => { s.range += 0.6; s.life += 0.3; }), up("Swift return", 300, "Throws faster", (s) => (s.rate *= 0.75)), up("Ricochet", 750, "Cuts eight more, sees hidden", (s) => { s.pierce += 8; s.camo = true; }), up("Moon blades", 3600, "Three damage, very fast", (s) => { s.dmg = 3; s.rate *= 0.55; })]] },
+  { id: "seeker", short: "Seeker", name: "Shadow Seeker", cost: 450, kind: "sharp", gem: 3, text: "Stars that hunt, and it sees hidden bubbles", base: { range: 2.5, rate: 0.6, dmg: 1, pierce: 2, count: 1, speed: 11, life: 0.9, camo: true, home: true },
+    paths: [[up("Twin stars", 300, "Two at a time", (s) => (s.count = 2)), up("Sharp stars", 500, "Each goes through 3 more", (s) => (s.pierce += 3)), up("Flash powder", 1500, "Stars stun what they hit", (s) => (s.stun = 0.5)), up("Grandmaster", 5000, "Six stars, faster, 2 damage", (s) => { s.count = 6; s.rate *= 0.5; s.dmg = 2; })],
+      [up("Quick throw", 250, "Throws faster", (s) => (s.rate *= 0.7)), up("Deadly", 600, "Two damage, even iron", (s) => { s.dmg = 2; s.iron = true; }), up("Fourfold", 1400, "Four stars", (s) => (s.count = 4)), up("Shadow lord", 4500, "Four damage, very fast", (s) => { s.dmg = 4; s.rate *= 0.4; })]] },
+  { id: "beacon", short: "Beacon", name: "Crystal Beacon", cost: 900, kind: "beacon", gem: 7, text: "Helps every tower in its glow reach further", base: { range: 2.2, aRange: 0.1 },
+    paths: [[up("Wide glow", 400, "A bigger glow", (s) => (s.range += 0.8)), up("Swift light", 1200, "Towers in the glow fire faster", (s) => (s.aRate = 0.85)), up("True sight", 1500, "Towers in the glow see hidden bubbles", (s) => (s.aCamo = true)), up("Radiant", 5000, "Towers in the glow hit harder", (s) => { s.aDmg = 1; s.aRate = 0.75; })],
+      [up("Gold glow", 600, "40 gold a round", (s) => (s.income = 40)), up("Iron light", 1200, "Towers in the glow cut iron", (s) => (s.aIron = true)), up("Brilliance", 1600, "Everything pierces one more", (s) => (s.aPierce = 1)), up("Sanctum", 4000, "Much faster, further", (s) => { s.aRate = 0.7; s.aRange = 0.25; })]] },
+  { id: "nova", short: "Nova", name: "Nova Sentinel", cost: 2600, kind: "sharp", gem: 4, text: "A storm of light, very fast", base: { range: 3.4, rate: 0.09, dmg: 1, pierce: 1, count: 1, speed: 18, life: 0.35 },
+    paths: [[up("Laser", 2500, "Two damage, goes through 2", (s) => { s.dmg = 2; s.pierce = 2; }), up("Plasma", 4500, "Three damage, cuts iron", (s) => { s.dmg = 3; s.pierce = 3; s.iron = true; }), up("Sun beam", 9000, "Five damage through eight", (s) => { s.dmg = 5; s.pierce = 8; }), up("Star god", 40000, "Twelve damage, three beams", (s) => { s.dmg = 12; s.pierce = 20; s.count = 3; })],
+      [up("Night vision", 1200, "Sees hidden bubbles", (s) => (s.camo = true)), up("Long reach", 1500, "Reaches further", (s) => (s.range += 1)), up("Overdrive", 6000, "Fires faster", (s) => (s.rate *= 0.6)), up("Twin core", 20000, "Two at once, faster", (s) => { s.count = 2; s.rate *= 0.7; })]] },
 ];
-const BLANK: Stats = { range: 0, rate: 1, dmg: 0, pierce: 1, count: 1, speed: 10, life: 1, splash: 0, freeze: 0, slow: 0, slowT: 0, melt: 0, chain: 0, income: 0, interest: 0, camo: false, iron: false, stun: 0, ring: false, all: false, brittle: false };
-/** One path may go to the top, the other only one step. */
-export const canUp = (lv: [number, number], p: number) => lv[p] < 3 && (lv[p] < 1 || lv[1 - p] <= 1) && !(lv[p] >= 1 && lv[1 - p] >= 2);
+const BLANK: Stats = { range: 0, rate: 1, dmg: 0, pierce: 1, count: 1, speed: 10, life: 1, splash: 0, freeze: 0, slow: 0, slowT: 0, melt: 0, chain: 0, income: 0, interest: 0, camo: false, iron: false, stun: 0, ring: false, all: false, brittle: false, spin: 0, home: false, aRange: 0, aRate: 1, aCamo: false, aIron: false, aDmg: 0, aPierce: 0 };
+export const TOP = 4;
+/** One path may go all the way to the fourth step, the other only to the second. */
+export const canUp = (lv: [number, number], p: number) => { const n = lv[p] + 1, o = lv[1 - p]; return n <= TOP && Math.min(n, o) <= 2 && !(n >= 3 && o >= 3); };
+/** A tower's numbers with the help of any beacon whose glow reaches it. */
+export function boosted(s: State, ti: number): Stats {
+  const t = s.towers[ti], st = statsOf(t.design, t.lv); if (DESIGNS[t.design].kind === "beacon") return st;
+  let rangeK = 0, rateK = 1;
+  for (const b of s.towers) { if (b === t || DESIGNS[b.design].kind !== "beacon") continue; const a = statsOf(b.design, b.lv); if (Math.hypot(b.x - t.x, b.y - t.y) > a.range) continue;
+    rangeK = Math.max(rangeK, a.aRange); rateK = Math.min(rateK, a.aRate); if (a.aCamo) st.camo = true; if (a.aIron) st.iron = true; st.dmg += a.aDmg && st.dmg ? a.aDmg : 0; st.pierce += a.aPierce; }
+  if (st.range < 20) st.range *= 1 + rangeK; st.rate *= rateK; return st;
+}
 export function statsOf(design: number, lv: [number, number]): Stats {
   const d = DESIGNS[design], s: Stats = { ...BLANK, ...d.base };
   for (let p = 0; p < 2; p++) for (let i = 0; i < lv[p]; i++) d.paths[p][i].f(s);
@@ -120,7 +145,7 @@ export function round(n: number, seed: number): Group[] {
 
 // ---- play -------------------------------------------------------------------------------------
 
-export interface Shot { kind: Kind; x: number; y: number; vx: number; vy: number; life: number; dmg: number; pierce: number; hit: number[]; iron: boolean; camo: boolean; splash: number; stun: number; slow: number; slowT: number; melt: number; tower: number; count: number }
+export interface Shot { kind: Kind; x: number; y: number; vx: number; vy: number; life: number; dmg: number; pierce: number; hit: number[]; iron: boolean; camo: boolean; splash: number; stun: number; slow: number; slowT: number; melt: number; tower: number; count: number; spin?: number; home?: boolean; age?: number; ox?: number; oy?: number }
 export interface Bang { x: number; y: number; r: number; t: number; kind: Kind; from?: [number, number][] }
 export interface State {
   course: number; seed: number; round: number; lives: number; money: number; towers: Tower[];
@@ -190,8 +215,8 @@ export function step(s: State, dt: number, ev: Event[]) {
   const live = s.bubbles.filter((b) => b.hp > 0);
   // Towers.
   s.towers.forEach((tw, ti) => {
-    const st = statsOf(tw.design, tw.lv), d = DESIGNS[tw.design];
-    if (d.kind === "mine") return;
+    const st = boosted(s, ti), d = DESIGNS[tw.design];
+    if (d.kind === "mine" || d.kind === "beacon") return;
     tw.cool -= dt; if (tw.cool > 0) return;
     const near = live.filter((b) => b.hp > 0 && target(b, st) && Math.hypot(b.x - tw.x, b.y - tw.y) <= st.range + RADIUS[b.t]);
     if (!near.length) return;
@@ -215,10 +240,12 @@ export function step(s: State, dt: number, ev: Event[]) {
       for (const b of near) { if (d.kind === "honey") { if (b.t < BLIMP || st.melt >= 9) { b.slow = st.slowT; b.slowK = st.slow; b.melt = Math.max(b.melt, st.melt); } } else hurt(s, b, st.dmg, born, ev, ti); }
       ev.push({ type: "bang", b: { x: tw.x, y: tw.y, r: st.range, t: 0, kind: d.kind } }); return;
     }
-    const n = st.count, spread = d.id === "spire" ? (Math.PI * 2) / n : 0.17;
+    const n = st.count, spread = d.id === "spire" ? (Math.PI * 2) / n : d.kind === "glaive" ? 0.5 : 0.17;
+    // A glaive flies a loop through its target and back: the turn is set so the loop passes the bubble it aims at.
+    const reach = Math.hypot(fx - tw.x, fy - tw.y), loop = Math.max(0.9, reach * 0.6), turn = st.speed / loop, lean = Math.asin(Math.min(1, reach / (2 * loop)));
     for (let k = 0; k < (d.kind === "blast" ? 1 : n); k++) {
-      const a = d.id === "spire" ? tw.aim + k * spread : tw.aim + (k - (n - 1) / 2) * spread;
-      s.shots.push({ kind: d.kind, x: tw.x, y: tw.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, life: d.kind === "blast" ? Math.hypot(fx - tw.x, fy - tw.y) / st.speed : st.life, dmg: st.dmg, pierce: st.pierce, hit: [], iron: st.iron, camo: st.camo, splash: st.splash, stun: st.stun, slow: st.slow, slowT: st.slowT, melt: st.melt, tower: ti, count: d.kind === "blast" ? n : 1 });
+      const side = k % 2 ? -1 : 1, a = d.id === "spire" ? tw.aim + k * spread : d.kind === "glaive" ? tw.aim - side * lean + (Math.floor(k / 2)) * 0.25 * side : tw.aim + (k - (n - 1) / 2) * spread;
+      s.shots.push({ kind: d.kind, x: tw.x, y: tw.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, life: d.kind === "blast" ? Math.hypot(fx - tw.x, fy - tw.y) / st.speed : d.kind === "glaive" ? (Math.PI * 2 * loop) / st.speed * 0.95 : st.life, dmg: st.dmg, pierce: st.pierce, hit: [], iron: st.iron, camo: st.camo, splash: st.splash, stun: st.stun, slow: st.slow, slowT: st.slowT, melt: st.melt, tower: ti, count: d.kind === "blast" ? n : 1, spin: st.spin ? turn * side : 0, home: st.home, age: 0, ox: tw.x, oy: tw.y });
     }
     ev.push({ type: "shot", kind: d.kind, x: tw.x, y: tw.y });
   });
@@ -231,7 +258,10 @@ export function step(s: State, dt: number, ev: Event[]) {
     ev.push({ type: "bang", b: { x, y, r, t: 0, kind: "blast" } });
   };
   for (const sh of s.shots) {
-    sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt;
+    if (sh.spin) { const a = sh.spin * dt, cs = Math.cos(a), sn = Math.sin(a); [sh.vx, sh.vy] = [sh.vx * cs - sh.vy * sn, sh.vx * sn + sh.vy * cs]; }
+    if (sh.home) { let best: Bubble | null = null, bd = 3; for (const b of live) { if (b.hp <= 0 || sh.hit.includes(b.id) || (b.camo && !sh.camo)) continue; const dd = Math.hypot(b.x - sh.x, b.y - sh.y); if (dd < bd) { bd = dd; best = b; } }
+      if (best) { const sp = Math.hypot(sh.vx, sh.vy), want = Math.atan2(best.y - sh.y, best.x - sh.x), now = Math.atan2(sh.vy, sh.vx); let da = want - now; da = Math.atan2(Math.sin(da), Math.cos(da)); const na = now + Math.max(-8 * dt, Math.min(8 * dt, da)); sh.vx = Math.cos(na) * sp; sh.vy = Math.sin(na) * sp; } }
+    sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt; sh.age = (sh.age ?? 0) + dt;
     if (sh.kind === "blast") {
       if (sh.life <= 0) { boom(sh, sh.x, sh.y, sh.splash); for (let k = 1; k < sh.count; k++) { const a = (k / (sh.count - 1)) * Math.PI * 2; boom({ ...sh, pierce: 6 }, sh.x + Math.cos(a) * 0.9, sh.y + Math.sin(a) * 0.9, sh.splash * 0.6); } sh.pierce = 0; }
       continue;
@@ -262,4 +292,4 @@ export function step(s: State, dt: number, ev: Event[]) {
 export const snapshot = (s: State): State => ({ ...s, towers: s.towers.map((t) => ({ ...t, lv: [...t.lv] as [number, number] })), live: false, clock: 0, queue: [], bubbles: [], shots: [] });
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 export const ok = (s: any): s is State => !!s && Number.isInteger(s.course) && s.course >= 0 && s.course < COURSES.length && [s.seed, s.round, s.lives, s.money].every(num) && s.round >= 0 && s.lives > 0 && Array.isArray(s.towers) && s.towers.length < 120
-  && s.towers.every((t: any) => t && Number.isInteger(t.design) && t.design >= 0 && t.design < DESIGNS.length && num(t.x) && num(t.y) && Array.isArray(t.lv) && t.lv.length === 2 && t.lv.every((v: any) => Number.isInteger(v) && v >= 0 && v <= 3) && Number.isInteger(t.target) && t.target >= 0 && t.target < 4);
+  && s.towers.every((t: any) => t && Number.isInteger(t.design) && t.design >= 0 && t.design < DESIGNS.length && num(t.x) && num(t.y) && Array.isArray(t.lv) && t.lv.length === 2 && t.lv.every((v: any) => Number.isInteger(v) && v >= 0 && v <= TOP) && Number.isInteger(t.target) && t.target >= 0 && t.target < 4);

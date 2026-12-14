@@ -68,6 +68,20 @@ addEventListener("storage", (e) => { if (e.key?.startsWith("geode.") && !game.va
 
 // ---- sound and touch ------------------------------------------------------------------------
 
+// Keeping the sound on. Howler shuts the audio down after 30 seconds without one of its own sounds, but most of
+// Geode's sounds and all its music are made straight in Web Audio, so that left games silent. Phones also pause audio
+// for calls, other apps and a locked screen. So: never suspend, and wake the audio on every touch, key and return.
+Howler.autoSuspend = false;
+function wakeAudio() {
+  const x = Howler.ctx as AudioContext | undefined; if (!x || document.hidden) return;
+  if (x.state !== "running") void x.resume().catch(() => { /* needs a touch first; the next one will do it */ });
+}
+for (const ev of ["pointerdown", "touchend", "keydown", "click"]) addEventListener(ev, wakeAudio, { capture: true, passive: true });
+for (const ev of ["focus", "pageshow"]) addEventListener(ev, wakeAudio);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wakeAudio(); });
+let watched: AudioContext | null = null;
+/** Tries again as soon as the audio stops by itself while the app is on screen. */
+window.setInterval(() => { const x = Howler.ctx as AudioContext | undefined; if (x && x !== watched) { watched = x; x.addEventListener("statechange", () => { if (x.state !== "running" && !document.hidden) wakeAudio(); }); } }, 2000);
 const names = ["select", "deselect", "blocked", "gem", "diamond", "surge", "deal", "shuffle", "undo", "hint", "win", ...Array.from({ length: 12 }, (_, i) => `match_${`${i + 1}`.padStart(2, "0")}`)];
 let sounds: Record<string, Howl> = {};
 // Fetched once the page is ready, so sounds never hold up the first picture.

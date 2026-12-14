@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.5 (all games)
+
+Sound that stays on, and Bubble Bastion rebuilt.
+- Fixed sound cutting out: the sound engine switched itself off after 30 seconds without one of its recorded sounds, and after calls, other apps or a locked screen, leaving the music and most effects silent until a restart. It now never switches off by itself and wakes on every touch and every return to the app.
+- Bubble Bastion in 3D: a meadow with trees, rocks and crystal clusters, a stone-edged road, glossy floating bubbles with shadows (metal iron ones, ceramic shells, real airship blimps), a turning gem at the end of the road, and towers built as small models that turn to aim and gain rings, with a glow at the top tier.
+- Four new towers: the Glaive Thrower (curving blades that loop through their target and come back), the Shadow Seeker (hunting stars that see hidden bubbles), the Crystal Beacon (helps every tower in its glow reach further, fire faster, see hidden ones, cut iron and more) and the Nova Sentinel (a late-game storm of light).
+- Every tower now has a fourth upgrade on each path: one path may go all the way, the other up to two.
+- Its own sounds for every kind of shot (kept to a few a second so busy rounds never turn to noise), bigger pops, blimp bursts, and its own marching music.
+
 ## 1.3.4 (all games)
 
 Casino chips now cost gems.

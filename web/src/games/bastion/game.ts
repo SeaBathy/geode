@@ -3,12 +3,14 @@ import { stage, STEP } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
+import { FieldScene } from "./scene";
+import { sfx } from "../../arcade/sfx";
 
 type C = CanvasRenderingContext2D;
 const W = r.FW, H = 20, RUN = 1 / 60;
 /** Bubble colours: a gem ramp, or grey for iron. */
 const TINT = [2, 0, 1, 4, 5, -1, -2, -3, -4, 3, 6];
-const card = (i: number) => ({ x: 0.2 + (i % 4) * 2.92, y: 15.25 + Math.floor(i / 4) * 1.78, w: 2.8, h: 1.66 });
+const card = (i: number) => ({ x: 0.2 + (i % 4) * 2.92, y: 15.12 + Math.floor(i / 4) * 1.24, w: 2.8, h: 1.16 });
 const BIG = { x: 0.2, y: 18.85, w: 7.6, h: 1.0 }, FAST = { x: 7.95, y: 18.85, w: 3.85, h: 1.0 };
 const inside = (b: { x: number; y: number; w: number; h: number }, x: number, y: number) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
@@ -40,6 +42,11 @@ export function start(api: Api): Handle {
     paused() { if (!choosing && !over) api.save(saved); },
   });
 
+  // The field in 3D where the phone can draw it; the shop and words stay on the flat layer above.
+  const scene = FieldScene.make(api.host, st.canvas);
+  /** Sounds are kept to a few a second each, so a busy round never turns to noise. */
+  const lastSound: Record<string, number> = {};
+  const once = (k: string, gap: number, f: () => void) => { const now = performance.now(); if (now - (lastSound[k] ?? 0) < gap) return; lastSound[k] = now; f(); };
   function tick() {
     const ev: r.Event[] = [];
     r.step(s, RUN, ev);
@@ -48,13 +55,14 @@ export function start(api: Api): Handle {
       if (e.type === "pop") {
         pops++;
         if (bits.length < 160) { const g = gemOf(e.t); for (let k = 0; k < (e.t >= r.BLIMP ? 14 : 3); k++) { const a = Math.random() * 6.3, v = 1.2 + Math.random() * 2.2; bits.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 0.35 + Math.random() * 0.2, g }); } }
-        if (e.t >= r.BLIMP) { const [x, y] = st.toHost(e.x, e.y); api.burst(x, y, gemOf(e.t), 1.6); api.tone("boom", 1, 0.5); st.shake(0.4); st.slow(0.4, 180); api.say(`${r.TIERS[e.t]} down!`, x, y - 30, 4); }
-      } else if (e.type === "bang") { if (bangs.length < 40) bangs.push({ ...e.b, age: 0 }); if (e.b.kind === "blast") api.tone("boom", 1.6, 0.18); else if (e.b.kind === "shock") api.tone("hit", 1.8, 0.25); else if (e.b.kind === "lance") api.tone("shoot", 0.6, 0.5); else if (e.b.kind === "frost") api.tone("whoosh", 2, 0.7); }
+        if (e.t >= r.BLIMP) { const [x, y] = st.toHost(e.x, e.y); api.burst(x, y, gemOf(e.t), 1.6); api.tone("boom", 1, 0.5); sfx.combo(); st.shake(0.4); st.slow(0.4, 180); api.say(`${r.TIERS[e.t]} down!`, x, y - 30, 4); }
+      } else if (e.type === "shot") { once(e.kind, e.kind === "sharp" ? 110 : 160, () => (e.kind === "glaive" ? sfx.swap() : e.kind === "honey" ? sfx.land() : e.kind === "blast" ? api.tone("thud", 1.4, 0.25) : sfx.pick(Math.floor(Math.random() * 5)))); }
+      else if (e.type === "bang") { once("bang" + e.b.kind, 180, () => { if (e.b.kind === "blast") sfx.bomb(); else if (e.b.kind === "frost") sfx.freeze(); else if (e.b.kind === "shock") sfx.chain(); else if (e.b.kind === "lance") sfx.rocket(); }); if (bangs.length < 40) bangs.push({ ...e.b, age: 0 }); if (e.b.kind === "blast") api.tone("boom", 1.6, 0.18); else if (e.b.kind === "shock") api.tone("hit", 1.8, 0.25); else if (e.b.kind === "lance") api.tone("shoot", 0.6, 0.5); else if (e.b.kind === "frost") api.tone("whoosh", 2, 0.7); }
       else if (e.type === "leak") { leakFlash = 1; api.tone("lose", 2.2, 0.25); api.buzz(10); }
       else if (e.type === "lost") lose();
       else if (e.type === "done") done(e.bonus);
     }
-    if (pops) api.tone("bounce", 0.8 + Math.min(1.4, pops * 0.15), 0.35);
+    if (pops) { api.tone("bounce", 0.8 + Math.min(1.4, pops * 0.15), 0.35); if (pops >= 6) once("burst", 200, () => sfx.burst(Math.min(9, Math.floor(pops / 3)))); }
   }
   function done(bonus: number) {
     api.score(s.round); speed = Math.min(speed, 3);
@@ -127,6 +135,10 @@ export function start(api: Api): Handle {
       case "lance": c.fillRect(-0.05, -0.5, 0.1, 0.5); c.beginPath(); c.arc(0, 0.04, 0.18, 0, 7); c.fill(); c.stroke(); break;
       case "honey": c.beginPath(); c.arc(0, 0, 0.24, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.arc(0, -0.25, 0.09, 0, 7); c.fill(); break;
       case "storm": c.beginPath(); c.arc(0, 0, 0.24, 0, 7); c.fill(); c.stroke(); c.strokeStyle = "#FFF5B8"; c.lineWidth = 0.05; c.beginPath(); c.moveTo(-0.05, -0.17); c.lineTo(0.06, -0.02); c.lineTo(-0.06, 0.02); c.lineTo(0.05, 0.17); c.stroke(); break;
+      case "glaive": c.beginPath(); c.arc(0, -0.12, 0.22, Math.PI * 1.1, Math.PI * 1.9); c.arc(0, -0.05, 0.16, Math.PI * 1.85, Math.PI * 1.15, true); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.arc(0, 0.08, 0.13, 0, 7); c.fill(); c.stroke(); break;
+      case "seeker": c.fillStyle = "#2A2440"; poly(0, -0.34, 0.22, 0.18, -0.22, 0.18); c.fillStyle = q[2]; poly(0, -0.5, 0.06, -0.38, 0, -0.26, -0.06, -0.38); break;
+      case "beacon": c.rotate(-(t.aim + Math.PI / 2)); c.fillStyle = "#EDE6D8"; c.fillRect(-0.1, -0.2, 0.2, 0.4); c.strokeRect(-0.1, -0.2, 0.2, 0.4); c.fillStyle = q[2]; poly(0, -0.42, 0.12, -0.24, 0, -0.18, -0.12, -0.24); c.rotate(t.aim + Math.PI / 2); break;
+      case "nova": c.rotate(-(t.aim + Math.PI / 2)); c.fillStyle = "#FFD36B"; c.beginPath(); for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5, q2 = k % 2 ? 0.14 : 0.34; c.lineTo(Math.cos(a) * q2, Math.sin(a) * q2); } c.closePath(); c.fill(); c.stroke(); c.rotate(t.aim + Math.PI / 2); break;
       default: c.rotate(-(t.aim + Math.PI / 2)); poly(-0.26, 0.2, 0.26, 0.2, 0.2, -0.05, -0.2, -0.05); drawGem(c, 4, 0, -0.18, 0.13);
     }
     c.rotate(-(t.aim + Math.PI / 2));
@@ -159,20 +171,24 @@ export function start(api: Api): Handle {
   function draw(c: C, mixT: number, dt: number) {
     const S = api.look.scheme;
     c.fillStyle = S.bottom; c.fillRect(-st.left / st.scale, -st.top / st.scale, api.width / st.scale + 1, api.height / st.scale + 1);
-    if (choosing) return drawChoice(c);
-    c.save(); c.beginPath(); c.roundRect(0, 0, W, r.FH, 0.25); c.clip(); c.drawImage(groundFor(), 0, 0, W, r.FH);
+    if (choosing) { scene && (scene.canvas.style.visibility = "hidden"); return drawChoice(c); }
+    if (scene) { scene.canvas.style.visibility = "visible"; scene.draw(st, api.width, api.height, s, !!api.look.scheme.light, placing >= 0 && ghost ? { design: placing, x: ghost[0], y: ghost[1] } : null, performance.now() / 1000); c.clearRect(0, 0, W, r.FH); }
+    c.save(); c.beginPath(); c.roundRect(0, 0, W, r.FH, 0.25); c.clip(); if (!scene) c.drawImage(groundFor(), 0, 0, W, r.FH);
     if (leakFlash) { c.fillStyle = `rgba(230,40,70,${leakFlash * 0.18})`; c.fillRect(0, 0, W, r.FH); }
     const sel = s.towers[pick];
     if (sel) { const sr = r.statsOf(sel.design, sel.lv).range; if (sr < 20) { c.beginPath(); c.arc(sel.x, sel.y, sr, 0, 7); c.fillStyle = "rgba(255,255,255,.12)"; c.fill(); c.strokeStyle = "rgba(255,255,255,.5)"; c.lineWidth = 0.04; c.stroke(); } }
     for (const b of s.bubbles) {
       const e = bubble(b.t, b.camo, b.grow), size = r.RADIUS[b.t] * 2.4;
-      c.globalAlpha = b.camo ? 0.8 : 1; c.drawImage(e, b.x - size / 2, b.y - size / 2, size, size); c.globalAlpha = 1;
-      if (b.frozen > 0) { c.fillStyle = "rgba(210,240,255,.55)"; c.beginPath(); c.arc(b.x, b.y, r.RADIUS[b.t] * 1.1, 0, 7); c.fill(); }
+      if (!scene) { c.globalAlpha = b.camo ? 0.8 : 1; c.drawImage(e, b.x - size / 2, b.y - size / 2, size, size); c.globalAlpha = 1; }
+      else if (b.camo || b.grow) { c.globalAlpha = 0.85; c.strokeStyle = b.camo ? "rgba(20,50,25,.9)" : "#fff"; c.lineWidth = 0.05; c.setLineDash(b.camo ? [0.1, 0.08] : []); c.beginPath(); c.arc(b.x, b.y, r.RADIUS[b.t] * 1.15, 0, 7); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+      if (b.frozen > 0 && !scene) { c.fillStyle = "rgba(210,240,255,.55)"; c.beginPath(); c.arc(b.x, b.y, r.RADIUS[b.t] * 1.1, 0, 7); c.fill(); }
       if (b.slow > 0) { c.fillStyle = "rgba(245,190,60,.55)"; c.beginPath(); c.arc(b.x, b.y + r.RADIUS[b.t] * 0.5, r.RADIUS[b.t] * 0.6, 0, 3.2); c.fill(); }
       if (b.t >= r.SHELL) { const hp = b.hp / [10, 200, 700][b.t - r.SHELL]; c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(b.x - 0.4, b.y - r.RADIUS[b.t] - 0.22, 0.8, 0.09); c.fillStyle = "#7CF29C"; c.fillRect(b.x - 0.4, b.y - r.RADIUS[b.t] - 0.22, 0.8 * hp, 0.09); }
     }
-    for (const sh of s.shots) { const g = sh.kind === "honey" ? 3 : sh.kind === "blast" ? 6 : 1; c.fillStyle = ramps[g][3]; c.strokeStyle = ramps[g][1]; c.lineWidth = 0.04; c.beginPath(); if (sh.kind === "blast" || sh.kind === "honey") c.arc(sh.x, sh.y, 0.12, 0, 7); else { const a = Math.atan2(sh.vy, sh.vx), x = Math.cos(a), y = Math.sin(a); c.moveTo(sh.x + x * 0.2, sh.y + y * 0.2); c.lineTo(sh.x - y * 0.06, sh.y + x * 0.06); c.lineTo(sh.x - x * 0.12, sh.y - y * 0.12); c.lineTo(sh.x + y * 0.06, sh.y - x * 0.06); } c.closePath(); c.fill(); c.stroke(); }
-    s.towers.forEach((t, i) => tower(c, t, i === pick));
+    if (!scene) for (const sh of s.shots) { const g = sh.kind === "honey" ? 3 : sh.kind === "blast" ? 6 : 1; c.fillStyle = ramps[g][3]; c.strokeStyle = ramps[g][1]; c.lineWidth = 0.04; c.beginPath(); if (sh.kind === "blast" || sh.kind === "honey") c.arc(sh.x, sh.y, 0.12, 0, 7); else { const a = Math.atan2(sh.vy, sh.vx), x = Math.cos(a), y = Math.sin(a); c.moveTo(sh.x + x * 0.2, sh.y + y * 0.2); c.lineTo(sh.x - y * 0.06, sh.y + x * 0.06); c.lineTo(sh.x - x * 0.12, sh.y - y * 0.12); c.lineTo(sh.x + y * 0.06, sh.y - x * 0.06); } c.closePath(); c.fill(); c.stroke(); }
+    if (!scene) s.towers.forEach((t, i) => tower(c, t, i === pick)); else if (sel) { c.beginPath(); c.arc(sel.x, sel.y, 0.58, 0, 7); c.strokeStyle = "#fff"; c.lineWidth = 0.07; c.stroke(); }
+    // Honey still flies as a drop on the flat layer.
+    if (scene) for (const sh of s.shots) if (sh.kind === "honey") { c.fillStyle = "#F5C042"; c.beginPath(); c.arc(sh.x, sh.y, 0.12, 0, 7); c.fill(); }
     for (const b of bangs) {
       const k = b.age / 0.4; c.globalAlpha = 1 - k;
       if (b.from) { c.strokeStyle = b.kind === "shock" ? "#FFF1A8" : "#FFFFFF"; c.lineWidth = b.kind === "shock" ? 0.08 : 0.06; c.beginPath(); b.from.forEach(([x, y], i) => (i ? c.lineTo(x + (Math.random() - 0.5) * 0.2, y + (Math.random() - 0.5) * 0.2) : c.moveTo(x, y))); c.stroke(); }
@@ -201,9 +217,9 @@ export function start(api: Api): Handle {
     r.DESIGNS.forEach((d, i) => {
       const b = card(i), can = s.money >= d.cost, on = placing === i;
       c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 0.18); c.fillStyle = on ? mix(S.panel, S.accent, 0.35) : S.panel; c.fill(); c.lineWidth = on ? 0.08 : 0.04; c.strokeStyle = on ? S.accent : S.line; c.stroke();
-      c.save(); c.globalAlpha = can ? 1 : 0.45; tower(c, { design: i, x: b.x + 0.55, y: b.y + b.h / 2, lv: [0, 0], target: 0, cool: 0, aim: -Math.PI / 2, pops: 0 }, false, can ? 1 : 0.5);
-      c.fillStyle = S.text; c.textAlign = "left"; c.font = "700 0.46px Figtree"; c.fillText(d.short, b.x + 1.08, b.y + 0.55);
-      drawGem(c, 4, b.x + 1.24, b.y + 1.15, 0.16); c.font = "700 0.46px Figtree"; c.fillStyle = can ? S.text : "#FF8A9B"; c.fillText(`${d.cost}`, b.x + 1.46, b.y + 1.17); c.restore();
+      c.save(); c.globalAlpha = can ? 1 : 0.45; tower(c, { design: i, x: b.x + 0.52, y: b.y + b.h / 2, lv: [0, 0], target: 0, cool: 0, aim: -Math.PI / 2, pops: 0 }, false, can ? 1 : 0.5);
+      c.fillStyle = S.text; c.textAlign = "left"; c.font = "700 0.44px Figtree"; c.fillText(d.short, b.x + 1.02, b.y + 0.4);
+      drawGem(c, 4, b.x + 1.18, b.y + 0.84, 0.15); c.font = "700 0.42px Figtree"; c.fillStyle = can ? S.text : "#FF8A9B"; c.fillText(`${d.cost}`, b.x + 1.38, b.y + 0.86); c.restore();
     });
   }
   const panelRows = [{ x: 0.2, y: 16.05, w: 8.3, h: 1.2 }, { x: 0.2, y: 17.35, w: 8.3, h: 1.2 }], SELL = { x: 8.65, y: 16.05, w: 3.15, h: 1.2 }, AIM = { x: 8.65, y: 17.35, w: 3.15, h: 1.2 }, CLOSE = { x: 10.6, y: 15.2, w: 1.2, h: 0.75 };
@@ -214,7 +230,7 @@ export function start(api: Api): Handle {
     for (let p = 0; p < 2; p++) {
       const b = panelRows[p], lv = t.lv[p], step = d.paths[p][lv], can = r.canUp(t.lv, p) && !!step, afford = can && s.money >= step.cost;
       c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 0.18); c.fillStyle = afford ? mix(S.panel, S.accent, 0.18) : S.panel; c.fill(); c.lineWidth = 0.04; c.strokeStyle = afford ? S.accent : S.line; c.stroke();
-      for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(b.x + 0.35, b.y + 0.25 + k * 0.33, 0.11, 0, 7); c.fillStyle = k < lv ? (p ? "#9EE7FF" : "#FFD36B") : "rgba(255,255,255,.12)"; c.fill(); }
+      for (let k = 0; k < r.TOP; k++) { c.beginPath(); c.arc(b.x + 0.35, b.y + 0.2 + k * 0.26, 0.1, 0, 7); c.fillStyle = k < lv ? (p ? "#9EE7FF" : "#FFD36B") : "rgba(255,255,255,.12)"; c.fill(); }
       c.fillStyle = can ? S.text : S.soft; c.font = "700 0.44px Figtree"; c.fillText(step ? step.name : "Finished", b.x + 0.75, b.y + 0.42);
       c.font = "600 0.4px Figtree"; c.fillStyle = S.soft; c.fillText(!step ? d.paths[p].map((x) => x.name).join(", ") : can ? step.text : "Closed: the other path went further", b.x + 0.75, b.y + 0.88, b.w - 2.3);
       if (can) { c.textAlign = "right"; c.font = "700 0.46px Figtree"; c.fillStyle = afford ? S.text : "#FF8A9B"; c.fillText(`${step.cost}`, b.x + b.w - 0.2, b.y + 0.42); drawGem(c, 4, b.x + b.w - 0.42 - c.measureText(`${step.cost}`).width, b.y + 0.42, 0.15); c.textAlign = "left"; }
@@ -279,7 +295,7 @@ export function start(api: Api): Handle {
   }
   const host = (b: { x: number; y: number; w: number; h: number }): [number, number] => st.toHost(b.x + b.w / 2, b.y + b.h / 2);
   return {
-    destroy() { clearTimeout(timer); clearTimeout(held); st.destroy(); }, resize() { groundKey = ""; sprites.clear(); st.resize(); }, relook() { groundKey = ""; sprites.clear(); st.wake(); },
+    destroy() { clearTimeout(timer); clearTimeout(held); scene?.destroy(); st.destroy(); }, resize() { groundKey = ""; sprites.clear(); st.resize(); }, relook() { groundKey = ""; sprites.clear(); st.wake(); },
     demo(): Gesture | null {
       if (over) return null;
       if (choosing) return [st.toHost(3, 6)];

@@ -29,6 +29,8 @@ export const SONGS: Record<string, Song> = {
   lounge: { bpm: 92, swing: 0.22, root: 53, scale: DORIAN, A: [2, 5, 1, 6, 2, 5, 1, 1], B: [4, 7, 3, 6, 2, 5, 1, 5], chords: "keys", chordInst: "keys", bass: "walk", drums: "brush", lead: "keys", busy: 0.4, octave: 12, gain: 1, seed: 101 },
   // Late-night casino jazz: a slow swung minor groove with walking bass and brushes.
   casino: { bpm: 84, swing: 0.28, root: 50, scale: DORIAN, A: [1, 4, 1, 5, 1, 4, 2, 5], B: [6, 2, 5, 1, 4, 7, 3, 6], chords: "keys", chordInst: "keys", bass: "walk", drums: "brush", lead: "keys", busy: 0.35, octave: 12, gain: 1, seed: 131 },
+  // Bubble Bastion: a bright march with a bouncing bass, for building and popping.
+  bastion: { bpm: 116, swing: 0.04, root: 60, scale: MAJOR, A: [1, 4, 5, 1, 6, 4, 5, 5], B: [4, 5, 3, 6, 2, 5, 1, 1], chords: "stab", chordInst: "pluck", bass: "octave", drums: "march", lead: "marimba", busy: 0.6, octave: 12, gain: 0.9, seed: 151 },
   kites: { bpm: 98, swing: 0.1, root: 62, scale: MAJOR, A: [1, 5, 6, 4, 1, 5, 4, 1], B: [4, 1, 5, 6, 4, 1, 5, 5], chords: "strum", chordInst: "harp", bass: "root", drums: "soft", lead: "pluck", busy: 0.5, octave: 12, gain: 1, seed: 107 },
   party: { bpm: 120, swing: 0.05, root: 60, scale: MIXO, A: [1, 7, 4, 1, 1, 7, 4, 5], B: [4, 5, 6, 4, 4, 5, 1, 1], chords: "stab", chordInst: "pluck", bass: "octave", drums: "four", lead: "marimba", busy: 0.6, octave: 12, gain: 0.9, seed: 113 },
   tide: { bpm: 68, swing: 0, root: 59, scale: MAJOR, A: [1, 4, 6, 5, 1, 4, 2, 5], B: [6, 4, 1, 5, 6, 4, 5, 5], chords: "pad", chordInst: "pad", bass: "sub", drums: "none", lead: "glass", busy: 0.25, octave: 12, gain: 1, seed: 127 },
@@ -36,7 +38,7 @@ export const SONGS: Record<string, Song> = {
   market: { bpm: 108, swing: 0.12, root: 65, scale: MAJOR, A: [1, 4, 1, 5, 1, 4, 5, 1], B: [4, 4, 1, 1, 2, 5, 1, 1], chords: "strum", chordInst: "pluck", bass: "octave", drums: "soft", lead: "marimba", busy: 0.55, octave: 12, gain: 1, seed: 137 },
 };
 /** Which song each game plays; games not listed take their shelf's. */
-const BY_GAME: Record<string, string> = {
+const BY_GAME: Record<string, string> = { bastion: "bastion",
   manor: "royal", heap: "market", gems: "garden", bubbles: "garden", drop: "garden", blocks: "garden", trio: "market", merge: "mine", mine: "mine", hole: "mine", marbles: "garden", bounce: "garden", pixels: "garden",
   lander: "space", wing: "space", starhook: "space", firefly: "space", moth: "space", shield: "space", starfall: "space", swarm: "space", carillon: "space", echo: "space",
   bowl: "sport", darts: "sport", golf: "sport", hoops: "sport", puck: "sport", archery: "sport", volley: "party", pinball: "neon",
