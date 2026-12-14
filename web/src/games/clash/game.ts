@@ -5,11 +5,13 @@ import { lobby } from "../../net/lobby";
 import { type Running, run } from "../../net/match";
 import type { Net } from "../../net/session";
 import * as r from "./rules";
+import { ClashScene } from "./scene";
 
 export function start(api: Api): Handle {
   const kept = api.saved && Number.isInteger(api.saved.matches) ? api.saved : { matches: 0, wins: 0 };
   const lob = lobby(api, { id: "clash", title: "Crystal Clash", min: 2, max: 6, fill: 4, blurb: "Bump everyone off the shrinking platform. Last one standing wins the round; three rounds wins." });
   let net: Net | null = null, match: Running<r.View> | null = null, over = false, timer = 0, frame = 0, last = 0, t = 0, lastRound = 1, lastPause = 0, shake = 0;
+  let sc: ClashScene | null = null;
   let stick: { ox: number; oy: number; x: number; y: number; id: number } | null = null, dashAsk = false;
   let bits: { x: number; y: number; vx: number; vy: number; life: number; g: number }[] = [];
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
@@ -20,7 +22,7 @@ export function start(api: Api): Handle {
   const dashBtn = () => ({ x: W - 78, y: H - 78, r: 40 });
 
   lob.result.then((n) => {
-    net = n; kept.matches++; api.save(kept); canvas.style.display = "block"; layout();
+    net = n; kept.matches++; api.save(kept); canvas.style.display = "block"; sc = ClashScene.make(api.host, canvas); layout();
     match = run(n, { begin: r.begin, step: r.step, bot: (s, i) => r.bot(s, i, n.solo ? 0.8 : 1), view: r.view, winner: r.winner }, {
       event(e: r.Event) {
         if (!net) return;
@@ -46,9 +48,11 @@ export function start(api: Api): Handle {
     if (v.n !== lastRound) { lastRound = v.n; api.tone("rise", 1, 0.5); }
     if (v.p !== lastPause && !v.p) api.tone("click", 1.4, 0.4); lastPause = v.p;
     shake = Math.max(0, shake - dt * 3);
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = "#070A16"; c.fillRect(0, 0, W, H);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); if (sc) { c.clearRect(0, 0, W, H); sc.canvas.style.background = "#070A16"; } else { c.fillStyle = "#070A16"; c.fillRect(0, 0, W, H); }
     for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(255,255,255,${0.15 + (k % 5) * 0.06})`; c.fillRect((k * 97) % W, (k * 61) % H, 2, 2); }
     c.save(); c.translate(Math.sin(t * 60) * shake * 6, Math.cos(t * 50) * shake * 6);
+    if (sc) sc.draw({ scale, left: cx + Math.sin(t * 60) * shake * 6, top: cy + Math.cos(t * 50) * shake * 6 }, W, H, v.r, v.r < r.R0, t, v.d as unknown as number[][], net.seats.map((q) => q.gem), net.me, v.g);
+    else {
     // The platform, glowing at a shrinking edge.
     const [px, py] = toScreen(0, 0), R = v.r * scale, g = c.createRadialGradient(px, py, R * 0.1, px, py, R);
     g.addColorStop(0, "#3A4E7A"); g.addColorStop(0.85, "#24335A"); g.addColorStop(1, "#5B7BC0"); c.fillStyle = g; c.beginPath(); c.arc(px, py, R, 0, 7); c.fill();
@@ -66,12 +70,13 @@ export function start(api: Api): Handle {
       if (i === net!.me) { c.strokeStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, rad + 2, 0, 7); c.stroke(); }
       c.globalAlpha = 1;
     });
+    }
     for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; c.globalAlpha = Math.max(0, b.life * 2.5); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 2, b.y - 2, 4, 4); } bits = bits.filter((b) => b.life > 0); c.globalAlpha = 1;
     c.restore();
     // Rounds won, at the top.
     c.textAlign = "center"; c.textBaseline = "middle";
     net.seats.forEach((s, i) => { const x = W / 2 + (i - (net!.seats.length - 1) / 2) * Math.min(64, W / net!.seats.length); for (let k = 0; k < r.WINS; k++) { c.fillStyle = k < v.w[i] ? ramps[s.gem][1] : "rgba(255,255,255,.15)"; c.beginPath(); c.arc(x + (k - 1) * 12, 22, 5, 0, 7); c.fill(); } c.fillStyle = i === net!.me ? "#fff" : "rgba(255,255,255,.6)"; c.font = "700 11px Figtree"; c.fillText(i === net!.me ? "You" : s.name.replace(" (computer)", ""), x, 38); });
-    if (v.p) { c.fillStyle = "#fff"; c.font = "800 22px Figtree"; c.fillText(v.last >= 0 && v.d.filter((d) => d[2]).length <= 1 ? `${v.last === net.me ? "You win" : net.seats[v.last].name.replace(" (computer)", "") + " wins"} the round` : `Round ${v.n}`, W / 2, cy - R - 18); }
+    if (v.p) { c.fillStyle = "#fff"; c.font = "800 22px Figtree"; c.fillText(v.last >= 0 && v.d.filter((d) => d[2]).length <= 1 ? `${v.last === net.me ? "You win" : net.seats[v.last].name.replace(" (computer)", "") + " wins"} the round` : `Round ${v.n}`, W / 2, cy - v.r * scale - 18); }
     // The stick and the dash button.
     if (stick) { c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 3; c.beginPath(); c.arc(stick.ox, stick.oy, 46, 0, 7); c.stroke(); const dx = stick.x - stick.ox, dy = stick.y - stick.oy, l = Math.min(46, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); c.fillStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.arc(stick.ox + Math.cos(a) * l, stick.oy + Math.sin(a) * l, 20, 0, 7); c.fill(); }
     const d = dashBtn(), me = v.d[net.me]; c.globalAlpha = me?.[2] ? 0.9 : 0.3; c.fillStyle = "#2B3A5E"; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "800 16px Figtree"; c.fillText("Dash", d.x, d.y + 1); c.globalAlpha = 1;
@@ -103,7 +108,7 @@ export function start(api: Api): Handle {
     const l = Math.hypot(tx, ty) || 1, bx = stick ? stick.ox : W * 0.3, by = stick ? stick.oy : H * 0.75; return [bx + (tx / l) * 40, by + (ty / l) * 40];
   }
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(frame); clearTimeout(timer); lob.destroy(); match?.stop(); canvas.remove(); }, resize: layout, relook: () => {},
+    destroy() { cancelAnimationFrame(frame); clearTimeout(frame); clearTimeout(timer); lob.destroy(); match?.stop(); sc?.destroy(); canvas.remove(); }, resize: layout, relook: () => {},
     pilot: aim,
     // Out of the round, or between rounds: a touch that does nothing, while the others finish.
     demo(): Gesture | null { if (!match) return lob.demo(); if (over) return null; const a = aim(); return a ? [[W * 0.3, H * 0.75], a] : [[W / 2, 70]]; },

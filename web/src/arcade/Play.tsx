@@ -7,7 +7,7 @@ import * as m from "../model";
 import { Gem, Icon, IconButton, Main, num, plural, scheme, Sheet, toolIcons } from "../parts";
 import * as a from "./arcade";
 import { Fx } from "./fx";
-import { type Event, rock, track } from "./goals";
+import { type Event, tokens, track, useToken } from "./goals";
 import { Gallery, LevelMap, Stars } from "./Map";
 import { Filling, RockSheet } from "./Rock";
 import { note, sampleRate, setCharacter, tone } from "./synth";
@@ -70,7 +70,7 @@ export function Play({ meta }: { meta: Meta }) {
     /** Buttons as the player sees them: counted where the game sets a limit. */
     const jot = () => a.setRun(saveKey, { tally: { key: puzzle, given, hints, day, helped } }), due = () => (hints < free ? 0 : hintPrice(hints - free));
     const show = () => { tools.value = raw.map((x) => {
-      if (x.icon === "hint") return { ...x, label: hints < free ? `Hint ${free - hints}` : hints < most ? "Hint" : "Hint 0", cost: hints < most ? due() : 0, off: x.off || hints >= most, act: () => { if (hints < most && m.wallet() >= due()) x.act(); } };
+      if (x.icon === "hint") { const token = due() > 0 && tokens().hint > 0; return { ...x, label: hints < free ? `Hint ${free - hints}` : hints < most ? (token ? `Hint · token ${tokens().hint}` : "Hint") : "Hint 0", cost: hints < most && !token ? due() : 0, off: x.off || hints >= most, act: () => { if (hints < most && (token || m.wallet() >= due())) x.act(); } }; }
       const limit = meta.limits?.[x.icon], left = limit === undefined ? Infinity : limit - (uses[x.icon] ?? 0);
       if (x.icon !== "undo" && limit === undefined) return x;
       return { ...x, label: limit === undefined ? x.label : `${x.label} ${Math.max(0, left)}`, off: x.off || left <= 0, act: () => {
@@ -93,7 +93,7 @@ export function Play({ meta }: { meta: Meta }) {
       hinted() {
         if (!alive) return;
         const now = JSON.stringify(board); if (asked === now) return;
-        if (due()) m.pay(due());
+        if (due() && !useToken("hint")) m.pay(due());
         asked = now; hints++; helped = true; jot(); show();
       },
       press(icon) { const t = tools.value.find((x) => x.icon === icon); if (t && !t.off) t.act(); },
@@ -129,7 +129,7 @@ export function Play({ meta }: { meta: Meta }) {
         if (e.won && mode !== "endless" && (again ? better : paying)) tell({ type: "win", id: meta.id, category: meta.category, clean: !helped });
         if (e.won) { if (isDaily) a.markDone(day, meta.id); m.play("win"); fx.fountain(); } else m.play("undo");
         /** Takes the loss back and plays on. */
-        const revive = (act: () => void) => () => { if (spent >= own + buys || (spent >= own && !m.pay(price(spent, own)))) return; a.setRun(k, { plays: r.plays, wins: r.wins, level: r.level, row: r.row }, true); spent++; finished = false; running.ended = null; ended.value = null; left.value = own - spent; cost.value = price(spent, own); act(); };
+        const revive = (act: () => void) => () => { if (spent >= own + buys || (spent >= own && !useToken("chance") && !m.pay(price(spent, own)))) return; a.setRun(k, { plays: r.plays, wins: r.wins, level: r.level, row: r.row }, true); spent++; finished = false; running.ended = null; ended.value = null; left.value = own - spent; cost.value = price(spent, own); act(); };
         left.value = own - spent; cost.value = price(spent, own);
         ended.value = { ...e, more: more && { label: more.label, act: revive(more.act) }, undo: back && revive(() => { undone = true; back(); }) };
       },
@@ -181,13 +181,13 @@ export function Play({ meta }: { meta: Meta }) {
           <div class="figures">{score.value !== null && <span class={record.value ? "best" : ""}><b>{num(score.value)}</b><small>{record.value ? "New best" : "Score"}</small></span>}{mode === "endless" && !record.value && run.best > 0 && <span><b>{num(run.best)}</b><small>Best</small></span>}{e.figures?.map(([l, v]) => <span key={l}><b>{v}</b><small>{l}</small></span>)}</div>
           {mode === "endless" && meta.medals && <p class="medals">{MEDALS.map((n, i) => <i key={n} class={i < (run.medals ?? 0) ? "on" : ""} style={{ "--m": ramps[MEDAL_TINT[i]][2] }} role="img" aria-label={`${n}${i < (run.medals ?? 0) ? ", won" : ""}`} />)}<small>{(run.medals ?? 0) < 4 ? `${MEDALS[run.medals ?? 0]} at ${num(meta.medals[run.medals ?? 0])}` : "All medals won"}</small></p>}
           {!quiet && e.won && row >= 3 && !isDaily && <p class="gold"><b>{row} wins in a row</b></p>}
-          {!quiet && (rock().ready > 0 ? <button class="plain glow" onClick={() => (opening.value = true)}>Crack a geode</button> : <Filling />)}
+          {!quiet && <Filling />}
           {isDaily && e.won ? <>{next ? <Main text={`Next: ${next.title}`} act={() => { const id = next.id; m.back(); setTimeout(() => playDaily(id)); }} /> : <p class="gold"><b>All three done for today</b></p>}</> : <Main text={e.won && levels ? `Level ${run.level}` : "Play again"} act={() => { if (e.won) replay.value = 0; round.value++; }} />}
           {levels && !isDaily && e.won && stars.value < 3 && <button class="plain" onClick={() => { replay.value = shownLevel.current; round.value++; }}>Try for three stars</button>}
           {pieces && e.won && !isDaily && <button class="plain" onClick={() => (gallery.value = true)}>Gallery</button>}
           {!e.won && e.undo && left.value > 0 && <button class="plain" onClick={e.undo}>Undo last move ({left.value} left)</button>}
           {!e.won && !e.undo && e.more && left.value > 0 && <button class="plain glow" onClick={e.more.act}>{e.more.label} ({left.value} left)</button>}
-          {!e.won && left.value <= 0 && left.value > -(meta.category === "arcade" ? 1 : BUYS) && (e.more ?? e.undo) && <button class="plain pay" disabled={m.wallet() < cost.value} onClick={e.more?.act ?? e.undo}>{e.more?.label ?? "Undo last move"}<Gem g={DIAMOND} size={20} />{num(cost.value)}<small>You have {num(m.wallet())}</small></button>}<button class="plain" onClick={m.back}>Home</button></Sheet>
+          {!e.won && left.value <= 0 && left.value > -(meta.category === "arcade" ? 1 : BUYS) && (e.more ?? e.undo) && <button class="plain pay" disabled={m.wallet() < cost.value && !tokens().chance} onClick={e.more?.act ?? e.undo}>{e.more?.label ?? "Undo last move"}{tokens().chance ? <small>Uses a second-chance token ({tokens().chance} left)</small> : <><Gem g={DIAMOND} size={20} />{num(cost.value)}<small>You have {num(m.wallet())}</small></>}</button>}<button class="plain" onClick={m.back}>Home</button></Sheet>
         : menu.value && <Sheet label="Paused"><h2>{meta.title}</h2><p>{name}</p><Main text="Resume" act={() => (menu.value = false)} />
           {meta.variants && !isDaily && <div class="choice" style={{ "--n": Math.min(3, meta.variants.length) }}>{meta.variants.map((x) => <label key={x.id}><input type="radio" name="variant" checked={x.id === variant.value} onChange={() => { a.update({ variant: { ...a.arcade.value.variant, [meta.id]: x.id } }); menu.value = false; replay.value = 0; variant.value = x.id; }} /><span>{x.name}</span></label>)}</div>}
           {levels && !isDaily && run.level > 1 && <button class="plain" onClick={() => (map.value = true)}>Levels</button>}{pieces && <button class="plain" onClick={() => (gallery.value = true)}>Gallery</button>}

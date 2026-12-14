@@ -27,6 +27,8 @@ export const SONGS: Record<string, Song> = {
   study: { bpm: 76, swing: 0.18, root: 57, scale: DORIAN, A: [1, 4, 1, 4, 6, 5, 1, 5], B: [4, 3, 6, 2, 4, 3, 2, 5], chords: "keys", chordInst: "keys", bass: "root", drums: "soft", lead: "keys", busy: 0.3, octave: 12, gain: 1, seed: 83 },
   library: { bpm: 88, swing: 0, root: 57, scale: MINOR, A: [1, 4, 7, 3, 6, 2, 5, 1], B: [6, 4, 5, 1, 6, 4, 5, 5], chords: "arp", chordInst: "harp", bass: "root", drums: "none", lead: "strings", busy: 0.4, octave: 12, gain: 1, seed: 97 },
   lounge: { bpm: 92, swing: 0.22, root: 53, scale: DORIAN, A: [2, 5, 1, 6, 2, 5, 1, 1], B: [4, 7, 3, 6, 2, 5, 1, 5], chords: "keys", chordInst: "keys", bass: "walk", drums: "brush", lead: "keys", busy: 0.4, octave: 12, gain: 1, seed: 101 },
+  // Late-night casino jazz: a slow swung minor groove with walking bass and brushes.
+  casino: { bpm: 84, swing: 0.28, root: 50, scale: DORIAN, A: [1, 4, 1, 5, 1, 4, 2, 5], B: [6, 2, 5, 1, 4, 7, 3, 6], chords: "keys", chordInst: "keys", bass: "walk", drums: "brush", lead: "keys", busy: 0.35, octave: 12, gain: 1, seed: 131 },
   kites: { bpm: 98, swing: 0.1, root: 62, scale: MAJOR, A: [1, 5, 6, 4, 1, 5, 4, 1], B: [4, 1, 5, 6, 4, 1, 5, 5], chords: "strum", chordInst: "harp", bass: "root", drums: "soft", lead: "pluck", busy: 0.5, octave: 12, gain: 1, seed: 107 },
   party: { bpm: 120, swing: 0.05, root: 60, scale: MIXO, A: [1, 7, 4, 1, 1, 7, 4, 5], B: [4, 5, 6, 4, 4, 5, 1, 1], chords: "stab", chordInst: "pluck", bass: "octave", drums: "four", lead: "marimba", busy: 0.6, octave: 12, gain: 0.9, seed: 113 },
   tide: { bpm: 68, swing: 0, root: 59, scale: MAJOR, A: [1, 4, 6, 5, 1, 4, 2, 5], B: [6, 4, 1, 5, 6, 4, 5, 5], chords: "pad", chordInst: "pad", bass: "sub", drums: "none", lead: "glass", busy: 0.25, octave: 12, gain: 1, seed: 127 },
@@ -43,7 +45,7 @@ const BY_GAME: Record<string, string> = {
   sudoku: "tide", picture: "tide", untangle: "tide", flip: "tide", sums: "tide", binary: "tide", skyline: "tide", isles: "tide", glide: "tide",
   gulp: "party", clash: "party", snap: "party", crew: "party", duel: "party", crater: "party", sketch: "party", guessit: "party", outsider: "party", liars: "lounge", ladders: "market", race: "market",
 };
-const BY_SHELF: Record<string, string> = { arcade: "neon", match: "garden", sort: "clockwork", brain: "study", words: "kites", cards: "lounge" };
+const BY_SHELF: Record<string, string> = { arcade: "neon", match: "garden", sort: "clockwork", brain: "study", words: "kites", cards: "lounge", casino: "casino" };
 export const songFor = (id: string, shelf: string) => BY_GAME[id] ?? BY_SHELF[shelf] ?? "home";
 
 // ---- instruments ----------------------------------------------------------------------------

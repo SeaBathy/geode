@@ -27,7 +27,7 @@ export class BowlScene {
   private pins: THREE.Mesh[] = []; private ball: THREE.Mesh; private fall: { t: number; axis: THREE.Vector3 }[] = [];
   private spinQ = new THREE.Quaternion(); private lastBall = new THREE.Vector3(); private W = 1; private H = 1;
   readonly canvas: HTMLCanvasElement;
-  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new BowlScene(host, under); } catch { return null; } }
+  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new BowlScene(host, under); } catch { return null; } }
   private constructor(host: HTMLElement, under: HTMLElement) {
     this.canvas = document.createElement("canvas"); this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; host.insertBefore(this.canvas, under);
     const ren = (this.ren = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true })); ren.outputColorSpace = THREE.SRGBColorSpace; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
@@ -86,5 +86,5 @@ export class BowlScene {
     this.lastBall.copy(at); this.ball.position.copy(at); this.ball.quaternion.copy(this.spinQ);
     this.ren.render(this.scene, this.cam);
   }
-  destroy() { this.ren.dispose(); this.canvas.remove(); }
+  destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }
 }

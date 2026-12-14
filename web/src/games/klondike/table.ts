@@ -24,6 +24,8 @@ export class Table {
   readonly canvas = document.createElement("canvas");
   deck = new Deck(50, 72, 1, false);
   slots: Slot[] = [];
+  /** Leave the cloth out, for a table drawn underneath in 3D. */
+  bare = false;
   /** Draws on top of the cards, or underneath them. */
   over?: (c: CanvasRenderingContext2D) => void; under?: (c: CanvasRenderingContext2D) => void;
   private c = this.canvas.getContext("2d")!;
@@ -163,7 +165,7 @@ export class Table {
   private draw(held: Set<number>) {
     const { c, api, w, h, bodies } = this, S = api.look.scheme, r = radius(w);
     c.clearRect(0, 0, api.width, api.height);
-    c.drawImage(this.felt(), 0, 0, api.width, api.height);
+    if (!this.bare) c.drawImage(this.felt(), 0, 0, api.width, api.height);
     for (const s of this.slots) {
       c.beginPath(); c.roundRect(s.x + 0.75, s.y + 0.75, w - 1.5, h - 1.5, r); c.fillStyle = S.light ? "rgba(0,0,0,.06)" : "rgba(255,255,255,.055)"; c.fill();
       c.strokeStyle = S.light ? "rgba(0,0,0,.26)" : "rgba(255,255,255,.24)"; c.lineWidth = 1.5; c.stroke();

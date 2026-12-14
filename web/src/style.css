@@ -131,3 +131,5 @@ fieldset { border: 0; padding: 0; margin: 12px 0; min-width: 0; } legend { paddi
 .install { padding: 12px 14px; }
 .install .row { display: flex; gap: 8px; align-items: center; }
 .install small { color: var(--soft); line-height: 1.35; }
+.harvest { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 10px 0; } .harvest small { display: block; color: var(--soft); } .buy .grow small { display: block; color: var(--soft); font-size: 12px; }
+.filling small { font-size: 12px; color: var(--soft); margin-left: 4px; }

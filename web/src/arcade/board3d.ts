@@ -12,7 +12,7 @@ export class Board3D {
   private tex: THREE.CanvasTexture; private paintC: HTMLCanvasElement; private meshes: THREE.Group[] = []; private W = 1; private H = 1; private key = "";
   private mats = new Map<string, THREE.Material>(); readonly canvas: HTMLCanvasElement; readonly px = 96;
   static make(host: HTMLElement, under: HTMLElement, cols: number, rows: number, frame = "#5A3A20") {
-    try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new Board3D(host, under, cols, rows, frame); } catch { return null; }
+    try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new Board3D(host, under, cols, rows, frame); } catch { return null; }
   }
   private constructor(host: HTMLElement, under: HTMLElement, readonly cols: number, readonly rows: number, frame: string) {
     this.canvas = document.createElement("canvas"); this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none"; host.insertBefore(this.canvas, under);
@@ -78,5 +78,5 @@ export class Board3D {
     });
     this.ren.render(this.scene, this.cam);
   }
-  destroy() { this.ren.dispose(); this.canvas.remove(); }
+  destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }
 }

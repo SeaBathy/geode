@@ -5,7 +5,7 @@ import { Drawn, Gem, Icon, IconButton, num } from "../parts";
 import * as a from "./arcade";
 import { drawCave, moods, things } from "./cave";
 import { owns } from "./goods";
-import { caveCount, caveNow, cavePrice } from "./Shop";
+import { caveCount, caveNow, cavePrice, harvestDue } from "./Shop";
 import { goals, questOf, reached, rock, swap } from "./goals";
 import { MEDALS, playDaily, playGame } from "./Play";
 import { drawRock, Filling, RockSheet } from "./Rock";
@@ -13,7 +13,7 @@ import { useSignal } from "@preact/signals";
 import type { Category, Meta } from "./types";
 import { Install } from "./Install";
 
-const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards and dice"]];
+const shelves: [Category, string][] = [["arcade", "Arcade"], ["match", "Match and merge"], ["sort", "Sort and escape"], ["brain", "Brain teasers"], ["words", "Words"], ["cards", "Cards and dice"], ["casino", "Casino tables"]];
 
 /** Games matching what was typed, best first: names that start with it, then names with it, then what the game is about. */
 function find(all: Meta[], text: string): Meta[] {
@@ -67,7 +67,7 @@ export function Hub() {
       {!quiet && <section class="panel quests"><div class="row"><h2 class="grow">Quests</h2>{ready ? null : <Filling />}</div>
         {ready > 0 && <button class="rockready" onClick={() => (opening.value = true)}><Drawn w={56} h={56} deps={[ready]} draw={(c) => { c.scale(0.56, 0.56); drawRock(c, 1, "#BFE9FF"); }} /><b>{ready === 1 ? "A geode is ready to crack" : `${ready} geodes are ready to crack`}</b></button>}
         {goals(day).list.map((x, i) => { const q = questOf(x.id), ok = reached(x); return <div class={`quest${ok ? " ok" : ""}`} key={x.id}><span class="grow">{q.text}<i><b style={{ width: `${(x.have / q.need) * 100}%` }} /></i></span>{ok ? <Icon i="check" /> : <><small>{x.have} / {q.need}</small><button aria-label={`Swap: ${q.text}`} title="Swap for another" onClick={() => swap(day, i)}><Icon d="M5 9A7.5 7.5 0 0 1 18.5 8M19 4V8.5H14.5M19 15A7.5 7.5 0 0 1 5.5 16M5 20V15.5H9.5" /></button></>}</div>; })}</section>}
-      <button class="panel cavecard" onClick={() => m.open("cave")}><Drawn w={92} h={92} deps={[cave, caveCount(cave)]} draw={(c) => { c.beginPath(); c.roundRect(0, 0, 92, 92, 10); c.clip(); c.scale(92 / 400, 92 / 400); c.translate(0, -90); drawCave(c, moods[cave], (id) => owns(`cave${cave}:${id}`)); }} /><span class="grow"><b>{moods[cave].name}</b><small>{want ? <>Next: {want.name.toLowerCase()}, {m.wallet() >= cost ? <em>ready to add</em> : `${num(cost - m.wallet())} more gems`}</> : "Finished"}</small><i><b style={{ width: `${(caveCount(cave) / things.length) * 100}%` }} /></i></span></button>
+      <button class="panel cavecard" onClick={() => m.open("cave")}><Drawn w={92} h={92} deps={[cave, caveCount(cave)]} draw={(c) => { c.beginPath(); c.roundRect(0, 0, 92, 92, 10); c.clip(); c.scale(92 / 400, 92 / 400); c.translate(0, -90); drawCave(c, moods[cave], (id) => owns(`cave${cave}:${id}`)); }} /><span class="grow"><b>{moods[cave].name}</b><small>{harvestDue() > 0 ? <em>{num(harvestDue())} gems to harvest</em> : want ? <>Next: {want.name.toLowerCase()}, {m.wallet() >= cost ? <em>ready to add</em> : `${num(cost - m.wallet())} more gems`}</> : "Finished"}</small><i><b style={{ width: `${(caveCount(cave) / things.length) * 100}%` }} /></i></span></button>
       {opening.value && <div class="modal"><RockSheet close={() => (opening.value = false)} /></div>}
       {recent.length > 0 && <section><h3>Carry on</h3><div class="strip">{recent.map((g) => <button key={g.id} class="panel" onClick={() => open(g)}><Picture g={g} size={44} /><span><b>{g.title}</b><small>{line(g)}</small></span></button>)}</div></section>}
       {fav.length > 0 && <section><h3>Favourites</h3><div class="shelf">{fav.map(tile)}</div></section>}

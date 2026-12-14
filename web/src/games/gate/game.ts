@@ -38,13 +38,20 @@ export function start(api: Api): Handle {
   }
   function draw(c: CanvasRenderingContext2D) {
     const S = api.look.scheme, Y = (y: number) => H - (y - cam);
-    c.fillStyle = S.light ? "#DDE6EA" : "#121826"; c.fillRect(0, 0, W, H);
+    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, S.light ? "#E8EEF2" : "#0B1022"); bg.addColorStop(1, S.light ? "#CFDCE4" : "#1A1436"); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    // Specks of light drift past slower than the gates.
+    for (let i = 0; i < 40; i++) { const x = (i * 3.71) % W, y = ((i * 5.13 + cam * (0.2 + (i % 3) * 0.15)) % (H + 1)); c.globalAlpha = 0.15 + (i % 4) * 0.08; c.fillStyle = S.light ? "#7A8FA0" : "#fff"; c.fillRect(x, y, 0.06, 0.06); } c.globalAlpha = 1;
     if (flash) { c.fillStyle = `rgba(255,255,255,${flash * 0.12})`; c.fillRect(0, 0, W, H); }
     for (const g of s.gates) {
       const y = Y(g.y); if (y < -4 || y > H + 4) continue;
       if (g.kind === "bar") { const off = ((g.at * 2) % W + W) % W; for (let k = -1; k < 5; k++) { c.fillStyle = shade(r.COLOURS[((k % 4) + 4) % 4])[1]; c.fillRect(off + k * (W / 4) - W, y - r.BAND / 2, W / 4 - 0.06, r.BAND); c.fillRect(off + k * (W / 4), y - r.BAND / 2, W / 4 - 0.06, r.BAND); } continue; }
       for (const [rad, at] of g.kind === "pair" ? [[g.r, g.at], [g.r * 0.7, -g.at]] : [[g.r, g.at]]) {
-        for (let q = 0; q < 4; q++) { c.strokeStyle = shade(r.COLOURS[q])[1]; c.lineWidth = r.BAND; c.lineCap = "butt"; c.beginPath(); c.arc(W / 2, y, rad, -(at + q * Math.PI / 2) - Math.PI / 2 + 0.03, -(at + q * Math.PI / 2) + 0 - 0.03, false); c.stroke(); }
+        for (let q = 0; q < 4; q++) {
+          const a0 = -(at + q * Math.PI / 2) - Math.PI / 2 + 0.03, a1 = -(at + q * Math.PI / 2) - 0.03, sh = shade(r.COLOURS[q]); c.lineCap = "butt";
+          if (!S.light) { c.globalAlpha = 0.25; c.strokeStyle = sh[2]; c.lineWidth = r.BAND * 2.2; c.beginPath(); c.arc(W / 2, y, rad, a0, a1); c.stroke(); c.globalAlpha = 1; }
+          c.strokeStyle = sh[1]; c.lineWidth = r.BAND; c.beginPath(); c.arc(W / 2, y, rad, a0, a1); c.stroke();
+          c.strokeStyle = sh[3] ?? sh[2]; c.lineWidth = r.BAND * 0.22; c.beginPath(); c.arc(W / 2, y, rad - r.BAND * 0.25, a0 + 0.02, a1 - 0.02); c.stroke();
+        }
       }
     }
     for (const o of s.orbs) {

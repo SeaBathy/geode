@@ -40,14 +40,27 @@ export function start(api: Api): Handle {
     wake();
   });
 
+  const floors = new Map<string, HTMLCanvasElement>();
   function court(v: r.View, i: number, x0: number, y0: number, scale: number, full: boolean) {
     const ct = v.c[i], q = ramps[net!.seats[i].gem], X = (x: number) => x0 + x * scale, Y = (y: number) => y0 + y * scale;
-    const g = c.createLinearGradient(0, y0, 0, y0 + r.CH * scale); g.addColorStop(0, "#0E1428"); g.addColorStop(1, ct.u ? "#4A1622" : "#172446"); c.fillStyle = g; c.fillRect(x0, y0, r.CW * scale, r.CH * scale);
+    // The floor, its grid and the lit walls change only with size and colour, so they are painted once.
+    const bw = Math.ceil(r.CW * scale), bh = Math.ceil(r.CH * scale), bk = `${bw} ${bh} ${ct.u ? 1 : 0} ${q[1]} ${full} ${dpr}`;
+    let bg = floors.get(bk);
+    if (!bg) {
+      bg = document.createElement("canvas"); bg.width = Math.ceil(bw * dpr); bg.height = Math.ceil(bh * dpr); const b = bg.getContext("2d")!; b.scale(dpr, dpr);
+      const g = b.createLinearGradient(0, 0, 0, bh); g.addColorStop(0, "#0E1428"); g.addColorStop(1, ct.u ? "#4A1622" : "#172446"); b.fillStyle = g; b.fillRect(0, 0, bw, bh);
+      if (full) { b.strokeStyle = "rgba(120,160,255,.08)"; b.lineWidth = 1; b.beginPath(); for (let x = 1; x < r.CW; x++) { b.moveTo(x * scale, 0); b.lineTo(x * scale, bh); } for (let y = 1; y < r.CH; y++) { b.moveTo(0, y * scale); b.lineTo(bw, y * scale); } b.stroke(); }
+      for (const side of [0, bw]) { const wg = b.createLinearGradient(side ? side - 12 : 12, 0, side, 0); wg.addColorStop(0, q[1] + "00"); wg.addColorStop(1, q[1] + "AA"); b.fillStyle = wg; b.fillRect(side ? side - 12 : 0, 0, 12, bh); }
+      if (floors.size > 12) floors.clear(); floors.set(bk, bg);
+    }
+    c.drawImage(bg, x0, y0, bw, bh);
+    const pg = c.createRadialGradient(X(ct.p), Y(r.PADDLE_Y), 2, X(ct.p), Y(r.PADDLE_Y), r.PADDLE_W * scale * 0.9); pg.addColorStop(0, q[1] + "55"); pg.addColorStop(1, q[1] + "00"); c.fillStyle = pg; c.fillRect(X(ct.p) - r.PADDLE_W * scale, Y(r.PADDLE_Y) - r.PADDLE_W * scale, r.PADDLE_W * scale * 2, r.PADDLE_W * scale * 2);
     // Gateways along the top, one for each other court still playing.
     const to = v.c.map((cc, j) => (cc.o || j === i ? -1 : j)).filter((j) => j >= 0);
     to.forEach((j, n) => { const w = (r.CW * scale) / to.length, qq = ramps[net!.seats[j].gem]; c.fillStyle = qq[1]; c.globalAlpha = 0.8; c.fillRect(x0 + n * w + 2, y0, w - 4, full ? 10 : 3); c.globalAlpha = 1; if (full) { c.fillStyle = "#fff"; c.font = "700 12px Figtree"; c.textAlign = "center"; c.fillText(`${name(j)} ${"♥".repeat(v.c[j].h)}`, x0 + n * w + w / 2, y0 + 24); } });
     for (const [bx, by, gold] of ct.b) {
       if (gold) { c.fillStyle = "rgba(255,215,121,.35)"; c.beginPath(); c.arc(X(bx), Y(by), r.BALL * scale * 1.7, 0, 7); c.fill(); }
+      c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(X(bx) + 3, Y(by) + 5, r.BALL * scale, r.BALL * scale * 0.7, 0, 0, 7); c.fill();
       drawGem(c, gold ? 4 : 2, X(bx), Y(by), r.BALL * scale * 1.15);
     }
     // The paddle: this phone's own follows the finger straight away.

@@ -65,8 +65,16 @@ export function start(api: Api): Handle {
     scene ??= document.createElement("canvas"); if (scene.width !== W * px) { scene.width = W * px; scene.height = H * px; }
     const g2 = scene.getContext("2d")!; g2.setTransform(px, 0, 0, px, 0, 0);
     const g = g2.createLinearGradient(0, 0, 0, H); g.addColorStop(0, light ? "#8EC5EA" : "#16223F"); g.addColorStop(1, light ? "#E7EEF4" : "#3A3050"); g2.fillStyle = g; g2.fillRect(0, 0, W, H);
+    // Stars or a sun, and two far ridges behind the battlefield.
+    let k = 7; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+    if (!light) for (let i = 0; i < 60; i++) { g2.globalAlpha = 0.3 + rnd() * 0.6; g2.fillStyle = "#fff"; g2.fillRect(rnd() * W, rnd() * H * 0.5, 0.05, 0.05); }
+    g2.globalAlpha = 1; const sun = g2.createRadialGradient(W * 0.2, H * 0.18, 0.2, W * 0.2, H * 0.18, 2.4); sun.addColorStop(0, light ? "rgba(255,250,220,1)" : "rgba(240,235,255,.9)"); sun.addColorStop(0.3, light ? "rgba(255,240,190,.6)" : "rgba(200,200,255,.25)"); sun.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = sun; g2.fillRect(0, 0, W, H * 0.5);
+    for (const [base, amp, col, f] of [[H * 0.5, 1.6, light ? "rgba(110,140,170,.45)" : "rgba(60,60,110,.6)", 0.7], [H * 0.58, 1.1, light ? "rgba(90,120,120,.55)" : "rgba(45,45,80,.8)", 1.3]] as const) { g2.fillStyle = col; g2.beginPath(); g2.moveTo(0, H); for (let x = 0; x <= W; x += 0.25) g2.lineTo(x, base - amp * (0.5 + 0.5 * Math.sin(x * f * 0.6 + f * 3) * Math.cos(x * f * 0.23))); g2.lineTo(W, H); g2.fill(); }
     const gg = g2.createLinearGradient(0, H * 0.4, 0, H); gg.addColorStop(0, light ? "#6FA35A" : "#3F6B45"); gg.addColorStop(0.15, light ? "#8A6A45" : "#5A442C"); gg.addColorStop(1, light ? "#5A4430" : "#2A1E14");
     g2.fillStyle = gg; g2.beginPath(); g2.moveTo(0, H); for (let i = 0; i < COLS; i++) g2.lineTo((i / COLS) * W, s.ground[i]); g2.lineTo(W, s.ground[COLS - 1]); g2.lineTo(W, H); g2.fill();
+    // A grassy lip along the top of the ground, and pebbles in the soil.
+    g2.strokeStyle = light ? "#8FC66E" : "#5E9A5E"; g2.lineWidth = 0.14; g2.lineJoin = "round"; g2.beginPath(); for (let i = 0; i < COLS; i++) g2.lineTo((i / COLS) * W, s.ground[i] + 0.05); g2.lineTo(W, s.ground[COLS - 1] + 0.05); g2.stroke();
+    g2.save(); g2.clip(); k = 3; for (let i = 0; i < 60; i++) { const x = rnd() * W, top = s.ground[Math.min(COLS - 1, Math.floor((x / W) * COLS))], y = top + 0.4 + rnd() * (H - top); g2.fillStyle = `rgba(0,0,0,${0.12 + rnd() * 0.15})`; g2.beginPath(); g2.ellipse(x, y, 0.08 + rnd() * 0.12, 0.06 + rnd() * 0.06, rnd() * 3, 0, 7); g2.fill(); } g2.restore();
     return scene;
   }
   function aimFrom(p: NonNullable<typeof pull>): [number, number] { const d = Math.min(PULL, Math.hypot(p.dx, p.dy)); return [Math.atan2(-p.dy, -p.dx), d / PULL]; }
@@ -82,7 +90,7 @@ export function start(api: Api): Handle {
       c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(t.x - 0.5, y - 1.05, 1, 0.13); c.fillStyle = t.hp > 50 ? "#4FD8A8" : t.hp > 25 ? "#FFC24A" : "#FF6B7F"; c.fillRect(t.x - 0.5, y - 1.05, t.hp / 100, 0.13);
       if (p === s.turn && !over) { c.fillStyle = "#FFE27A"; c.beginPath(); c.moveTo(t.x - 0.18, y - 1.45); c.lineTo(t.x + 0.18, y - 1.45); c.lineTo(t.x, y - 1.2); c.fill(); }
     });
-    for (const b of s.shots) if (b.alive) { c.fillStyle = "#fff"; c.beginPath(); c.arc(b.x, b.y, 0.12, 0, 7); c.fill(); }
+    for (const b of s.shots) if (b.alive) { const tg = c.createRadialGradient(b.x, b.y, 0.02, b.x, b.y, 0.45); tg.addColorStop(0, "rgba(255,230,160,.8)"); tg.addColorStop(1, "rgba(255,160,80,0)"); c.fillStyle = tg; c.fillRect(b.x - 0.45, b.y - 0.45, 0.9, 0.9); c.fillStyle = "#fff"; c.beginPath(); c.arc(b.x, b.y, 0.12, 0, 7); c.fill(); }
     for (const q of rings) { c.strokeStyle = `rgba(255,210,120,${1 - q.t * 2})`; c.lineWidth = 0.15; c.beginPath(); c.arc(q.x, q.y, q.r * (0.4 + q.t * 1.4), 0, 7); c.stroke(); }
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.06, b.y - 0.06, 0.12, 0.12); } c.globalAlpha = 1;
     if (flash) { c.fillStyle = `rgba(255,230,180,${flash * 0.18})`; c.fillRect(0, 0, W, H); }

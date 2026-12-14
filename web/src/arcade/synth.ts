@@ -21,7 +21,7 @@ let hiss: AudioBuffer | null = null;
 /** Each kind of game has its own sound character, and each game its own small pitch, so no two sound alike. */
 export type Character = "wood" | "glass" | "felt" | "synth" | "crystal" | "plain";
 let character: Character = "plain", pitchOf = 1;
-const BY_SHELF: Record<string, Character> = { words: "wood", cards: "felt", brain: "glass", arcade: "synth", match: "crystal", sort: "wood" };
+const BY_SHELF: Record<string, Character> = { words: "wood", cards: "felt", casino: "felt", brain: "glass", arcade: "synth", match: "crystal", sort: "wood" };
 export function setCharacter(id: string, shelf: string) {
   character = BY_SHELF[shelf] ?? "plain"; let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
   pitchOf = 2 ** (((((h % 9) + 9) % 9) - 4) / 36);

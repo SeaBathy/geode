@@ -3,7 +3,7 @@
 import type { Scheme } from "../art";
 import type { ToneName } from "./synth";
 
-export type Category = "match" | "sort" | "brain" | "words" | "cards" | "arcade";
+export type Category = "match" | "sort" | "brain" | "words" | "cards" | "casino" | "arcade";
 
 /** A variant may play differently from the rest, such as levels in an otherwise endless game. An empty id keeps the progress a game had before it got variants. */
 export interface Variant { id: string; name: string; mode?: Meta["mode"] }

@@ -51,13 +51,14 @@ export function start(api: Api): Handle {
   function backdrop() {
     const px = Math.max(4, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); if (back && px === backPx) return back; backPx = px;
     back = document.createElement("canvas"); back.width = W * px; back.height = H * px; const b = back.getContext("2d")!; b.setTransform(px, 0, 0, px, 0, 0);
-    b.fillStyle = "#060914"; b.fillRect(0, 0, W, H);
+    const deep = b.createRadialGradient(W / 2, H / 2, 1, W / 2, H / 2, Math.max(W, H) * 0.7); deep.addColorStop(0, "#0E1530"); deep.addColorStop(1, "#04060E"); b.fillStyle = deep; b.fillRect(0, 0, W, H);
     b.strokeStyle = "rgba(90,140,255,.08)"; b.lineWidth = 0.04; for (let x = 0; x <= GW; x += 2) { b.beginPath(); b.moveTo(M + x, M); b.lineTo(M + x, M + GH); b.stroke(); } for (let y = 0; y <= GH; y += 2) { b.beginPath(); b.moveTo(M, M + y); b.lineTo(M + GW, M + y); b.stroke(); }
     b.strokeStyle = "rgba(140,190,255,.5)"; b.lineWidth = 0.15; b.strokeRect(M, M, GW, GH); return back;
   }
   function draw(c: CanvasRenderingContext2D) {
     c.drawImage(backdrop(), 0, 0, W, H);
     c.drawImage(paint(), M, M, GW, GH);
+    for (let p = 0; p < 4; p++) { const q = s.riders[p]; if (!q.alive) continue; const hx = M + q.x + 0.5, hy = M + q.y + 0.5, halo = c.createRadialGradient(hx, hy, 0.1, hx, hy, 1.8); halo.addColorStop(0, ramps[GEM[p]][2] + "AA"); halo.addColorStop(1, ramps[GEM[p]][2] + "00"); c.fillStyle = halo; c.fillRect(hx - 1.8, hy - 1.8, 3.6, 3.6); }
     for (let p = 0; p < 4; p++) { const q = s.riders[p]; if (!q.alive) continue; c.fillStyle = "#fff"; c.shadowColor = ramps[GEM[p]][2]; c.shadowBlur = 0; c.beginPath(); c.arc(M + q.x + 0.5, M + q.y + 0.5, 0.55, 0, 7); c.fill(); c.fillStyle = ramps[GEM[p]][2]; c.beginPath(); c.arc(M + q.x + 0.5, M + q.y + 0.5, 0.35, 0, 7); c.fill(); }
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.15, b.y - 0.15, 0.3, 0.3); } c.globalAlpha = 1;
     if (flash) { c.fillStyle = `rgba(255,255,255,${flash * 0.1})`; c.fillRect(0, 0, W, H); }

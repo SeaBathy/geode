@@ -9,9 +9,9 @@ import type { Stage } from "./stage";
 export class Stage3D {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
   readonly sun: THREE.DirectionalLight; readonly canvas: HTMLCanvasElement; private ren: THREE.WebGLRenderer;
-  private worldW: number; private worldH: number;
+  private worldW: number; private worldH: number; private ratio = Math.min(devicePixelRatio || 1, 2); private slow = 0; private frames = 0; private size: [number, number] = [1, 1];
   static make(host: HTMLElement, under: HTMLElement, worldW: number, worldH: number) {
-    try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new Stage3D(host, under, worldW, worldH); } catch { return null; }
+    try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new Stage3D(host, under, worldW, worldH); } catch { return null; }
   }
   private constructor(host: HTMLElement, under: HTMLElement, w: number, h: number) {
     this.worldW = w; this.worldH = h;
@@ -25,7 +25,7 @@ export class Stage3D {
   }
   /** Matches the stage: the world's rectangle on screen, from the stage's scale and offset. */
   fit(st: Pick<Stage, "scale" | "left" | "top">, W: number, H: number) {
-    this.ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.ren.setSize(W, H, false);
+    this.size = [W, H]; this.ren.setPixelRatio(this.ratio); this.ren.setSize(W, H, false);
     // A camera straight above the middle of the screen, high enough that the surface scale is the stage's.
     const height = H / 2 / st.scale / Math.tan((this.cam.fov * Math.PI) / 360), mx = (W / 2 - st.left) / st.scale, my = (H / 2 - st.top) / st.scale;
     this.cam.aspect = W / H; this.cam.position.set(mx, -my, height); this.cam.up.set(0, 1, 0); this.cam.lookAt(mx, -my, 0); this.cam.far = height * 3; this.cam.updateProjectionMatrix();
@@ -34,8 +34,17 @@ export class Stage3D {
   /** A point of the stage's world, at a height. */
   at(x: number, y: number, z = 0) { return new THREE.Vector3(x, -y, z); }
   place(o: THREE.Object3D, x: number, y: number, z = 0) { o.position.set(x, -y, z); }
-  render() { this.ren.render(this.scene, this.cam); }
-  destroy() { this.ren.dispose(); this.canvas.remove(); }
+  /** Draws, and on a phone that can't keep up, draws fewer pixels and then drops the shadows. */
+  render() {
+    const t0 = performance.now(); this.ren.render(this.scene, this.cam); const took = performance.now() - t0;
+    this.slow = this.slow * 0.9 + (took > 14 ? 1 : 0) * 0.1; this.frames++;
+    if (this.frames > 8 && this.slow > 0.5) {
+      this.frames = 0; this.slow = 0;
+      if (this.ratio > 0.75) { this.ratio = Math.max(0.75, this.ratio * 0.65); this.ren.setPixelRatio(this.ratio); this.ren.setSize(this.size[0], this.size[1], false); }
+      else if (this.ren.shadowMap.enabled) { this.ren.shadowMap.enabled = false; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true)); }); }
+    }
+  }
+  destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }
 }
 /** A material with a little shine, for things made of plastic or paint. */
 export const glossy = (color: string, rough = 0.3) => new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.6, clearcoatRoughness: 0.15 });

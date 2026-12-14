@@ -35,7 +35,7 @@ export class Dice3D {
   readonly canvas: HTMLCanvasElement;
 
   static make(host: HTMLElement, colour = "#FBF8F1"): Dice3D | null {
-    try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new Dice3D(host, colour); } catch { return null; }
+    try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new Dice3D(host, colour); } catch { return null; }
   }
   private constructor(host: HTMLElement, colour: string) {
     this.canvas = document.createElement("canvas"); this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
@@ -102,5 +102,5 @@ export class Dice3D {
     this.r.render(this.scene, this.cam);
     if (this.rolls.size && !this.frame) this.frame = requestAnimationFrame((t) => this.step(t));
   }
-  destroy() { this.dead = true; cancelAnimationFrame(this.frame); this.r.dispose(); this.canvas.remove(); }
+  destroy() { this.dead = true; cancelAnimationFrame(this.frame); this.r.dispose(); this.r.forceContextLoss(); this.canvas.remove(); }
 }

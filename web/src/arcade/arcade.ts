@@ -30,6 +30,10 @@ export interface Arcade {
   spent?: number;
   /** Things bought in the shop and cave, and what is in use. */
   owned?: string[]; wear?: Record<string, string>;
+  /** Tokens from the shop and from geodes: a free hint, or a free second chance, used before any gems. */
+  tokens?: { hint: number; chance: number };
+  /** The cave's harvest: when it was last collected, in days since 1970. */
+  harvest?: number;
   /** Hides quests, geodes and streaks. */
   quiet?: boolean;
 }
@@ -45,9 +49,9 @@ export function clean(v: any): Arcade {
   for (const [k, x] of Object.entries(v.days ?? {})) a.days[k] = strings(x);
   const g = v.goals, r = v.rock;
   if (g && Array.isArray(g.list) && g.list.every((x: any) => x && typeof x.id === "string")) a.goals = { day: count(g.day), swaps: count(g.swaps), opened: strings(g.opened), list: g.list.slice(0, 3).map((x: any) => ({ id: x.id, have: count(x.have) })) };
-  if (r && typeof r === "object") a.rock = { fill: count(r.fill) % 3, ready: Math.min(99, count(r.ready)), cracked: count(r.cracked) };
+  if (r && typeof r === "object") a.rock = { fill: count(r.fill) % 5, ready: Math.min(3, count(r.ready)), cracked: count(r.cracked) };
   for (const [k, x] of Object.entries<any>(v.boards ?? {})) if (x && typeof x === "object") (a.boards ??= {})[k] = { day: count(x.day), n: count(x.n) };
-  a.quiet = v.quiet === true; a.spent = count(v.spent); a.owned = strings(v.owned); a.wear = {};
+  a.tokens = { hint: Math.min(999, count(v.tokens?.hint)), chance: Math.min(999, count(v.tokens?.chance)) }; if (typeof v.harvest === "number" && Number.isFinite(v.harvest)) a.harvest = Math.floor(v.harvest); a.quiet = v.quiet === true; a.spent = count(v.spent); a.owned = strings(v.owned); a.wear = {};
   for (const [k, x] of Object.entries(v.wear ?? {})) if (typeof x === "string") a.wear[k] = x;
   a.favourites = strings(v.favourites); a.recent = strings(v.recent); a.seen = strings(v.seen);
   return a;

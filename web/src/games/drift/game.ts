@@ -52,14 +52,20 @@ export function start(api: Api): Handle {
     c.lineWidth = rad * 0.08; c.strokeStyle = q[3]; c.beginPath(); pts.forEach((p) => c.lineTo(...p)); c.closePath(); c.stroke();
     rockArt.set(key, e); return e;
   }
+  let nebula: HTMLCanvasElement | null = null;
   function draw(c: CanvasRenderingContext2D) {
-    c.fillStyle = "#0B0E1E"; c.fillRect(0, 0, W, H);
+    if (!nebula) {
+      // A soft nebula behind the stars, painted once.
+      nebula = document.createElement("canvas"); nebula.width = 256; nebula.height = Math.round(256 * H / W); const n = nebula.getContext("2d")!; n.fillStyle = "#070A18"; n.fillRect(0, 0, nebula.width, nebula.height);
+      for (const [fx, fy, fr, col] of [[0.25, 0.3, 0.55, "rgba(110,60,170,.35)"], [0.8, 0.65, 0.5, "rgba(40,110,170,.3)"], [0.55, 0.9, 0.4, "rgba(170,60,110,.22)"]] as const) { const g = n.createRadialGradient(fx * 256, fy * nebula.height, 2, fx * 256, fy * nebula.height, fr * 256); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); n.fillStyle = g; n.fillRect(0, 0, 256, nebula.height); }
+    }
+    c.drawImage(nebula, 0, 0, W, H);
     for (const [x, y, b] of stars) { c.globalAlpha = b; c.fillStyle = "#fff"; c.fillRect(x, y, 0.05, 0.05); } c.globalAlpha = 1;
     // Everything near an edge is drawn on the far side too.
     const each = (x: number, y: number, rad: number, f: (x: number, y: number) => void) => { for (const dx of [0, x < rad ? W : x > W - rad ? -W : 0]) for (const dy of [0, y < rad ? H : y > H - rad ? -H : 0]) { if (dx || dy || (!dx && !dy)) f(x + dx, y + dy); if (!dx && !dy) continue; } };
     for (const d of s.drops) { c.globalAlpha = Math.min(1, d.life); c.fillStyle = d.kind === "spread" ? ramps[4][2] : ramps[1][2]; c.beginPath(); c.arc(d.x, d.y, 0.32, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "700 0.4px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(d.kind === "spread" ? "3" : "S", d.x, d.y + 0.02); } c.globalAlpha = 1;
     for (const q of s.rocks) { const img = rock(q.size, q.gem), rad = r.SIZE[q.size]; each(q.x, q.y, rad, (x, y) => { c.save(); c.translate(x, y); c.rotate(q.a); c.drawImage(img, -rad * 1.1, -rad * 1.1, rad * 2.2, rad * 2.2); c.restore(); }); }
-    c.fillStyle = "#FFF2B0"; for (const b of s.shots) c.fillRect(b.x - 0.06, b.y - 0.06, 0.12, 0.12);
+    for (const b of s.shots) { const g = c.createRadialGradient(b.x, b.y, 0.01, b.x, b.y, 0.3); g.addColorStop(0, "rgba(255,240,170,.9)"); g.addColorStop(1, "rgba(255,200,90,0)"); c.fillStyle = g; c.fillRect(b.x - 0.3, b.y - 0.3, 0.6, 0.6); c.fillStyle = "#FFFBE0"; c.fillRect(b.x - 0.06, b.y - 0.06, 0.12, 0.12); }
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][3]; c.fillRect(b.x - 0.05, b.y - 0.05, 0.1, 0.1); } c.globalAlpha = 1;
     if (!over) each(s.x, s.y, 0.6, (x, y) => {
       c.save(); c.translate(x, y); c.rotate(s.a); if (s.safe && Math.floor(s.t * 10) % 2) c.globalAlpha = 0.4;

@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.1 (all games)
+
+New: a casino shelf, pool, and a fairer, more useful geode, shop and cave.
+- Eight Ball Pool in 3D against the computer (easy, medium, hard) or a friend: real ball physics, rolling numbered balls, an aim line that shows where both balls go, a power strip, ball in hand after fouls and the full eight-ball rules.
+- Casino tables, all with play chips only (never money or gems; the refill is free):
+  - Blackjack with one, two, six or eight decks. The shoe is shuffled from your phone's secure random source, dealt in order to the cut card and only then shuffled again, and it's saved, so leaving never changes a card. Double, split, insurance, surrender and a basic-strategy hint.
+  - Count trainer: Blackjack showing the Hi-Lo running and true count, with a quiz between hands, plus Count Drill, a levelled game of flashing cards that ends in a count.
+  - Texas Hold'em, no limit, at a table of five, against sharp players or heads-up, with side pots and an odds button. Every hand is a fresh secure shuffle.
+  - Video Poker (Jacks or Better, full 9/6 pay table), Baccarat from an eight-deck shoe with a bead road, Three Card Poker with Pair Plus, and European roulette.
+- The casino in 3D: card games sit on a real table with lamp-lit felt, a padded leather armrest and a wooden edge; chips are little 3D models; roulette has a full 3D wheel whose ball runs the track and drops into its pocket. The pool table has three hanging lamps and stands in a dark room.
+- Geodes no longer pop up after every game: one fills over five wins (a finished quest counts as two), you hold up to three, and you open them from the home screen. Geodes now come common, rare (one in four, and every fifth at least) and epic (one in twenty), with more gems, hint and second-chance tokens, and epic ones hold a shop item you don't have yet. Open all at once when you have several.
+- The shop sells helpers: hint tokens and second-chance tokens, used before any gems are charged.
+- The crystal cave now pays back: everything placed in it grows gems every day (3% of its price, plus a bonus for each finished cave), collected up to three days at a time. Every piece still to add is listed with what it will grow.
+
+Part thirteen of the big overhaul: the plainest arcade games get a new look.
+- Crystal Clash in 3D: glass marbles with a gem inside roll and bump on a floating crystal platform whose rim glows red as it shrinks, and fallers drop away into space.
+- Sky Bridge: a starry sky with a moon, two ranges of crystal peaks drifting by, and cut-crystal pillars with lit and shaded faces.
+- Balloon Rise: puffy shaded clouds, stars as you climb, a shiny balloon and a glassy shield bubble.
+- Moon Lander: a galaxy band, a ringed planet with a glow, cratered ground and a flickering flame.
+- Colour Gate: glowing rings with bright inner edges on a deep sky with drifting specks.
+- Gem Volley: a glowing court floor, lit side walls, a paddle glow and ball shadows.
+- Light Trails: trails that glow and riders with halos. Crater Duel: a moonlit sky, far ridges, a grassy lip and glowing shells. Rock Drift: a soft nebula and glowing shots.
+- 3D games now step down their picture quality by themselves on phones that can't keep up, and free their graphics memory when you leave.
+
 ## 1.3.0 (all games)
 
 Part twelve of the big overhaul.

@@ -24,7 +24,7 @@ export class DartScene {
   private ren: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(0, 1, 0, -1, 1, 5000);
   private board = new THREE.Group(); private darts: THREE.Group[] = []; private flyer: THREE.Group; private R = 100; private cx = 0; private cy = 0;
   readonly canvas: HTMLCanvasElement;
-  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new DartScene(host, under); } catch { return null; } }
+  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new DartScene(host, under); } catch { return null; } }
   private constructor(host: HTMLElement, under: HTMLElement) {
     this.canvas = document.createElement("canvas"); this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; host.insertBefore(this.canvas, under);
     const ren = (this.ren = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true })); ren.outputColorSpace = THREE.SRGBColorSpace; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
@@ -83,5 +83,5 @@ export class DartScene {
     this.draw();
   }
   private draw() { this.ren.render(this.scene, this.cam); }
-  destroy() { this.ren.dispose(); this.canvas.remove(); }
+  destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }
 }

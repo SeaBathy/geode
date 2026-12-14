@@ -48,30 +48,44 @@ export function start(api: Api): Handle {
     const u = Math.max(8, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); sky = document.createElement("canvas"); sky.width = W * u; sky.height = H * u; const c = sky.getContext("2d")!; c.scale(u, u);
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, api.look.scheme.light ? "#9CC9E8" : "#1C2A55"); g.addColorStop(1, api.look.scheme.light ? "#F2D7C2" : "#7A4C7E"); c.fillStyle = g; c.fillRect(0, 0, W, H);
     let k = 3; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+    // Stars high up, a soft moon, then clouds.
+    if (!api.look.scheme.light) { for (let i = 0; i < 70; i++) { c.globalAlpha = 0.25 + rnd() * 0.6; c.fillStyle = "#fff"; const sz = 0.03 + rnd() * 0.06; c.fillRect(rnd() * W, rnd() * H * 0.55, sz, sz); } }
+    const mx = W * 0.78, my = 2.6, halo = c.createRadialGradient(mx, my, 0.2, mx, my, 3); halo.addColorStop(0, api.look.scheme.light ? "rgba(255,250,220,.9)" : "rgba(255,240,210,.55)"); halo.addColorStop(1, "rgba(255,240,210,0)"); c.globalAlpha = 1; c.fillStyle = halo; c.fillRect(mx - 3, my - 3, 6, 6);
+    c.fillStyle = api.look.scheme.light ? "#FFF8E0" : "#F4E9D2"; c.beginPath(); c.arc(mx, my, 0.75, 0, 7); c.fill();
     for (let i = 0; i < 7; i++) { c.globalAlpha = 0.18; c.fillStyle = "#fff"; const x = rnd() * W, y = 2 + rnd() * 9, w = 1.5 + rnd() * 3; c.beginPath(); c.ellipse(x, y, w, w * 0.3, 0, 0, 7); c.fill(); }
-    c.globalAlpha = 1; return sky;
+    c.globalAlpha = 1;
+    // Two ranges of crystal peaks behind everything, painted once with the sky.
+    for (const [k, col, base, tall] of [[0.15, api.look.scheme.light ? "rgba(120,110,170,.35)" : "rgba(40,30,80,.75)", 11.5, 4], [0.35, api.look.scheme.light ? "rgba(90,80,150,.45)" : "rgba(28,20,58,.9)", 13.5, 3.2]] as const) {
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, H); const off = 0;
+      for (let x = -off - 6; x < W + 6; x += 1.5) { const i = Math.floor(x / 1.5), h = tall * (0.45 + 0.55 * Math.abs(Math.sin(i * 12.9898 + k * 7) * 43758.5453 % 1)); c.lineTo(x, base - h); c.lineTo(x + 0.75, base - h * 0.55); }
+      c.lineTo(W, H); c.closePath(); c.fill();
+    }
+    return sky;
   }
   function draw(c: CanvasRenderingContext2D) {
-    const S = api.look.scheme, X = (x: number) => x - cam;
+    const X = (x: number) => x - cam;
     c.drawImage(back(), 0, 0, W, H);
     for (const p of s.pillars) {
       const x = X(p.x), q = ramps[p.gem]; if (x > W + 1 || x + p.w < -1) continue;
-      c.fillStyle = mix(q[0], "#000", 0.35); c.fillRect(x, r.TOP, p.w, H - r.TOP); c.fillStyle = q[1]; c.fillRect(x, r.TOP, p.w * 0.5, H - r.TOP);
-      c.fillStyle = q[2]; c.fillRect(x - 0.05, r.TOP - 0.12, p.w + 0.1, 0.24);
+      // A cut crystal column: a lit face, a shaded face, a bright edge and a glinting cap.
+      c.fillStyle = q[1]; c.fillRect(x, r.TOP, p.w * 0.55, H - r.TOP);
+      c.fillStyle = mix(q[0], "#000", 0.3); c.fillRect(x + p.w * 0.55, r.TOP, p.w * 0.45, H - r.TOP);
+      c.fillStyle = mix(q[2], "#fff", 0.3); c.globalAlpha = 0.55; c.fillRect(x + p.w * 0.08, r.TOP + 0.2, 0.06, H - r.TOP - 0.2); c.globalAlpha = 1;
+      c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(x, r.TOP + 0.12, p.w, 0.18);
+      c.fillStyle = q[2]; c.fillRect(x - 0.05, r.TOP - 0.12, p.w + 0.1, 0.24); c.fillStyle = mix(q[3], "#fff", 0.4); c.fillRect(x - 0.05, r.TOP - 0.12, p.w + 0.1, 0.06);
       if (p !== r.here(s)) { c.fillStyle = glow && p === r.ahead(s) ? "#FFF6C8" : "#FF5A7A"; c.fillRect(x + p.w / 2 - r.MID / 2, r.TOP - 0.14, r.MID, 0.14); }
     }
     // The bridge turns about the edge of the pillar it grows from.
     if (s.angle >= 0) { const ex = X(r.here(s).x + r.here(s).w); c.save(); c.translate(ex, r.TOP); c.rotate(s.angle); c.fillStyle = "#E9F6FF"; c.fillRect(-0.07, -s.len, 0.14, s.len); c.fillStyle = ramps[1][2]; c.fillRect(-0.03, -s.len, 0.06, s.len); c.restore(); }
     // The walker: a small gem with eyes.
     const fallen = s.phase === "drop" ? (s.angle - Math.PI / 2) * 6 : 0, wx = X(s.walker), wy = r.TOP - 0.45 + Math.max(0, fallen), step = s.phase === "walk" ? Math.abs(Math.sin(s.walker * 6)) * 0.12 : 0;
-    if (!over || fallen < 10) { drawGem(c, 4, wx, wy - step, 0.42); c.fillStyle = "#2A2340"; c.beginPath(); c.arc(wx + 0.1, wy - step - 0.05, 0.06, 0, 7); c.arc(wx + 0.25, wy - step - 0.05, 0.06, 0, 7); c.fill(); }
+    if (!over || fallen < 10) { if (fallen <= 0) { c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(wx, r.TOP - 0.02, 0.32, 0.07, 0, 0, 7); c.fill(); } drawGem(c, 4, wx, wy - step, 0.42); c.fillStyle = "#2A2340"; c.beginPath(); c.arc(wx + 0.1, wy - step - 0.05, 0.06, 0, 7); c.arc(wx + 0.25, wy - step - 0.05, 0.06, 0, 7); c.fill(); }
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][3]; c.fillRect(X(b.x) - 0.06, b.y - 0.06, 0.12, 0.12); } c.globalAlpha = 1;
     c.textAlign = "center"; c.textBaseline = "middle";
     for (const f of floats) { c.globalAlpha = 1 - f.age; c.font = "700 0.7px Figtree"; c.lineWidth = 0.12; c.strokeStyle = ramps[f.g][0]; c.strokeText(f.t, X(f.x), f.y - f.age); c.fillStyle = "#fff"; c.fillText(f.t, X(f.x), f.y - f.age); } c.globalAlpha = 1;
     c.font = "700 1.6px Figtree"; c.fillStyle = "#fff"; c.fillText(`${s.score}`, W / 2, 3);
     if (s.streak > 1) { c.font = "700 0.6px Figtree"; c.fillStyle = "#FFE27A"; c.fillText(`${s.streak} perfect in a row`, W / 2, 4.3); }
     if (ready && !over) { c.font = "700 0.7px Figtree"; c.fillStyle = "#fff"; c.fillText(s.score ? "Hold to carry on" : "Hold to grow a bridge", W / 2, 8); if (!s.score) { c.font = "600 0.5px Figtree"; c.fillText("Let go so it lands on the next pillar", W / 2, 8.8); } }
-    void S;
   }
   /** A quick tap starts the bridge and a second tap stops it, for anyone who would rather not hold. */
   let downAt = 0, tapped = false;

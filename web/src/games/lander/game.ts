@@ -40,10 +40,19 @@ export function start(api: Api): Handle {
   function back() {
     const key = `${st.scale}`; if (sky && key === skyKey) return sky; skyKey = key;
     const u = Math.max(8, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); sky = document.createElement("canvas"); sky.width = W * u; sky.height = H * u; const c = sky.getContext("2d")!; c.scale(u, u);
-    c.fillStyle = "#070A18"; c.fillRect(0, 0, W, H);
+    const space = c.createLinearGradient(0, 0, 0, H); space.addColorStop(0, "#04060F"); space.addColorStop(0.7, "#0C1230"); space.addColorStop(1, mix(ramps[planet[0]][0], "#000", 0.6)); c.fillStyle = space; c.fillRect(0, 0, W, H);
+    // A faint band of the galaxy behind the stars.
+    c.save(); c.translate(W / 2, H * 0.3); c.rotate(-0.5); const band = c.createLinearGradient(0, -2, 0, 2); band.addColorStop(0, "rgba(120,110,200,0)"); band.addColorStop(0.5, "rgba(150,140,230,.16)"); band.addColorStop(1, "rgba(120,110,200,0)"); c.fillStyle = band; c.fillRect(-W, -2, W * 2, 4); c.restore();
     let k = 11; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 90; i++) { c.globalAlpha = 0.3 + rnd() * 0.7; c.fillStyle = "#fff"; c.fillRect(rnd() * W, rnd() * H * 0.7, 0.05, 0.05); }
-    c.globalAlpha = 0.85; c.fillStyle = ramps[planet[1]][1]; c.beginPath(); c.arc(W * 0.8, 3, 1.4, 0, 7); c.fill(); c.globalAlpha = 1;
-    c.fillStyle = mix(ramps[planet[0]][0], "#000", 0.35); c.beginPath(); c.moveTo(0, H); l.ground.forEach((g, i) => c.lineTo(i / 2, g)); c.lineTo(W, H); c.fill();
+    // A lit planet with a shadowed side, a glow and a ring.
+    const px = W * 0.8, py = 3, pr = 1.4, glow = c.createRadialGradient(px, py, pr * 0.8, px, py, pr * 1.8); glow.addColorStop(0, mix(ramps[planet[1]][2], "#fff", 0.2) + "30"); glow.addColorStop(1, "#00000000"); c.fillStyle = glow; c.fillRect(px - pr * 2, py - pr * 2, pr * 4, pr * 4);
+    const ball = c.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr); ball.addColorStop(0, ramps[planet[1]][3]); ball.addColorStop(0.6, ramps[planet[1]][1]); ball.addColorStop(1, mix(ramps[planet[1]][0], "#000", 0.5)); c.fillStyle = ball; c.beginPath(); c.arc(px, py, pr, 0, 7); c.fill();
+    c.strokeStyle = mix(ramps[planet[1]][2], "#fff", 0.3) + "AA"; c.lineWidth = 0.1; c.beginPath(); c.ellipse(px, py, pr * 1.7, pr * 0.35, -0.3, 0, 7); c.stroke();
+    const top = Math.min(...l.ground), land = c.createLinearGradient(0, top, 0, H); land.addColorStop(0, mix(ramps[planet[0]][1], "#000", 0.25)); land.addColorStop(1, mix(ramps[planet[0]][0], "#000", 0.7)); c.fillStyle = land; c.beginPath(); c.moveTo(0, H); l.ground.forEach((g, i) => c.lineTo(i / 2, g)); c.lineTo(W, H); c.fill();
+    // Craters pressed into the ground.
+    c.save(); c.clip(); let q = 5; const rr = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 14; i++) { const x = rr() * W, g = l.ground[Math.min(l.ground.length - 1, Math.round(x * 2))] ?? H, y = g + 0.5 + rr() * (H - g), w = 0.3 + rr() * 0.6; c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(x, y, w, w * 0.35, 0, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.08)"; c.beginPath(); c.ellipse(x, y + w * 0.08, w * 0.9, w * 0.25, 0, 0, Math.PI); c.fill(); }
+    c.restore();
     c.strokeStyle = ramps[planet[0]][1]; c.lineWidth = 0.08; c.beginPath(); l.ground.forEach((g, i) => c.lineTo(i / 2, g)); c.stroke();
     return sky;
   }
@@ -55,9 +64,10 @@ export function start(api: Api): Handle {
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 3); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.06, b.y - 0.06, 0.12, 0.12); } c.globalAlpha = 1;
     if (!(over && s.done === "crashed")) {
       c.save(); c.translate(s.x, s.y); c.rotate(s.a);
-      if (flame > 0.05) { c.fillStyle = "#FFB347"; c.beginPath(); c.moveTo(-0.16, 0.32); c.lineTo(0, 0.32 + flame * (0.6 + Math.random() * 0.3)); c.lineTo(0.16, 0.32); c.fill(); }
+      if (flame > 0.05) { const len = flame * (0.6 + Math.random() * 0.3), fg = c.createLinearGradient(0, 0.32, 0, 0.32 + len); fg.addColorStop(0, "#FFFBE0"); fg.addColorStop(0.35, "#FFB347"); fg.addColorStop(1, "rgba(255,90,60,0)"); c.fillStyle = fg; c.beginPath(); c.moveTo(-0.17, 0.32); c.quadraticCurveTo(-0.1, 0.32 + len * 0.6, 0, 0.32 + len); c.quadraticCurveTo(0.1, 0.32 + len * 0.6, 0.17, 0.32); c.fill(); }
       c.strokeStyle = "#C9D3E6"; c.lineWidth = 0.06; c.beginPath(); c.moveTo(-0.22, 0.1); c.lineTo(-0.34, 0.42); c.moveTo(0.22, 0.1); c.lineTo(0.34, 0.42); c.stroke();
-      c.fillStyle = "#E9F0FA"; c.beginPath(); c.roundRect(-0.3, -0.3, 0.6, 0.5, 0.12); c.fill(); c.fillStyle = ramps[1][2]; c.beginPath(); c.arc(0, -0.08, 0.12, 0, 7); c.fill();
+      const hull = c.createLinearGradient(-0.3, 0, 0.3, 0); hull.addColorStop(0, "#FFFFFF"); hull.addColorStop(0.6, "#C9D3E6"); hull.addColorStop(1, "#7F8BA6"); c.fillStyle = hull; c.beginPath(); c.roundRect(-0.3, -0.3, 0.6, 0.5, 0.12); c.fill();
+      c.fillStyle = "#B88A2E"; c.fillRect(-0.3, 0.12, 0.6, 0.08); c.fillStyle = ramps[1][2]; c.beginPath(); c.arc(0, -0.08, 0.12, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(-0.04, -0.12, 0.04, 0, 7); c.fill();
       c.restore();
     }
     // Fuel, and whether the speed is safe to land.

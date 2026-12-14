@@ -36,7 +36,7 @@ export class ChessScene {
   private board: THREE.Mesh; private tex: THREE.CanvasTexture; private paint: HTMLCanvasElement; private pieces: THREE.Mesh[] = [];
   private white: THREE.MeshPhysicalMaterial; private black: THREE.MeshPhysicalMaterial; private W = 1; private H = 1; private flip = false; private boardKey = "";
   readonly canvas: HTMLCanvasElement;
-  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new ChessScene(host, under); } catch { return null; } }
+  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new ChessScene(host, under); } catch { return null; } }
   private constructor(host: HTMLElement, under: HTMLElement) {
     this.canvas = document.createElement("canvas"); this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none"; host.insertBefore(this.canvas, under);
     under.style.position = "absolute"; under.style.inset = "0";
@@ -93,5 +93,5 @@ export class ChessScene {
     });
     this.ren.render(this.scene, this.cam);
   }
-  destroy() { this.ren.dispose(); this.canvas.remove(); }
+  destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }
 }

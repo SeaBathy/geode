@@ -10,7 +10,7 @@ const AX = 1.1, UP = 1.16;
 export class TowerScene {
   private ren: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400); private pool: THREE.Mesh[] = []; private geo = new THREE.BoxGeometry(1, 1, 1); private sun: THREE.DirectionalLight;
   readonly canvas = document.createElement("canvas");
-  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); if (!(t.getContext("webgl2") || t.getContext("webgl"))) return null; return new TowerScene(host, under); } catch { return null; } }
+  static make(host: HTMLElement, under: HTMLElement) { try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new TowerScene(host, under); } catch { return null; } }
   private constructor(host: HTMLElement, under: HTMLElement) {
     this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none"; host.insertBefore(this.canvas, under); under.style.position = "absolute"; under.style.inset = "0";
     const ren = (this.ren = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true })); ren.outputColorSpace = THREE.SRGBColorSpace; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
@@ -36,5 +36,5 @@ export class TowerScene {
     });
     this.ren.render(this.scene, this.cam);
   }
-  destroy() { this.ren.dispose(); this.canvas.remove(); }
+  destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }
 }

@@ -5,7 +5,8 @@ import { drawCluster, mix } from "../art";
 import { Core } from "../core";
 import * as m from "../model";
 import { Drawn, Gem, Main, plural, scheme, Sheet } from "../parts";
-import { crack, FILL, rock } from "./goals";
+import { crack, FILL, type Haul, HOLD, rock, type Tier } from "./goals";
+import { give, goods, key, owns } from "./goods";
 import { fx } from "./Play";
 
 const edge: [number, number][] = [[-38, -6], [-33, -26], [-17, -37], [4, -40], [24, -33], [37, -15], [39, 7], [30, 27], [12, 37], [-10, 38], [-29, 28], [-39, 12]];
@@ -26,29 +27,40 @@ export function drawRock(c: CanvasRenderingContext2D, n: number, glow: string) {
 /** How full the next geode is. */
 export function Filling() {
   const r = rock();
-  return <span class="filling" role="img" aria-label={`${r.fill} of ${FILL} towards the next geode`}><Drawn w={30} h={30} deps={[scheme()]} draw={(c) => { c.scale(0.3, 0.3); drawRock(c, 0, "#fff"); }} />{Array.from({ length: FILL }, (_, i) => <i key={i} class={i < r.fill ? "on" : ""} />)}</span>;
+  const full = r.ready >= HOLD;
+  return <span class="filling" role="img" aria-label={full ? `${HOLD} geodes waiting on the home screen` : `${r.fill} of ${FILL} towards the next geode${r.ready ? `, ${r.ready} waiting on the home screen` : ""}`}><Drawn w={30} h={30} deps={[scheme(), r.ready]} draw={(c) => { c.clearRect(0, 0, 30, 30); c.scale(0.3, 0.3); drawRock(c, r.ready ? 3 : 0, r.ready ? "#FFF3C8" : "#fff"); }} />{full ? <small>Geode pouch full: open them from home</small> : Array.from({ length: FILL }, (_, i) => <i key={i} class={i < r.fill ? "on" : ""} />)}{!full && r.ready > 0 && <small>{r.ready} ready at home</small>}</span>;
 }
 
+const unowned = () => goods.filter((g) => !owns(key(g))).map(key);
+const giftName = (k: string) => { const g = goods.find((x) => key(x) === k); return g ? `${g.name} ${g.slot === "back" ? "background" : g.slot === "burst" ? "burst" : "card back"}` : k; };
+const TIER_NAME: Record<Tier, string> = { common: "A geode", rare: "A rare geode!", epic: "An epic geode!!" };
+
 export function RockSheet({ close }: { close: () => void }) {
-  const hits = useSignal(0), got = useSignal<number[] | null>(null), box = useRef<HTMLButtonElement>(null);
+  const hits = useSignal(0), got = useSignal<Haul[] | null>(null), box = useRef<HTMLButtonElement>(null);
   useEffect(() => { const home = fx.canvas.parentElement; document.body.append(fx.canvas); fx.resize(); fx.canvas.classList.add("front"); return () => { fx.canvas.classList.remove("front"); if (home?.isConnected) home.append(fx.canvas); else fx.canvas.remove(); }; }, []);
+  const burst = (h: Haul, x: number, y: number) => { h.gems.forEach((n, g) => { if (n) { m.addGems(g, n); fx.burst(x, y, g, h.tier === "epic" ? 2.4 : h.tier === "rare" ? 2 : 1.6); } }); if (h.tier !== "common") fx.fountain(); };
+  const open = (all: boolean) => {
+    const b = box.current!.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, out: Haul[] = [];
+    for (let i = 0; i < (all ? HOLD : 1); i++) { const h = crack(unowned, give); if (!h) break; out.push(h); burst(h, x, y); }
+    if (!out.length) { close(); return; }
+    got.value = out; m.play("diamond"); m.play(out.some((h) => h.tier !== "common") ? "win" : "surge"); m.buzz(30);
+  };
   const hit = () => {
     if (got.value) return;
-    const b = box.current!.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
     hits.value++;
     box.current!.animate?.(fx.effects === "FULL" ? [{ transform: "rotate(-5deg) scale(.95)" }, { transform: "rotate(4deg)" }, { transform: "none" }] : [], 180);
-    if (hits.value < 3) { m.play(`match_0${hits.value * 2}`); m.buzz(14); fx.burst(x, y, 7, 0.5); return; }
-    const inside = crack();
-    if (!inside) { close(); return; }
-    got.value = inside;
-    inside.forEach((n, g) => { if (n) { m.addGems(g, n); fx.burst(x, y, g, 1.7); } });
-    m.play("diamond"); m.play("surge"); m.buzz(30);
+    if (hits.value < 3) { m.play(`match_0${hits.value * 2}`); m.buzz(14); const b = box.current!.getBoundingClientRect(); fx.burst(b.x + b.width / 2, b.y + b.height / 2, 7, 0.5); return; }
+    open(false);
   };
-  const g = got.value, top = g ? g.indexOf(Math.max(...g.slice(0, 7))) : 0, s = scheme();
-  return <Sheet label="Geode"><h2>{g ? "Look at that" : "A geode"}</h2><p>{g ? `${plural(g.reduce((a, b) => a + b, 0), "gem")} for your collection` : hits.value ? "Again…" : "Tap to crack it open"}</p>
+  const g = got.value, sum = g ? g.reduce((a, h) => { h.gems.forEach((n, i) => (a[i] += n)); return a; }, Array<number>(8).fill(0)) : null, best = g ? (g.some((h) => h.tier === "epic") ? "epic" : g.some((h) => h.tier === "rare") ? "rare" : "common") as Tier : "common";
+  const top = sum ? sum.indexOf(Math.max(...sum.slice(0, 7))) : 0, s = scheme(), many = rock().ready;
+  const hint = g ? g.reduce((a, h) => a + h.hint, 0) : 0, chance = g ? g.reduce((a, h) => a + h.chance, 0) : 0, gifts = g ? g.map((h) => h.gift).filter((x): x is string => !!x) : [];
+  return <Sheet label="Geode"><h2>{g ? (g.length > 1 ? `${g.length} geodes opened` : TIER_NAME[best]) : "A geode"}</h2><p>{g ? `${plural(sum!.reduce((a, b) => a + b, 0), "gem")} for your collection` : hits.value ? "Again…" : `Tap three times to crack it${many > 1 ? `, or open all ${many}` : ""}`}</p>
     <button class="rock" ref={box} onClick={hit} aria-label={g ? "Opened" : "Crack the geode"}>{g
-      ? <Drawn w={180} h={180} deps={[top]} draw={(c) => drawCluster(c, top, 6, 180, 180, mix(s.line, s.soft, 0.4), s.line)} />
-      : <Drawn w={180} h={180} deps={[hits.value]} draw={(c) => { c.clearRect(0, 0, 180, 180); c.scale(1.8, 1.8); drawRock(c, hits.value, "#BFE9FF"); }} />}</button>
-    {g && <div class="haul">{g.map((n, i) => n > 0 && <span key={i} role="img" aria-label={`${n} ${Core.gemTitles[i]}`}><Gem g={i} size={40} /><b>{n}</b></span>)}</div>}
-    {g ? rock().ready > 0 ? <Main text="Open the next one" act={() => { got.value = null; hits.value = 0; }} /> : <Main text="Lovely" act={close} /> : <button class="plain" onClick={close}>Later</button>}</Sheet>;
+      ? <Drawn w={180} h={180} deps={[top, best]} draw={(c) => drawCluster(c, best === "epic" ? 4 : top, best === "common" ? 6 : 7, 180, 180, mix(s.line, s.soft, 0.4), s.line)} />
+      : <Drawn w={180} h={180} deps={[hits.value]} draw={(c) => { c.clearRect(0, 0, 180, 180); c.scale(1.8, 1.8); drawRock(c, hits.value, hits.value >= 2 ? "#FFF3C8" : "#BFE9FF"); }} />}</button>
+    {sum && <div class="haul">{sum.map((n, i) => n > 0 && <span key={i} role="img" aria-label={`${n} ${Core.gemTitles[i]}`}><Gem g={i} size={40} /><b>{n}</b></span>)}</div>}
+    {g && (hint > 0 || chance > 0 || gifts.length > 0) && <p class="gold"><b>{[hint && `${plural(hint, "hint token")}`, chance && `${plural(chance, "second-chance token")}`, ...gifts.map((x) => `the ${giftName(x)}, free`)].filter(Boolean).join(", ")}</b></p>}
+    {g ? many > 0 ? <Main text="Open the next one" act={() => { got.value = null; hits.value = 0; }} /> : <Main text="Lovely" act={close} />
+      : <>{many > 1 && <Main text={`Open all ${many}`} act={() => open(true)} />}<button class="plain" onClick={close}>Later</button></>}</Sheet>;
 }

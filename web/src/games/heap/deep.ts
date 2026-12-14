@@ -451,7 +451,7 @@ export function start(api: Api): Handle {
   wake();
 
   return {
-    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(frame); clearInterval(ticker); renderer.dispose(); iconMaker?.dispose(); pm.dispose(); c3.remove(); top.remove(); },
+    destroy() { dead = true; cancelAnimationFrame(frame); clearTimeout(frame); clearInterval(ticker); renderer.dispose(); renderer.forceContextLoss(); iconMaker?.dispose(); pm.dispose(); c3.remove(); top.remove(); },
     resize: layout, relook: () => { room(); bandArt = null; trayArt = null; wake(); },
     demo(): Gesture | null {
       if (intro) { if (!daily && lives.count === 0) return null; const p = introBoxes().play; return [[p.x + p.w / 2, p.y + p.h / 2]]; }

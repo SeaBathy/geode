@@ -38,10 +38,19 @@ export function start(api: Api): Handle {
     for (let k = 0; k < 30; k++) { const a = Math.random() * 6.3, v = 2 + Math.random() * 6; bits.push({ x: BX, y: BY, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.8, g: 2 }); }
     timer = window.setTimeout(() => api.end({ won: false, title: "Pop!", figures: [["Height", `${Math.floor(s.h)}`], ["Score", `${r.score(s)}`]], more: { label: "One more balloon", act: () => { r.rescue(s); over = false; ready = true; api.save(s); st.wake(); } } }), 900);
   }
+  let shieldFill: CanvasGradient | null = null;
   function draw(c: CanvasRenderingContext2D) {
     const k = Math.min(1, s.h / 800), g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, `hsl(${215 - k * 40},${55 + k * 10}%,${62 - k * 40}%)`); g.addColorStop(1, `hsl(${200 - k * 30},60%,${80 - k * 45}%)`); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.fillStyle = `rgba(255,255,255,${0.5 - k * 0.35})`; for (const [x, y, z] of clouds) { c.beginPath(); c.ellipse(x, y, 1.2 * z, 0.45 * z, 0, 0, 7); c.ellipse(x + 0.6 * z, y - 0.2 * z, 0.8 * z, 0.4 * z, 0, 0, 7); c.fill(); }
+    // Stars come out as the sky thins.
+    if (k > 0.3) { for (let i = 0; i < 50; i++) { const sx = (i * 7.31) % W, sy = (i * 3.77 + s.h * 0.002 * (1 + (i % 3))) % H; c.globalAlpha = (k - 0.3) * (0.4 + ((i * 13) % 7) / 10); c.fillStyle = "#fff"; c.fillRect(sx, sy, 0.05, 0.05); } c.globalAlpha = 1; }
+    // Puffy clouds: a shaded base under bright tops.
+    for (const [x, y, z] of clouds) {
+      const a = 0.75 - k * 0.5; if (a <= 0) continue;
+      const puff = (list: number[][], dy: number) => { c.beginPath(); for (const [dx, oy, rr] of list) { c.moveTo(x + dx * z + rr * z, y + oy * z + dy); c.arc(x + dx * z, y + oy * z + dy, rr * z, 0, 7); } c.fill(); };
+      c.fillStyle = `rgba(190,205,235,${a * 0.8})`; puff([[-0.9, 0.1, 0.55], [0, 0.05, 0.7], [0.9, 0.1, 0.5]], 0.12 * z);
+      c.fillStyle = `rgba(255,255,255,${a})`; puff([[-0.9, 0.1, 0.5], [-0.3, -0.25, 0.6], [0.4, -0.15, 0.55], [0.95, 0.1, 0.42]], 0);
+    }
     for (const o of s.orbs) drawGem(c, o.g, o.x, o.y, o.r * 1.05);
     // The balloon on its string.
     if (!over) {
@@ -49,11 +58,14 @@ export function start(api: Api): Handle {
       if (!blink) {
         c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 0.04; c.beginPath(); c.moveTo(BX, BY + BR); c.quadraticCurveTo(BX + Math.sin(s.t * 2) * 0.2, BY + BR + 0.6, BX, BY + BR + 1.3); c.stroke();
         const bg = c.createRadialGradient(BX - 0.18, BY - 0.2, 0.05, BX, BY, BR * 1.1); bg.addColorStop(0, "#FFB3C0"); bg.addColorStop(0.6, ramps[2][1]); bg.addColorStop(1, ramps[2][0]);
-        c.fillStyle = bg; c.beginPath(); c.ellipse(BX, BY, BR * 0.9, BR, 0, 0, 7); c.fill(); c.fillStyle = ramps[2][0]; c.beginPath(); c.moveTo(BX - 0.1, BY + BR + 0.08); c.lineTo(BX + 0.1, BY + BR + 0.08); c.lineTo(BX, BY + BR - 0.04); c.fill();
+        c.fillStyle = bg; c.beginPath(); c.ellipse(BX, BY, BR * 0.9, BR, 0, 0, 7); c.fill();
+        c.fillStyle = "rgba(255,255,255,.55)"; c.beginPath(); c.ellipse(BX - BR * 0.35, BY - BR * 0.4, BR * 0.16, BR * 0.28, -0.5, 0, 7); c.fill(); c.strokeStyle = "rgba(0,0,0,.12)"; c.lineWidth = 0.03; for (const m of [-0.45, 0.45]) { c.beginPath(); c.ellipse(BX, BY, BR * 0.9 * Math.abs(m), BR, 0, m > 0 ? -1.4 : 1.7, m > 0 ? 1.4 : 4.6); c.stroke(); } c.fillStyle = ramps[2][0]; c.beginPath(); c.moveTo(BX - 0.1, BY + BR + 0.08); c.lineTo(BX + 0.1, BY + BR + 0.08); c.lineTo(BX, BY + BR - 0.04); c.fill();
       }
     }
     // The shield.
-    c.fillStyle = "rgba(160,230,255,.25)"; c.strokeStyle = "rgba(200,245,255,.95)"; c.lineWidth = 0.08; c.beginPath(); c.arc(s.sx, s.sy, SR, 0, 7); c.fill(); c.stroke();
+    shieldFill ??= (() => { const sg = c.createRadialGradient(-SR * 0.3, -SR * 0.35, SR * 0.1, 0, 0, SR); sg.addColorStop(0, "rgba(230,250,255,.55)"); sg.addColorStop(0.7, "rgba(160,230,255,.22)"); sg.addColorStop(1, "rgba(120,210,255,.45)"); return sg; })();
+    c.save(); c.translate(s.sx, s.sy); c.fillStyle = shieldFill; c.strokeStyle = "rgba(200,245,255,.95)"; c.lineWidth = 0.08; c.beginPath(); c.arc(0, 0, SR, 0, 7); c.fill(); c.stroke(); c.restore();
+    c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 0.06; c.beginPath(); c.arc(s.sx, s.sy, SR * 0.75, 3.6, 4.5); c.stroke();
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.07, b.y - 0.07, 0.14, 0.14); } c.globalAlpha = 1;
     c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.font = "700 0.8px Figtree"; c.fillText(`${Math.floor(s.h)}`, W / 2, 0.8);
     if (ready && !over) { c.font = "700 0.5px Figtree"; c.fillText(s.t ? "Touch to carry on" : "Drag the shield. Keep the crystals off the balloon.", W / 2, H * 0.3); }

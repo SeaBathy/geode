@@ -65,7 +65,7 @@ export function start(api: Api): Handle {
   }
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+    const dt = Math.min(0.3, (now - last) / 1000); last = now; frame = 0;
     if (sowing) {
       sowing.t += dt;
       while (sowing && sowing.t > (api.look.calm ? 0.02 : 0.11)) {
