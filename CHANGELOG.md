@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.4 (all games)
+
+Casino chips now cost gems.
+- Your first 1,000 chips at each table are free. After that, chips are bought with the gems you earn by playing: 1,000 chips for 50 gems. There is still no real money anywhere in Geode.
+- Running out shows a "Buy 1,000 chips · 50 gems" button instead of a free refill, and a + button in the toolbar tops you up any time (in Poker, between hands or after you fold). Poker's rebuy costs the same.
+
 ## 1.3.3 (all games)
 
 Poker in real 3D.

@@ -15,7 +15,7 @@ export interface State {
   v: 3; o: Opts; t: r.Table; phase: "next" | "act" | "show" | "over"; wait: number; think: number; turnT: number;
   seq: number[]; keys: (string | null)[]; pend?: r.Act | null; places: number[]; log: LogLine[]; bustAt: number[]; biggest: number; wins: number;
 }
-export interface Input { seq: number; a?: r.Act; key?: string; rebuy?: boolean }
+export interface Input { seq: number; a?: r.Act; key?: string; rebuy?: boolean; topup?: boolean }
 export interface SeatView { name: string; stack: number; bet: number; folded: boolean; allIn: boolean; last: string; out: boolean; bot: boolean; style: string; gem: number; cards: number[]; vpip: number }
 export interface View {
   game: r.Game; mode: Mode; seats: SeatView[]; board: number[]; pot: number; pots: { amount: number; winners: number[] }[]; button: number; turn: number; street: number; phase: State["phase"];
@@ -46,7 +46,8 @@ export function table(o: Opts, names: string[], bots: boolean[], gems: number[],
     },
     step(s, dt, inputs, ev) {
       const t = s.t;
-      inputs.forEach((d: Input | null, i) => { if (d?.key && typeof d.key === "string" && d.key.length <= 64) s.keys[i] = d.key; if (d?.rebuy && d.seq > s.seq[i] && t.seats[i].stack <= 0 && s.o.mode === "cash") { s.seq[i] = d.seq; t.seats[i].stack = o.stack; t.seats[i].out = false; ev.push({ k: "rebuy", seat: i }); } });
+      inputs.forEach((d: Input | null, i) => { if (d?.key && typeof d.key === "string" && d.key.length <= 64) s.keys[i] = d.key; if (d?.rebuy && d.seq > s.seq[i] && t.seats[i].stack <= 0 && s.o.mode === "cash") { s.seq[i] = d.seq; t.seats[i].stack = o.stack; t.seats[i].out = false; ev.push({ k: "rebuy", seat: i }); }
+      else if (d?.topup && d.seq > s.seq[i] && s.o.mode === "cash" && (!t.hand || t.hand.done || !t.hand.dealt.includes(i) || t.seats[i].folded)) { s.seq[i] = d.seq; t.seats[i].stack += o.stack; t.seats[i].out = false; ev.push({ k: "rebuy", seat: i }); } });
       if (s.phase === "over") return;
       if (s.wait > 0) { s.wait -= dt; return; }
       if (s.phase === "next") { nextHand(s, ev); return; }

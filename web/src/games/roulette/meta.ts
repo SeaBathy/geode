@@ -5,7 +5,7 @@ export const meta: Meta = {
   how: [
     "Pick a chip and tap the cloth to bet: a single number pays 35 to 1, a dozen 2 to 1, and red, black, odd, even, 1-18 or 19-36 pay 1 to 1. Zero loses the outside bets.",
     "Tap Spin. Again repeats your last bets.",
-    "The winning number is drawn from your phone's secure random source the moment you spin, and saved before the wheel turns, so nothing can change it. Play chips only: run out and the refill is free.",
+    "The winning number is drawn from your phone's secure random source the moment you spin, and saved before the wheel turns, so nothing can change it. Your first 1,000 chips are free; after that, buy 1,000 more for 50 gems (the + button, or when you run out). Gems come only from playing, never money.",
   ],
   icon(c) {
     c.fillStyle = "#0E5A3C"; c.fillRect(0, 0, 100, 100);

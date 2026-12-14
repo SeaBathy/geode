@@ -1,6 +1,6 @@
 // Poker at an oval 3D table with a dealer: Texas Hold'em and Omaha, cash tables of six or nine, a Sit & Go
 // tournament, heads-up, and games with friends on other phones. Computer players each have a style you can read.
-import { type Button, drawButtons, drawChip, hitButton, mid, money, START } from "../../arcade/casino";
+import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawChip, hitButton, mid, money, START } from "../../arcade/casino";
 import { CasinoRoom } from "../../arcade/casino3d";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -191,7 +191,7 @@ export function start(api: Api): Handle {
       list.push({ x: 8 + aw + 6, y: ay, w: aw, h: 40, label: call === 0 ? "Check" : `Call ${money(call)}`, act: () => send({ k: "call" }) });
       if (can) list.push({ x: 8 + (aw + 6) * 2, y: ay, w: aw, h: 40, label: `${v.high ? "Raise" : "Bet"} ${money(raiseTo)}`, strong: true, act: () => send({ k: "raise", to: raiseTo }) });
     } else if (s && (s.out || s.stack <= 0) && v.mode === "cash" && !v.dealt.includes(me())) {
-      list.push({ x: W / 2 - 90, y: H - 52, w: 180, h: 42, label: `Rebuy ${money(kind.stack)}`, strong: true, act: () => { match?.control({ seq: seq++, key, rebuy: true } satisfies Input); sfx.magic(2); } });
+      list.push({ x: W / 2 - 90, y: H - 52, w: 180, h: 42, label: canBuy() ? `Rebuy ${money(BUY.chips)} · ${BUY.gems} gems` : buyLabel(), strong: true, off: !canBuy(), act: () => { if (!buyChips()) return; match?.control({ seq: seq++, key, rebuy: true } satisfies Input); sfx.magic(2); } });
     } else if (v.phase === "act" && s && !s.folded && !s.allIn && v.dealt.includes(me())) {
       const aw = (W - 16 - 6) / 2;
       list.push({ x: 8, y: H - 50, w: aw, h: 40, label: "Check / Fold", strong: pre === "checkfold", act: () => { pre = pre === "checkfold" ? "" : "checkfold"; wake(); } });
@@ -244,11 +244,15 @@ export function start(api: Api): Handle {
   canvas.addEventListener("pointermove", (e) => { if (dragging) { setRaise(at(e)[0]); wake(); } });
   const up = () => { if (dragging) { dragging = false; sfx.tick(); wake(); } };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
-  api.tools([]); api.status("");
+  api.status("");
+  // Topping up: between hands or after folding, on a cash table, paid in gems.
+  let toolKey = "";
+  const toolTimer = window.setInterval(() => { const v = view(); if (!v || kind.mode !== "cash" || over) return; const s = v.seats[me()], free = !!s && (v.phase !== "act" || !v.dealt.includes(me()) || s.folded), k2 = `${free} ${canBuy()}`; if (k2 === toolKey) return; toolKey = k2;
+    api.tools([{ icon: "plus", label: `+${money(BUY.chips)} · ${BUY.gems} gems`, off: !free || !canBuy(), act: () => { const v2 = view(), s2 = v2?.seats[me()]; if (!v2 || !s2 || !(v2.phase !== "act" || !v2.dealt.includes(me()) || s2.folded) || !buyChips()) return; match?.control({ seq: seq++, key, topup: true } satisfies Input); sfx.magic(2); toolKey = ""; } }]); }, 400);
   if (lob) void lob.result.then(begin); else begin(practice(kind.seats, Math.floor(api.random() * 2 ** 31)));
 
   return {
-    destroy() { cancelAnimationFrame(frame); clearTimeout(poll); clearTimeout(timer); match?.stop(); lob?.destroy(); room?.destroy(); ps?.destroy(); canvas.remove(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(poll); clearTimeout(timer); clearInterval(toolTimer); match?.stop(); lob?.destroy(); room?.destroy(); ps?.destroy(); canvas.remove(); },
     resize: layout, relook: () => { faces.clear(); layout(); },
     demo(): Gesture | null {
       if (!match) return lob?.demo() ?? null; const v = view(); if (!v || over) return null;
@@ -260,7 +264,7 @@ export function start(api: Api): Handle {
         const b = buttons.find((x) => x.label.startsWith(want) && !x.off) ?? buttons.find((x) => x.label.startsWith(v.high ? "Raise" : "Bet")) ?? buttons.find((x) => (x.label.startsWith("Call") || x.label === "Check") && !x.off);
         return b ? [mid(b)] : null;
       }
-      const reb = buttons.find((x) => x.label.startsWith("Rebuy")); if (reb) return [mid(reb)];
+      const reb = buttons.find((x) => x.label.startsWith("Rebuy") && !x.off); if (reb) return [mid(reb)];
       // Waiting for the others: a tap on the felt does nothing, and shows the game is still going.
       return [[W / 2, oval(W, H).cy]];
     },

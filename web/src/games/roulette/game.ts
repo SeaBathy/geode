@@ -1,6 +1,6 @@
 // European roulette with one zero. The winning pocket is drawn from the secure random source the moment you spin,
 // and saved before the wheel starts turning, so closing the app mid-spin can't change it.
-import { type Button, drawButtons, drawChip, hitButton, mid, money, row, START } from "../../arcade/casino";
+import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawChip, hitButton, mid, money, row, START } from "../../arcade/casino";
 import { fairInt } from "../../arcade/fair";
 import { sfx } from "../../arcade/sfx";
 import { WheelScene } from "./scene";
@@ -36,7 +36,8 @@ export function start(api: Api): Handle {
   function bar() {
     const y = H - 92, idle = !k.spin;
     buttons = idle ? [...row([5, 25, 100, 500].map((v) => ({ label: "", chip: v, strong: v === chip, act: () => { chip = v; sfx.tray(); bar(); draw(); } })), W, y - 46, 40, 14, 40),
-      ...row(k.bank < 5 && !total() ? [{ label: "Free refill", strong: true, act: () => { k.bank = START; sfx.magic(2); api.save(k); bar(); draw(); } }] : [{ label: "Clear", off: !total(), act: () => { k.bets = {}; api.save(k); bar(); draw(); } }, { label: "Again", off: !Object.keys(k.last).length || total() > 0 || Object.values(k.last).reduce((a, v) => a + v, 0) > k.bank, act: () => { k.bets = { ...k.last }; sfx.tray(true); api.save(k); bar(); draw(); } }, { label: `Spin ${money(total())}`, strong: true, off: !total() || total() > k.bank, act: spin }], W, y, 42)] : [];
+      ...row(k.bank < 5 && !total() ? [{ label: buyLabel(), strong: true, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); draw(); } }] : [{ label: "Clear", off: !total(), act: () => { k.bets = {}; api.save(k); bar(); draw(); } }, { label: "Again", off: !Object.keys(k.last).length || total() > 0 || Object.values(k.last).reduce((a, v) => a + v, 0) > k.bank, act: () => { k.bets = { ...k.last }; sfx.tray(true); api.save(k); bar(); draw(); } }, { label: `Spin ${money(total())}`, strong: true, off: !total() || total() > k.bank, act: spin }], W, y, 42)] : [];
+    api.tools([{ icon: "plus" as const, label: `+${money(BUY.chips)} · ${BUY.gems} gems`, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); draw(); } }]);
     api.status(`${k.spins} spin${k.spins === 1 ? "" : "s"}`);
   }
   function draw() {
@@ -109,7 +110,7 @@ export function start(api: Api): Handle {
   return {
     destroy() { cancelAnimationFrame(frame); sc?.destroy(); canvas.remove(); }, resize: layout, relook: () => draw(),
     demo(): Gesture | null {
-      if (k.spin) return null; const b = buttons.find((x) => x.label.startsWith("Spin") || x.label === "Free refill");
+      if (k.spin) return null; const b = buttons.find((x) => x.label.startsWith("Spin") || x.label.startsWith("Buy "));
       if (b && !b.off) return [mid(b)];
       const q = cells.find((q2) => q2.key === ["Red", "Black", "17", "1st 12"][k.spins % 4])!; return [[q.x + q.w / 2, q.y + q.h / 2]];
     },

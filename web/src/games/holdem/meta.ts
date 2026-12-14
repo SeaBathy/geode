@@ -12,7 +12,7 @@ export const meta: Meta = {
     "On your turn: Fold, Check or Call, or pick a raise with Min, ½ pot, ¾ pot, Pot or All in, or the slider. Before your turn you can pick Check / Fold or Call any.",
     "The meter by your cards shows how often your hand wins from here. History lists recent hands; Stats shows how often each player plays (Tight, Solid, Aggressive, Calls a lot, Wild or Pro).",
     "Sit & Go: nine players, the blinds rise every ten hands with antes later on, and the top three win gems. With friends: everyone on their own phone on the same Wi-Fi, with computer players in empty seats.",
-    "Every hand is a fresh deck shuffled from your phone's secure random source and kept with the game. Your hidden cards are locked so other phones can't read them. Chips are play chips: rebuys are free.",
+    "Every hand is a fresh deck shuffled from your phone's secure random source and kept with the game. Your hidden cards are locked so other phones can't read them. Chips are play chips: rebuys and top-ups cost 50 gems for 1,000, and gems come only from playing.",
   ],
   icon(c) {
     c.fillStyle = "#0E4A5A"; c.fillRect(0, 0, 100, 100); c.fillStyle = "#0E5A3C"; c.beginPath(); c.ellipse(50, 56, 44, 30, 0, 0, 7); c.fill(); c.strokeStyle = "#3A1E0C"; c.lineWidth = 6; c.stroke();

@@ -1,7 +1,7 @@
 // Punto Banco baccarat from an eight-deck shoe: bet on the Player, the Banker (5% commission) or a Tie (8 to 1).
 // The shoe is shuffled from the secure random source, dealt in order to the cut card, and saved with the game.
 import { CasinoRoom } from "../../arcade/casino3d";
-import { type Button, drawButtons, drawStack, hitButton, mid, money, row, START } from "../../arcade/casino";
+import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawStack, hitButton, mid, money, row, START } from "../../arcade/casino";
 import { Shoe, type ShoeState } from "../../arcade/fair";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -66,8 +66,9 @@ export function start(api: Api): Handle {
   function bar() {
     const y = H - 96, idle = !k.round || k.round.done;
     if (idle && !timer) buttons = [...row([5, 25, 100, 500].map((v) => ({ label: "", chip: v, strong: v === chip, act: () => { chip = v; sfx.tray(); bar(); } })), W, y - 50, 42, 14, 42),
-      ...row(k.bank < 5 && !total() ? [{ label: "Free refill", strong: true, act: () => { k.bank = START; sfx.magic(2); api.save(k); bar(); } }] : [{ label: "Clear", off: !total(), act: () => { k.bets = { player: 0, banker: 0, tie: 0 }; api.save(k); show(); } }, { label: `Deal ${money(total())}`, strong: true, off: !total() || total() > k.bank, act: deal }], W, y, 44)];
+      ...row(k.bank < 5 && !total() ? [{ label: buyLabel(), strong: true, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); } }] : [{ label: "Clear", off: !total(), act: () => { k.bets = { player: 0, banker: 0, tie: 0 }; api.save(k); show(); } }, { label: `Deal ${money(total())}`, strong: true, off: !total() || total() > k.bank, act: deal }], W, y, 44)];
     else buttons = [];
+    api.tools([{ icon: "plus" as const, label: `+${money(BUY.chips)} · ${BUY.gems} gems`, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); } }]);
     api.status(`${k.hands} hand${k.hands === 1 ? "" : "s"}`); table.wake();
   }
   function later(ms: number, f: () => void) { timer = window.setTimeout(() => { timer = 0; f(); }, api.look.calm ? 40 : ms); bar(); }
@@ -104,6 +105,6 @@ export function start(api: Api): Handle {
 
   return {
     destroy() { clearTimeout(timer); room?.destroy(); table.destroy(); }, resize: layout, relook: () => show(true),
-    demo(): Gesture | null { if (timer) return null; const b = buttons.find((x) => x.label.startsWith("Deal") || x.label === "Free refill"); if (b && !b.off) return [mid(b)]; const z = zones.banker; return [[z.x + z.w / 2, z.y + z.h / 2]]; },
+    demo(): Gesture | null { if (timer) return null; const b = buttons.find((x) => x.label.startsWith("Deal") || x.label.startsWith("Buy ")); if (b && !b.off) return [mid(b)]; const z = zones.banker; return [[z.x + z.w / 2, z.y + z.h / 2]]; },
   };
 }

@@ -2,7 +2,7 @@
 // cut card and only then shuffled again. The shoe is saved, so leaving and coming back never changes a card. The
 // counting variant shows the Hi-Lo running and true count on request and quizzes you between hands.
 import { CasinoRoom } from "../../arcade/casino3d";
-import { type Button, drawButtons, drawStack, hitButton, mid, money, row, START } from "../../arcade/casino";
+import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawStack, hitButton, mid, money, row, START } from "../../arcade/casino";
 import { hiLo, Shoe, type ShoeState } from "../../arcade/fair";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -84,7 +84,7 @@ export function start(api: Api): Handle {
     // The bank and the bet, and the count when asked for.
     c.font = "700 14px Figtree"; c.textAlign = "left"; c.fillStyle = "#fff"; c.fillText(`Chips ${money(k.bank)}`, 10, H - 16);
     c.textAlign = "right"; c.fillStyle = S.soft; c.font = "600 11px Figtree"; c.fillText(`Shoe ${shoe.left} cards · shuffle ${shoe.s.shuffles}`, W - 10, H - 16);
-    if (!R) { drawStack(c, W / 2, handY + h * 0.2, Math.min(20, w * 0.34), k.bet); c.textAlign = "center"; c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText(k.bank < 5 ? "Out of chips. Take a free refill." : "Tap chips to bet, then deal", W / 2, handY - 30); }
+    if (!R) { drawStack(c, W / 2, handY + h * 0.2, Math.min(20, w * 0.34), k.bet); c.textAlign = "center"; c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText(k.bank < 5 ? "Out of chips. Buy more with gems." : "Tap chips to bet, then deal", W / 2, handY - 30); }
     if (training && k.show) { c.textAlign = "left"; c.font = "800 15px Figtree"; c.fillStyle = "#9FE8FF"; const rc = runCount(), tc = trueCount(); c.fillText(`Running ${rc > 0 ? "+" : ""}${rc}   True ${tc > 0 ? "+" : ""}${tc.toFixed(1)}`, 10, dealerY + h + 52); c.font = "600 11px Figtree"; c.fillText(tc >= 2 ? "Count is high: bet more" : tc <= -1 ? "Count is low: bet the least" : "Count is neutral", 10, dealerY + h + 70); }
     if (training && k.quiz.open) { c.textAlign = "center"; c.font = "800 16px Figtree"; c.fillStyle = "#9FE8FF"; c.fillText("Quick check: what is the running count?", W / 2, handY + h * 0.2 - 20); }
     if (hint && R?.phase === "play") { c.textAlign = "center"; c.font = "800 14px Figtree"; c.fillStyle = "#FFE27A"; c.fillText(`Basic strategy: ${hint}`, W / 2, handY - 70); }
@@ -98,7 +98,7 @@ export function start(api: Api): Handle {
     if (training && k.quiz.open) { const q = k.quiz.open; buttons = row(q.choices.map((n) => ({ label: `${n > 0 ? "+" : ""}${n}`, act: () => answer(n) })), W, y, 44); }
     else if (!R) {
       const chips = row([5, 25, 100, 500].map((v) => ({ label: "", chip: v, off: k.bet + v > k.bank, act: () => addBet(v) })), W, y - 56, 48, 14, 48);
-      const acts = k.bank < 5 && k.bet === 0 ? row([{ label: "Free refill", strong: true, act: refill }], W, y, 44, 6, 200) : row([{ label: "Clear", off: !k.bet, act: () => { k.bet = 0; api.sound("deselect", 0.4); save(); bar(); } }, { label: `Deal ${money(k.bet)}`, strong: true, off: k.bet < 5 || k.bet > k.bank || busy, act: deal }], W, y, 44);
+      const acts = k.bank < 5 && k.bet === 0 ? row([{ label: buyLabel(), strong: true, off: !canBuy(), act: refill }], W, y, 44, 6, 260) : row([{ label: "Clear", off: !k.bet, act: () => { k.bet = 0; api.sound("deselect", 0.4); save(); bar(); } }, { label: `Deal ${money(k.bet)}`, strong: true, off: k.bet < 5 || k.bet > k.bank || busy, act: deal }], W, y, 44);
       buttons = [...chips, ...acts];
     } else if (R.phase === "insure") buttons = row([{ label: `Insure ${money(Math.floor(R.hands[0].bet / 2))}`, off: k.bank < Math.floor(R.hands[0].bet / 2), act: () => insure(true) }, { label: "No insurance", strong: true, act: () => insure(false) }], W, y, 44, 6, 160);
     else if (R.phase === "play" && !busy) {
@@ -112,15 +112,16 @@ export function start(api: Api): Handle {
     } else if (R.phase === "paid" && !busy) buttons = row([{ label: "Next hand", strong: true, act: next }], W, y, 44, 6, 200);
     else buttons = [];
     const tools: Parameters<Api["tools"]>[0] = [{ icon: "hint", label: "Hint", off: R?.phase !== "play" || busy, act: () => { const R2 = k.round; if (!R2 || R2.phase !== "play") return; const hd = R2.hands[R2.at]; hint = r.basic(cards(hd.ids), face(R2.dealer[0]), opts(hd)); api.sound("hint"); api.hinted(); table.wake(); } }];
+    tools.push({ icon: "plus" as const, label: `+${money(BUY.chips)} · ${BUY.gems} gems`, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); save(); bar(); } });
     if (training) tools.push({ icon: "eye", label: k.show ? "Hide count" : "Show count", act: () => { k.show = !k.show; save(); bar(); table.wake(); } });
-    const key = JSON.stringify(tools.map((t) => [t.label, t.off])); if (key !== said) { said = key; api.tools(tools); }
+    const key = JSON.stringify(tools.map((t) => [t.label, t.off])) + canBuy(); if (key !== said) { said = key; api.tools(tools); }
     api.status(training ? `Quiz ${k.quiz.right}/${k.quiz.asked}` : `${k.hands} hand${k.hands === 1 ? "" : "s"}`);
     table.wake();
   }
   const opts = (hd: Hand) => ({ double: hd.ids.length === 2 && k.bank >= hd.bet && !hd.aces, split: r.canSplit(cards(hd.ids), k.round!.hands.length) && k.bank >= hd.bet && !(hd.aces && hd.split), surrender: hd.ids.length === 2 && k.round!.hands.length === 1 });
   function save() { k.best = Math.max(k.best, k.bank); api.save(k); api.score(k.best); }
   function addBet(v: number) { if (k.bet + v > k.bank) { api.sound("blocked", 0.4); return; } k.bet += v; sfx.tray(true); save(); bar(); }
-  function refill() { k.bank = START; k.bet = 25; sfx.magic(2); api.say("Fresh chips", W / 2, handY, 4); save(); bar(); }
+  function refill() { if (!buyChips()) return; k.bank += BUY.chips; k.bet = 25; sfx.magic(2); api.say(`+${money(BUY.chips)} chips`, W / 2, handY, 4); save(); bar(); }
 
   // ---- the round ----------------------------------------------------------------------------
   const sync = () => { k.shoe = shoe.s; faces.splice(0, faces.length, ...shoe.s.order); };
@@ -200,7 +201,7 @@ export function start(api: Api): Handle {
     demo(): Gesture | null {
       if (busy) return null; const R = k.round;
       if (training && k.quiz.open) { const b = buttons.find((x) => x.label === `${k.quiz.open!.answer > 0 ? "+" : ""}${k.quiz.open!.answer}`); return b ? [mid(b)] : null; }
-      if (!R) { const deal = buttons.find((b) => b.label.startsWith("Deal") || b.label === "Free refill"); if (deal && !deal.off) return [mid(deal)]; const chip = buttons.find((b) => b.chip === 25 && !b.off) ?? buttons.find((b) => b.chip && !b.off); return chip ? [mid(chip)] : null; }
+      if (!R) { const deal = buttons.find((b) => b.label.startsWith("Deal") || b.label.startsWith("Buy ")); if (deal && !deal.off) return [mid(deal)]; const chip = buttons.find((b) => b.chip === 25 && !b.off) ?? buttons.find((b) => b.chip && !b.off); return chip ? [mid(chip)] : null; }
       if (R.phase === "insure") { const b = buttons.find((x) => x.label === "No insurance"); return b ? [mid(b)] : null; }
       if (R.phase === "play") { const hd = R.hands[R.at], m = r.basic(cards(hd.ids), face(R.dealer[0]), opts(hd)), name = { hit: "Hit", stand: "Stand", double: "Double", split: "Split", surrender: "Give up" }[m], b = buttons.find((x) => x.label === name && !x.off) ?? buttons.find((x) => x.label === "Stand"); return b ? [mid(b)] : null; }
       if (R.phase === "paid") { const b = buttons.find((x) => x.label === "Next hand"); return b ? [mid(b)] : null; }

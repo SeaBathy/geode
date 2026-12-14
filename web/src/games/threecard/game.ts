@@ -1,7 +1,7 @@
 // Three Card Poker: Ante and Play against the dealer, with the Pair Plus side bet. The dealer needs queen high to
 // qualify. A fresh deck for each hand, shuffled from the secure random source and saved with the game.
 import { CasinoRoom } from "../../arcade/casino3d";
-import { type Button, drawButtons, drawStack, hitButton, mid, money, row, START } from "../../arcade/casino";
+import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawStack, hitButton, mid, money, row, START } from "../../arcade/casino";
 import { fairShuffle } from "../../arcade/fair";
 import { rate3 } from "../../arcade/poker";
 import { sfx } from "../../arcade/sfx";
@@ -47,9 +47,9 @@ export function start(api: Api): Handle {
     else if (!timer) {
       const steps = [5, 25, 100];
       buttons = [...row([...steps.map((v) => ({ label: `Ante ${v}`, strong: k.ante === v, act: () => { k.ante = v; sfx.tray(); api.save(k); bar(); } })), { label: k.plus ? `Plus ${k.plus}` : "Pair Plus", strong: k.plus > 0, act: () => { k.plus = k.plus ? 0 : k.ante; sfx.tray(true); api.save(k); bar(); } }], W, y - 50, 40, 5, 95),
-        ...row([k.bank < 5 ? { label: "Free refill", strong: true, act: () => { k.bank = START; sfx.magic(2); api.save(k); bar(); } } : { label: `Deal ${money(k.ante + k.plus)}`, strong: true, off: k.ante + k.plus > k.bank, act: deal }], W, y, 46, 6, 220)];
+        ...row([k.bank < 5 ? { label: buyLabel(), strong: true, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); } } : { label: `Deal ${money(k.ante + k.plus)}`, strong: true, off: k.ante + k.plus > k.bank, act: deal }], W, y, 46, 6, 220)];
     } else buttons = [];
-    api.status(`${k.hands} hand${k.hands === 1 ? "" : "s"}`); api.tools([]); table.wake();
+    api.status(`${k.hands} hand${k.hands === 1 ? "" : "s"}`); api.tools([{ icon: "plus" as const, label: `+${money(BUY.chips)} · ${BUY.gems} gems`, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); } }]); table.wake();
   }
   function deal() {
     if (timer || k.ante + k.plus > k.bank) return; k.bank -= k.ante + k.plus; k.order = fairShuffle(Array.from({ length: 52 }, (_, i) => i)); faces.splice(0, 52, ...k.order);
@@ -77,7 +77,7 @@ export function start(api: Api): Handle {
     demo(): Gesture | null {
       if (timer) return null;
       if (k.phase === "decide") { const m = rate3(me()), qh = rate3([11, 5, 3]).score; const b = buttons.find((x) => (m.score >= qh ? x.label.startsWith("Play") : x.label === "Fold") && !x.off) ?? buttons[0]; return [mid(b)]; }
-      const b = buttons.find((x) => x.label.startsWith("Deal") || x.label === "Free refill"); return b && !b.off ? [mid(b)] : [mid(buttons[0])];
+      const b = buttons.find((x) => x.label.startsWith("Deal") || x.label.startsWith("Buy ")); return b && !b.off ? [mid(b)] : [mid(buttons[0])];
     },
   };
 }

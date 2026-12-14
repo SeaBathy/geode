@@ -6,7 +6,7 @@ export const meta: Meta = {
     "Pick a bet and deal five cards. Tap the ones to keep, then Draw to replace the rest, once.",
     "A pair of jacks or better gets your bet back; two pair pays double, up to 250 times for a royal flush. The pay table is the full 9/6 one.",
     "Each hand is a new deck shuffled from your phone's secure random source and saved with the game, so the cards you'd draw are already set and never change if you leave.",
-    "Chips are just for play: run out and the refill is free.",
+    "Your first 1,000 chips are free; after that, buy 1,000 more for 50 gems (the + button, or when you run out). Gems come only from playing, never money.",
   ],
   icon(c) {
     c.fillStyle = "#13235A"; c.fillRect(0, 0, 100, 100);

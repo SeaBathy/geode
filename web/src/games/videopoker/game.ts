@@ -1,7 +1,7 @@
 // Jacks or Better video poker on the 9/6 pay table: five cards from a freshly shuffled deck, hold any, draw once.
 // Each hand's deck is shuffled from the secure random source and saved, so the replacements are already fixed.
 import { CasinoRoom } from "../../arcade/casino3d";
-import { type Button, drawButtons, hitButton, mid, money, row, START } from "../../arcade/casino";
+import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, hitButton, mid, money, row, START } from "../../arcade/casino";
 import { fairShuffle } from "../../arcade/fair";
 import { rate } from "../../arcade/poker";
 import { sfx } from "../../arcade/sfx";
@@ -73,11 +73,11 @@ export function start(api: Api): Handle {
     const y = H - 100;
     if (!k.order || k.drawn) {
       buttons = [...row(BETS.map((v) => ({ label: "", chip: v, off: v > k.bank, act: () => { k.bet = v; sfx.tray(true); api.save(k); bar(); } })), W, y - 54, 46, 16, 46),
-        ...row([k.bank < BETS[0] ? { label: "Free refill", strong: true, act: () => { k.bank = START; sfx.magic(2); api.save(k); bar(); } } : { label: `Deal ${money(k.bet)}`, strong: true, off: k.bet > k.bank || !!timer, act: deal }], W, y, 46, 6, 220)];
+        ...row([k.bank < BETS[0] ? { label: buyLabel(), strong: true, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); } } : { label: `Deal ${money(k.bet)}`, strong: true, off: k.bet > k.bank || !!timer, act: deal }], W, y, 46, 6, 220)];
       // The chosen bet chip is ringed.
       buttons.forEach((b) => { if (b.chip === k.bet) b.strong = true; });
     } else buttons = row([{ label: "Draw", strong: true, off: !!timer, act: drawCards }], W, y, 46, 6, 220);
-    const key = `${!!k.order && !k.drawn}`; if (key !== said) { said = key; api.tools([{ icon: "hint", label: "Hint", off: !(k.order && !k.drawn), act: () => { if (!k.order || k.drawn) return; k.held = advise(hand().map(faceOf)); api.hinted(); api.sound("hint"); show(); } }]); }
+    const key = `${!!k.order && !k.drawn} ${canBuy()}`; if (key !== said) { said = key; api.tools([{ icon: "plus" as const, label: `+${money(BUY.chips)} · ${BUY.gems} gems`, off: !canBuy(), act: () => { if (!buyChips()) return; k.bank += BUY.chips; sfx.magic(2); api.save(k); bar(); } }, { icon: "hint", label: "Hint", off: !(k.order && !k.drawn), act: () => { if (!k.order || k.drawn) return; k.held = advise(hand().map(faceOf)); api.hinted(); api.sound("hint"); show(); } }]); }
     api.status(`${k.hands} hand${k.hands === 1 ? "" : "s"}`); table.wake();
   }
   function deal() {
@@ -97,7 +97,7 @@ export function start(api: Api): Handle {
     destroy() { clearTimeout(timer); room?.destroy(); table.destroy(); }, resize: layout, relook: () => show(true),
     demo(): Gesture | null {
       if (timer) return null;
-      if (!k.order || k.drawn) { const b = buttons.find((x) => x.label.startsWith("Deal") || x.label === "Free refill"); return b ? [mid(b)] : null; }
+      if (!k.order || k.drawn) { const b = buttons.find((x) => x.label.startsWith("Deal") || x.label.startsWith("Buy ")); return b ? [mid(b)] : null; }
       const want = advise(hand().map(faceOf)), i = want.findIndex((v, j) => v !== k.held[j]);
       if (i >= 0) { const s = spots()[i]; return [[s.x + w / 2, s.y + h / 2]]; }
       return [mid(buttons[0])];

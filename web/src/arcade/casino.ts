@@ -2,10 +2,17 @@
 // dry), chip stacks, buttons drawn on the felt, and the felt itself.
 import { mix } from "../art";
 import { chipPicture } from "./casino3d";
+import { pay, wallet } from "./lives";
 import { CHIP_COL, chipFace } from "./chip2d";
 
 type C = CanvasRenderingContext2D;
 export const START = 1000;
+/** Chips past the first free 1,000 are bought with gems earned by playing (never money). */
+export const BUY = { chips: 1000, gems: 50 };
+export const canBuy = () => wallet() >= BUY.gems;
+export const buyLabel = () => (canBuy() ? `Buy ${money(BUY.chips)} chips · ${BUY.gems} gems` : `Need ${BUY.gems} gems (you have ${money(wallet())})`);
+/** Spends the gems. False if there weren't enough. */
+export const buyChips = () => canBuy() && pay(BUY.gems);
 export const CHIPS = [5, 25, 100, 500, 1000] as const;
 export const money = (n: number) => Math.round(n).toLocaleString("en");
 
