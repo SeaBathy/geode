@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mix } from "../art";
 
-export interface Cloth { felt: string; text?: string[]; arc?: number; rail?: string }
+export interface Cloth { felt: string; text?: string[]; arc?: number; rail?: string; /** An oval table in a room instead of felt to the edges: centre and radii in screen pixels. */ oval?: (W: number, H: number) => { cx: number; cy: number; rx: number; ry: number } }
 const gl = () => { try { const t = document.createElement("canvas"), g = t.getContext("webgl2") || t.getContext("webgl"); (g as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); return !!g; } catch { return false; } };
 
 export class CasinoRoom {
@@ -25,6 +25,7 @@ export class CasinoRoom {
     // World units are screen pixels, the camera straight above the middle, so the felt lines up with the cards.
     const fov = (this.cam.fov * Math.PI) / 180, z = H / 2 / Math.tan(fov / 2); this.cam.aspect = W / H; this.cam.position.set(W / 2, -H / 2, z); this.cam.lookAt(W / 2, -H / 2, 0); this.cam.far = z * 3; this.cam.updateProjectionMatrix();
     this.group.clear(); for (const o of [...this.scene.children]) if ((o as THREE.Light).isLight && !(o instanceof THREE.HemisphereLight)) this.scene.remove(o);
+    if (this.cloth.oval) { this.ovalTable(W, H, z, this.cloth.oval(W, H)); return; }
     const rail = Math.max(16, Math.min(W, H) * 0.045), x0 = 2, y0 = 2, w = W - 4, h = H - 4;
     // The felt, with a fine weave and the printed rules.
     const fx = document.createElement("canvas"), k = 1.5; fx.width = Math.ceil(W * k); fx.height = Math.ceil(H * k); const g = fx.getContext("2d")!; g.scale(k, k);
@@ -42,6 +43,33 @@ export class CasinoRoom {
     // A warm lamp over the middle of the table, and a softer fill.
     const lamp = new THREE.SpotLight("#FFE2B0", 2.2, 0, Math.PI / 3.2, 0.85, 0); lamp.position.set(W / 2, -H * 0.42, z * 0.55); lamp.target.position.set(W / 2, -H * 0.45, 0); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); this.scene.add(lamp, lamp.target);
     const fill = new THREE.DirectionalLight("#AFC4FF", 0.35); fill.position.set(-W, H, z); this.scene.add(fill);
+    this.ren.render(this.scene, this.cam);
+  }
+  /** A poker table: an oval of felt with a padded rail and wooden edge, on a dark carpet, under a hanging lamp. */
+  private ovalTable(W: number, H: number, z: number, o: { cx: number; cy: number; rx: number; ry: number }) {
+    const { cx, cy, rx, ry } = o, rail = Math.max(14, Math.min(rx, ry) * 0.09);
+    // Carpet, with a faint pattern.
+    const pc = document.createElement("canvas"); pc.width = pc.height = 256; const pg = pc.getContext("2d")!; pg.fillStyle = "#1B0E12"; pg.fillRect(0, 0, 256, 256); pg.strokeStyle = "rgba(200,150,90,.08)"; pg.lineWidth = 3; for (let i = 0; i < 4; i++) { pg.beginPath(); pg.arc(128, 128, 30 + i * 28, 0, 7); pg.stroke(); }
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(W / 180, H / 180);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.6, H * 1.6), new THREE.MeshStandardMaterial({ map: pt, roughness: 1 })); floor.position.set(W / 2, -H / 2, -rail * 3); floor.receiveShadow = true; this.group.add(floor);
+    const ellipse = (a: number, b: number) => { const sh = new THREE.Shape(); sh.absellipse(cx, -cy, a, b, 0, Math.PI * 2, false, 0); return sh; };
+    // The felt, with a faint inner line where the cards go.
+    const fx = document.createElement("canvas"), k = 1.2; fx.width = Math.ceil(W * k); fx.height = Math.ceil(H * k); const g = fx.getContext("2d")!; g.scale(k, k);
+    const grad = g.createRadialGradient(cx, cy, 10, cx, cy, Math.max(rx, ry)); grad.addColorStop(0, mix(this.cloth.felt, "#ffffff", 0.1)); grad.addColorStop(1, mix(this.cloth.felt, "#000000", 0.3)); g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < W * H * 0.05; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,.03)" : "rgba(0,0,0,.05)"; g.fillRect(Math.random() * W, Math.random() * H, 1, 1.6); }
+    g.strokeStyle = "rgba(255,226,160,.25)"; g.lineWidth = 1.5; g.beginPath(); g.ellipse(cx, cy, rx * 0.72, ry * 0.62, 0, 0, 7); g.stroke();
+    if (this.cloth.text) { g.fillStyle = "rgba(255,226,160,.3)"; g.font = "800 12px Figtree, sans-serif"; g.textAlign = "center"; g.fillText(this.cloth.text[0], cx, cy + ry * 0.48); }
+    const ft = new THREE.CanvasTexture(fx); ft.colorSpace = THREE.SRGBColorSpace;
+    const feltGeo = new THREE.ShapeGeometry(ellipse(rx, ry), 64), pos = feltGeo.attributes.position, uv = feltGeo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / W, 1 + pos.getY(i) / H);
+    const felt = new THREE.Mesh(feltGeo, new THREE.MeshStandardMaterial({ map: ft, roughness: 0.95 })); felt.receiveShadow = true; this.group.add(felt);
+    // The padded rail: a ring of leather, and the table's wooden body under it.
+    const ring = ellipse(rx + rail * 1.9, ry + rail * 1.9), hole = new THREE.Path(); hole.absellipse(cx, -cy, rx, ry, 0, Math.PI * 2, true, 0); ring.holes.push(hole);
+    const leather = new THREE.Mesh(new THREE.ExtrudeGeometry(ring, { depth: rail * 0.4, bevelEnabled: true, bevelSize: rail * 0.55, bevelThickness: rail * 0.55, bevelSegments: 8, curveSegments: 96 }), new THREE.MeshStandardMaterial({ color: this.cloth.rail ?? "#1E0F08", roughness: 0.62, envMapIntensity: 0.2 }));
+    leather.position.z = rail * 0.2; leather.castShadow = true; this.group.add(leather);
+    const body = new THREE.Mesh(new THREE.ExtrudeGeometry(ellipse(rx + rail * 2.4, ry + rail * 2.4), { depth: rail * 2.2, bevelEnabled: true, bevelSize: 3, bevelThickness: 3, bevelSegments: 3, curveSegments: 96 }), new THREE.MeshPhysicalMaterial({ color: "#4A2810", roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 0.3 }));
+    body.position.z = -rail * 2.6 - 6; body.castShadow = true; body.receiveShadow = true; this.group.add(body);
+    const lamp = new THREE.SpotLight("#FFE2B0", 1.15, 0, Math.PI / 2.6, 0.9, 0); lamp.position.set(cx, -cy, z * 0.75); lamp.target.position.set(cx, -cy, 0); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); this.scene.add(lamp, lamp.target);
+    const fill = new THREE.DirectionalLight("#AFC4FF", 0.25); fill.position.set(-W, H, z); this.scene.add(fill);
     this.ren.render(this.scene, this.cam);
   }
   destroy() { this.ren.dispose(); this.ren.forceContextLoss(); this.canvas.remove(); }

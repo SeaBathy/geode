@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2 (all games)
+
+Poker, rebuilt.
+- An oval 3D poker table in a dim room, with a dealer at the head of the table, faces for every player, a dealer button, chips in front of each seat that slide into the pot, side pots, and the winning five cards lit up at showdown.
+- Seven ways to play: Hold'em with 6 or 9 seats, a 9-player Sit & Go tournament (blinds rise every ten hands, antes later, gems for the top three), Pot-limit Omaha, sharp players, heads-up, and with friends on their own phones (computer players fill empty seats, and your hidden cards are locked so other phones can't read them).
+- Computer players each have a style you can read in Stats: Tight, Solid, Aggressive, Calls a lot, Wild or Pro, playing realistic shares of hands.
+- A bet slider with Min, ½ pot, ¾ pot, Pot and All in; Check / Fold and Call any before your turn; a live meter of how often your hand wins; hand history; table stats; a turn timer when playing friends; free rebuys.
+
 ## 1.3.1 (all games)
 
 New: a casino shelf, pool, and a fairer, more useful geode, shop and cave.
