@@ -1,6 +1,6 @@
 # Geode
 
-126 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
+127 arcade, puzzle, word, card and brain games in one app, for Android and the web. Every good move cracks open a gem.
 
 No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the Android app's only network use is the Play together games, which talk straight to friends' phones on the same Wi-Fi or a phone's hotspot. The web version works offline after the first visit.
 
@@ -21,7 +21,7 @@ No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the An
 |---|---|
 | Play together | Gem Gulp, Crystal Clash, Gem Volley, Twin Snap, Crystal Crew |
 | Arcade | Crystal Tower, Bubble Bastion, Prism Wing, Firefly Hour, Quartz Gate, Shard Throw, Gem Scythe, Gem Carillon, Land Claim, Glow Moth, Ridge Run, Moon Hare, Starhook, Cart Dash, Safe Crossing, Plunge, Gem Serpent, Lantern Break, Cavern Links, Hoop Streak, Crystal Pinball, Sky Shield, Air Puck, Sky Bridge, Colour Gate, Rock Drift, Moon Lander, Gem Archery, Gem Tap, Odd Gem, Darts, Echo, Cave Claw, Canyon Rally, Crystal Bowl, Balloon Rise, Light Trails, Crater Duel, Duel Pack |
-| Match and merge | Queen Match, Mahjong, Gem Match, Gem Manor, Trinket Heap, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
+| Match and merge | Queen Match, Spot Three, Mahjong, Gem Match, Gem Manor, Trinket Heap, Block Fit, Bubble Pop, Gem Drop, Number Merge, Tile Trio, Merge Workshop, Marble Loop, Ball Burst, Gem Hole, Gem Mine |
 | Sort and escape | Colour Pour, Hex Stack, Slide Out, Arrow Escape, Car Jam, Path Link, Bus Bay, Pixel Pop, Pipe Turn, Slide Tiles |
 | Brain teasers | Sudoku, Crowns, Minefield, Picture Cross, Chess, Four in a Line, Slice, Checkers, Reversi, Mancala, Dots and Boxes, Five in a Row, Fleet Hunt, Pairs, Code Breaker, Mill, Zero One, Gem Isles, Untangle, Skyline, Flip Grid, Ice Glide, Crate Cave, Cross Sums, Nine Boards |
 | Words | Word Guess, Word Wheel, Word Search, Word Groups, Letter Hive, Word Rescue, Word Steps, Who's Out?, Guess It!, Sketch Guess |
@@ -29,6 +29,7 @@ No ads, no purchases, no accounts, no tracking. Nothing ever goes online: the An
 | Casino, for play chips only | Blackjack, Poker, Roulette, Baccarat, Three Card Poker, Video Poker, Count Drill |
 
 - **Queen Match.** Swap pieces, set off lances, doves, firework boxes and mirror orbs, and help Queen Marigold restore the Sunwater Palace. 360 levels, no lives and no waiting, with music of its own.
+- **Spot Three.** Search five busy little 3D worlds for the things on the cards, pinch to look closer, and clear them three at a time before the clock runs out. No lives and no waiting.
 - **Kind by design.** No adverts and no real money anywhere. Only Gem Manor and Trinket Heap have hearts, which come back by themselves. Most games give you a few free hints and two second chances a level. A little more help costs gems you have earned, and no amount of gems can buy a whole win.
 - **Today's three.** Three games a day, the same for everyone. Clearing any game keeps your day streak, and every seventh day earns a rest day.
 - **Play together, each on your own phone.** Gem Gulp, Crystal Clash, Gem Volley, Twin Snap and Crystal Crew: one phone hosts, friends on the same Wi-Fi or the host's hotspot tap Join. No internet, no accounts. Each also has a practice mode against computer players.

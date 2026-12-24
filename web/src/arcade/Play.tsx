@@ -10,6 +10,7 @@ import { Fx } from "./fx";
 import { type Event, tokens, track, useToken } from "./goals";
 import { Gallery, LevelMap, Stars } from "./Map";
 import { Filling, RockSheet } from "./Rock";
+import { guard, tellError } from "./clock";
 import { note, sampleRate, setCharacter, tone } from "./synth";
 import { letter, smallFace, styles, worldNow, worldPicture } from "./worlds";
 import type { Api, End, Gesture, Handle, Meta, Power, Tool } from "./types";
@@ -48,7 +49,7 @@ export const price = (spent: number, free = CHANCES) => 40 * 2 ** Math.max(0, sp
 export const MEDALS = ["Bronze", "Silver", "Gold", "Crystal"], MEDAL_GEMS = [10, 25, 60, 150], MEDAL_TINT = [5, 7, 4, 6];
 
 export function Play({ meta }: { meta: Meta }) {
-  const host = useRef<HTMLDivElement>(null), counter = useRef<HTMLSpanElement>(null), over = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null), counter = useRef<HTMLSpanElement>(null), over = useRef<HTMLDivElement>(null), broke = useRef(0);
   const variant = useSignal(a.variantOf(meta)), round = useSignal(0);
   const score = useSignal<number | null>(null), extra = useSignal(0), status = useSignal(""), notice = useSignal(""), tools = useSignal<Tool[]>([]), power = useSignal<Power | null>(null), charge = useSignal(0), opening = useSignal(false), map = useSignal(false), gallery = useSignal(false), replay = useSignal(0), stars = useSignal(0), left = useSignal(CHANCES), cost = useSignal(0), gems = useSignal(0), ended = useSignal<End | null>(null), menu = useSignal(false), help = useSignal(!a.arcade.value.seen.includes(meta.id)), failed = useSignal(false);
   const isDaily = daily.value, key = a.runKey(meta.id, variant.value), run = a.runOf(key), record = useSignal(false);
@@ -66,6 +67,8 @@ export function Play({ meta }: { meta: Meta }) {
     const double = !isDaily && rush(mode, lv) ? 2 : 1, same = kept?.key === puzzle;
     const old = a.runOf(saveKey).tally, mine = old?.key === puzzle ? old : null, [free, most] = meta.hints ?? [3, 6], paying = !again && !(isDaily && a.doneOn(day).includes(meta.id));
     let hints = mine?.day === day ? mine.hints : 0, board: unknown = same ? kept.data : null, asked = "";
+    // A game that broke is started again from its last save; if it breaks again soon after, that save is no good and goes.
+    const mend = () => { if (!alive || finished) return; const now = Date.now(), bad = now - broke.current < 20000; broke.current = now; if (bad) a.setRun(saveKey, { state: undefined }, true); fx.say(bad ? "Fresh start" : "Back on track", innerWidth / 2, innerHeight * 0.3, 4); round.value++; };
     let alive = true, handle: Handle | null = null, given = mine?.given ?? 0, helped = !!(same && kept.hint) || !!mine?.helped, undone = !!(same && kept.undo), spent = same ? (kept.spent ?? 0) : 0, touched = false, raw: Tool[] = [], finished = false, best = start.best;
     const uses: Record<string, number> = same ? { ...kept.uses } : {};
     /** Buttons as the player sees them: counted where the game sets a limit. */
@@ -136,6 +139,9 @@ export function Play({ meta }: { meta: Meta }) {
       },
       look: { get scheme() { return schemeFor(meta); }, get calm() { return fx.effects !== "FULL"; }, get colourblind() { return s().strongColours; } },
     };
+    // Sounds, sparks and words are trimmings: an error in one must not stop the game that asked for it.
+    for (const k of ["tone", "note", "burst", "reward", "say", "chime", "sound", "buzz", "status", "notice", "score"] as const) { const f = api[k] as (...l: unknown[]) => void; (api as unknown as Record<string, unknown>)[k] = (...l: unknown[]) => { try { f(...l); } catch (e) { tellError(e); } }; }
+    const unguard = guard(mend);
     fx.effects = m.scene.effects; fx.landed = () => { gems.value++; m.play("gem", 0.5); };
     const size = () => { fx.resize(); const r = counter.current?.getBoundingClientRect(); if (r) { fx.targetX = r.x + r.width / 2; fx.targetY = r.y + r.height / 2; } };
     size();
@@ -146,7 +152,7 @@ export function Play({ meta }: { meta: Meta }) {
     void Promise.all([document.fonts.load("700 20px Figtree"), letter(worldNow(meta))]).then(() => a.loadGame(meta.id)).then((f) => (alive ? f(api) : null)).then((x) => { if (!x) return; if (!alive) { x.destroy(); return; } handle = running.handle = x; watch.observe(h); }).catch((e) => { console.error(e); if (alive) failed.value = true; });
     const relook = m.onLook(() => { fx.effects = m.scene.effects; handle?.relook?.(); });
     return () => {
-      alive = false;
+      alive = false; unguard(); m.edges(false);
       // Walking away from a lost game means starting afresh next time.
       if (finished) a.setRun(saveKey, { state: undefined });
       relook(); watch.disconnect(); handle?.destroy(); running.handle = null; running.host = null; fx.clear(); void letter(null); };
@@ -157,6 +163,8 @@ export function Play({ meta }: { meta: Meta }) {
   const mode = a.modeOf(meta, variant.value), old = replay.value > 0 && replay.value < run.level, pieces = a.galleryOf(meta.id);
   const again = () => { menu.value = false; a.setRun(isDaily ? `${key}@daily` : old ? `${key}@again` : key, { state: undefined }, true); round.value++; };
   const world = worldNow(meta), e = ended.value, levels = mode === "levels", covered = map.value || gallery.value || opening.value || menu.value || help.value || !!e;
+  // Swiping games need the edges of the screen, which Android otherwise takes for "back". Off as soon as a sheet is open.
+  useEffect(() => { m.edges(!!meta.swipes && !covered); }, [covered, meta.id]);
   const quiet = a.arcade.value.quiet, p = power.value, full = !!p && charge.value >= p.need, row = run.row ?? 0;
   const name = isDaily ? "Today" : levels ? `Level ${shownLevel.current}${rush(mode, shownLevel.current) ? "  ·  Gem rush ×2" : ""}` : (meta.variants?.find((x) => x.id === variant.value)?.name ?? "");
   const closeHelp = () => { help.value = false; if (!a.arcade.value.seen.includes(meta.id)) a.update({ seen: [...a.arcade.value.seen, meta.id] }); };

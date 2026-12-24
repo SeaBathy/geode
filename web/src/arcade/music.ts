@@ -15,7 +15,7 @@ export const SONGS: Record<string, number> = {
 const TAIL = 2.6, LOUD = 1.072;
 /** Which song each game plays; games not listed take their shelf's. */
 const BY_GAME: Record<string, string> = { /* has recorded music of its own */ queen: "none", bastion: "bastion",
-  manor: "royal", heap: "market", gems: "garden", bubbles: "garden", drop: "garden", blocks: "garden", trio: "market", merge: "mine", mine: "mine", hole: "mine", marbles: "garden", bounce: "garden", pixels: "garden",
+  manor: "royal", heap: "market", spot: "market", gems: "garden", bubbles: "garden", drop: "garden", blocks: "garden", trio: "market", merge: "mine", mine: "mine", hole: "mine", marbles: "garden", bounce: "garden", pixels: "garden",
   lander: "space", wing: "space", starhook: "space", firefly: "space", moth: "space", shield: "space", starfall: "space", swarm: "space", carillon: "space", echo: "space",
   bowl: "sport", darts: "sport", golf: "sport", hoops: "sport", puck: "sport", archery: "sport", volley: "party", pinball: "neon",
   rally: "race", cart: "race", ridge: "race", crossing: "race", drift: "race", trails: "race", serpent: "neon",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.8 (all games)
+
+- New game: Spot Three. Search five busy little 3D worlds (a town, a funfair, a desert, a snowy bay and a frontier town), pinch to zoom, and tap three alike into the tray before the clock runs out. Forty things to find, with hints, magnets and freezes.
+- Gem Scythe rebuilt: crystal fruit in 3D that splits open to show the stones inside, a new place for every wave, juice on the scenery, clearer bombs and power stones, and a new cover.
+- Fixed in Gem Scythe: it froze when one swipe cut fruit and a bomb together, and late in a long run when choosing a power. Powers can now be tapped as well as cut, and a swipe from the edge of the screen no longer counts as "back" in the Android app.
+- No game stops for good any more: an error in one picture is passed over, and a game that keeps failing starts again by itself from its last save.
+
 ## 1.3.7 (all games)
 
 A new look for the whole app.

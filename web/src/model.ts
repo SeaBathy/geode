@@ -315,7 +315,9 @@ function finish(g: WebGame) {
 // ---- the page coming and going --------------------------------------------------------------
 
 /** Set only inside the Android app. */
-export const native = (window as any).GeodeApp as { save(t: string): void; keepOn(on: boolean): void; bars(colour: string, light: boolean): void } | undefined;
+export const native = (window as any).GeodeApp as { save(t: string): void; keepOn(on: boolean): void; bars(colour: string, light: boolean): void; edges?(on: boolean): void } | undefined;
+/** Keeps swipes from the edge of the screen for the game, in the Android app. */
+export const edges = (on: boolean) => { try { native?.edges?.(on); } catch { /* an older app */ } };
 let lock: WakeLockSentinel | null = null;
 export async function refreshWakeLock() {
   const want = (screen.value === "game" || screen.value === "play") && settings().keepAwake && !document.hidden;

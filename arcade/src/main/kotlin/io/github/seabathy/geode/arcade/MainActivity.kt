@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import org.json.JSONArray
 import org.json.JSONObject
 import android.graphics.Color
+import android.graphics.Rect
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -27,6 +28,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnLayout
 import androidx.webkit.WebViewAssetLoader
 
 /** Shows the games packed in assets/site. Nothing is ever fetched from anywhere else; the only network use is
@@ -73,7 +76,10 @@ class MainActivity : ComponentActivity() {
         frame = FrameLayout(this)
         setContentView(frame)
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, i ->
-            val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            // As if the bars were always there, so nothing moves when a swiping game hides the lower one.
+            val bars = i.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+            val hole = i.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val b = androidx.core.graphics.Insets.max(bars, hole)
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
@@ -125,12 +131,22 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); web.onResume() }
     override fun onDestroy() { super.onDestroy(); lan.shutdown(); releaseMulticast(); frame.removeAllViews(); web.destroy() }
 
+    /** Gives a swiping game the edges of the screen: a cut that begins at the side must not count as "back" and close it.
+     *  Android only allows that for the whole height while the lower bar is hidden; a swipe up brings the bar back. */
+    private fun edges(on: Boolean) {
+        val c = WindowInsetsControllerCompat(window, frame)
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (on) c.hide(WindowInsetsCompat.Type.navigationBars()) else c.show(WindowInsetsCompat.Type.navigationBars())
+        frame.doOnLayout { ViewCompat.setSystemGestureExclusionRects(it, if (on) listOf(Rect(0, 0, it.width, it.height)) else emptyList()) }
+    }
+
     private fun releaseMulticast() { runCatching { multicast?.let { if (it.isHeld) it.release() } }; multicast = null }
 
     /** What a web page can't do for itself. Only the packed games can reach it. */
     private inner class Bridge {
         @JavascriptInterface fun save(text: String) = runOnUiThread { toSave = text; runCatching { create.launch("geode-progress.json") } }
         @JavascriptInterface fun keepOn(on: Boolean) = runOnUiThread { web.keepScreenOn = on }
+        @JavascriptInterface fun edges(on: Boolean) = runOnUiThread { this@MainActivity.edges(on) }
         @JavascriptInterface fun bars(colour: String, light: Boolean) = runOnUiThread {
             val c = runCatching { Color.parseColor(colour) }.getOrNull() ?: return@runOnUiThread
             frame.setBackgroundColor(c)

@@ -31,6 +31,8 @@ export interface Meta {
   hints?: [free: number, most: number];
   /** Free second chances in one attempt, 2 if left out. Arcade games have 1. */
   chances?: number;
+  /** Played with long fast swipes that may begin at the edge of the screen. */
+  swipes?: boolean;
   /** Endless games: scores for the bronze, silver, gold and crystal medal, each paying gems once. Bronze is a good first evening, crystal takes weeks. Set them from simulated play. */
   medals?: [bronze: number, silver: number, gold: number, crystal: number];
   /** Optional choices such as difficulty or number of suits. Each keeps its own level and best. The first is the default. */

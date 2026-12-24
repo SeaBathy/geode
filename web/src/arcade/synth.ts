@@ -37,6 +37,8 @@ function room(x: AudioContext) {
 }
 const last = new Map<string, number>();
 function sing(v0: Voice, gain: number) {
+  // A pitch that is no number would throw, and take the game down with it.
+  if (!(v0.from > 0 && v0.to > 0 && v0.from < 2e4 && v0.to < 2e4 && gain > 0 && gain < 50)) return;
   const v = { ...v0, from: v0.from * pitchOf, to: v0.to * pitchOf, wave: character === "felt" && v0.wave !== "sine" ? "triangle" as OscillatorType : character === "wood" && v0.wave === "square" ? "triangle" as OscillatorType : v0.wave };
   const x = Howler.ctx, loud = settings().sound * gain;
   if (!x || x.state !== "running" || loud <= 0 || !voice(x, v.ms / 1000 + 0.1)) return;

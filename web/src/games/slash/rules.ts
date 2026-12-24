@@ -11,14 +11,14 @@ export interface State {
   frost: number; frenzy: number; double: number; /** Nothing can be lost until this runs out. */ safe: number; geode: boolean; tick: number;
   perks: Perk[]; offer: Perk[];
 }
-export type Event = { k: "cut"; p: Piece; a: number; /** Distance of the cut from the middle, -1 to 1. */ off: number; truly: boolean; brave: boolean; points: number } | { k: "chop"; p: Piece; a: number } | { k: "burst"; p: Piece; points: number } | { k: "combo"; n: number; same: boolean; points: number; x: number; y: number } | { k: "bomb"; p: Piece; padded: boolean } | { k: "drop"; p: Piece } | { k: "zone" } | { k: "perks" } | { k: "throw"; bomb: boolean };
+export type Event = { k: "cut"; p: Piece; a: number; /** Distance of the cut from the middle, -1 to 1. */ off: number; truly: boolean; brave: boolean; points: number; /** Its place in the chain, from 1. */ n: number } | { k: "chop"; p: Piece; a: number } | { k: "burst"; p: Piece; points: number } | { k: "combo"; n: number; same: boolean; points: number; x: number; y: number } | { k: "bomb"; p: Piece; padded: boolean } | { k: "drop"; p: Piece } | { k: "zone" } | { k: "perks" } | { k: "throw"; bomb: boolean };
 
 export const LIVES = 3, ZONE = 22, FROST = 4.5, FRENZY = 5, DOUBLE = 9, WINDOW = 0.3, GEODE = 3.2, PERKS: Perk[] = ["blade", "true", "purse", "flow", "frost", "frenzy", "pad", "life"];
 const rnd = (s: State) => { s.seed = (s.seed + 0x6d2b79f5) | 0; let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const f = (s: State, a: number, b: number) => a + (b - a) * rnd(s), int = (s: State, n: number) => Math.floor(rnd(s) * n), pick = <T>(s: State, l: T[]) => l[int(s, l.length)];
 export const has = (s: State, p: Perk) => s.perks.reduce((n, x) => n + (x === p ? 1 : 0), 0);
 /** One stone hangs there to begin with: the first swipe teaches the game. */
-const hung = (W: number, H: number): Piece => ({ kind: "gem", g: 2, x: W / 2, y: H * 0.45, vx: 0, vy: -3, r: 1.15, a: 0, spin: 0.6, pull: 7, free: true, cuts: 0, t: 9 });
+const hung = (W: number, H: number): Piece => ({ kind: "gem", g: 2, x: W / 2, y: H * 0.45, vx: 0, vy: -3, r: 1.3, a: 0, spin: 0.6, pull: 7, free: true, cuts: 0, t: 9 });
 export const begin = (seed: number, W = 12, H = 20): State => ({ seed: seed | 0, W, H, t: 0, zone: 0, zt: 0, phase: "play", list: [hung(W, H)], due: [], wait: 1.1, score: 0, lives: LIVES, chain: 0, since: 9, same: -1, cx: 0, cy: 0, best: 0, cuts: 0, truly: 0, frost: 0, frenzy: 0, double: 0, safe: 0, geode: false, tick: 0, perks: [], offer: [] });
 /** 0 at the start, 1 after two and a half minutes, and it never stops climbing. Each zone starts a little calmer than the last one ended. */
 export const heat = (s: State) => { const at = (s.zone * ZONE + s.zt) / 150; return Math.max(0, at - (s.zt < 6 && s.zone ? 0.06 : 0)); };
@@ -26,7 +26,7 @@ const quick = (d: number) => Math.min(1.75, 1 + 0.3 * Math.min(1, d) + 0.12 * Ma
 
 /** Thrown so that it turns back at ax, ay, or as near to that as it can without touching a side on the way down. */
 function lob(s: State, kind: Kind, from: number, ax: number, ay: number, speed: number): Piece {
-  ax = (from + Math.min(s.W - 1, Math.max(1, 2 * ax - from))) / 2; const r = kind === "geode" ? 2 : kind === "bomb" ? 0.85 : kind === "gem" ? 0.95 : 1.05, h = s.H + r - ay, up = (1.28 * Math.sqrt(h / (s.H * 0.75))) / speed, pull = (2 * h) / (up * up);
+  ax = (from + Math.min(s.W - 1, Math.max(1, 2 * ax - from))) / 2; const r = kind === "geode" ? 2 : kind === "bomb" ? 0.95 : 1.15, h = s.H + r - ay, up = (1.28 * Math.sqrt(h / (s.H * 0.75))) / speed, pull = (2 * h) / (up * up);
   return { kind, g: { gem: int(s, 8), bomb: 0, frost: 6, frenzy: 4, double: 7, life: 5, geode: 3, perk: 0 }[kind], x: from, y: s.H + r, vx: (ax - from) / up, vy: -pull * up, r, a: rnd(s) * 6.28, spin: f(s, -3, 3), pull, free: kind !== "gem", cuts: 0, t: 9 };
 }
 export interface Throw { /** Seconds until it leaves. */ at: number; p: Piece }
@@ -76,7 +76,7 @@ export function fair(H: number, l: Throw[], old: Throw[] = [], need = 0.4) {
 }
 /** In a frenzy stones fly in from both sides, and nothing can be lost. */
 function rush(s: State) { const left = rnd(s) < 0.5, p = lob(s, "gem", left ? -0.5 : s.W + 0.5, f(s, s.W * 0.2, s.W * 0.8), f(s, s.H * 0.16, s.H * 0.5), 1.15); p.free = true; s.list.push(p); }
-function offers(s: State): Perk[] { const can = PERKS.filter((p) => (p === "life" ? s.lives < 5 : p === "pad" ? has(s, p) < 1 : has(s, p) < 2)), one = pick(s, can.filter((p) => p === "pad" || p === "life" || p === "blade" || p === "frost")), two = pick(s, can.filter((p) => p !== one && p !== "pad" && p !== "life")); return rnd(s) < 0.5 ? [one, two] : [two, one]; }
+function offers(s: State): Perk[] { const can = PERKS.filter((p) => (p === "life" ? s.lives < 5 : p === "pad" ? has(s, p) < 1 : has(s, p) < 2)), one = pick(s, can.filter((p) => p === "pad" || p === "life" || p === "blade" || p === "frost")), two = pick(s, can.filter((p) => p !== one && p !== "pad" && p !== "life")); /* Late in a long run everything may be owned: then more of what has no limit. */ const a = one ?? "purse", b = two ?? "true"; return rnd(s) < 0.5 ? [a, b] : [b, a]; }
 /** The two stones to choose from hang still until one is cut. */
 export const perkSpot = (s: State, i: number): [number, number] => [s.W / 2 + (i ? 1 : -1) * Math.min(3, s.W * 0.25), s.H * 0.42];
 
@@ -124,12 +124,12 @@ export function cut(s: State, x0: number, y0: number, x1: number, y1: number, dt
     if (p.kind !== "geode" && p.t < 0.12) continue;
     const ax = x0 - (p.x - p.vx * dt * slow), ay = y0 - (p.y - p.vy * dt * slow), dx = x1 - p.x - ax, dy = y1 - p.y - ay, l = Math.max(1e-6, dx * dx + dy * dy), u = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / l)), near = Math.hypot(ax + dx * u, ay + dy * u);
     // Bombs are smaller to the blade than to the eye, stones a little larger.
-    if (near < (p.kind === "bomb" ? p.r * 0.8 : p.r + reach(s))) hit.push({ p, u, off: (ax * dy - ay * dx) / Math.sqrt(l) / p.r, a: Math.atan2(dy, dx) });
+    if (near < (p.kind === "bomb" ? p.r * 0.7 : p.r + reach(s))) hit.push({ p, u, off: (ax * dy - ay * dx) / Math.sqrt(l) / p.r, a: Math.atan2(dy, dx) });
   }
   hit.sort((a, b) => a.u - b.u);
   for (const { p, off, a } of hit) {
     if (p.kind === "geode") { if (p.t < 90 && s.since > 0.07) { p.cuts++; s.cuts++; s.since = 0; p.spin = -p.spin * 1.04; p.vx += Math.cos(a) * 1.2; p.vy = Math.max(0, p.vy); out.push({ k: "chop", p, a }); if (p.cuts >= 24) crack(s, p); } continue; }
-    if (p.kind === "perk") { const i = s.list.indexOf(p), k = s.offer[i]; if (k === "life") s.lives++; else s.perks.push(k); out.push({ k: "cut", p, a, off, truly: false, brave: false, points: 0 }); s.zone++; s.zt = 0; s.wait = 0.7; s.geode = false; s.phase = "play"; s.list = []; out.push({ k: "zone" }); return out; }
+    if (p.kind === "perk") { const i = s.list.indexOf(p), k = s.offer[i]; if (k === "life") s.lives = Math.min(8, s.lives + 1); else s.perks.push(k); out.push({ k: "cut", p, a, off, truly: false, brave: false, points: 0, n: 1 }); s.zone++; s.zt = 0; s.wait = 0.7; s.geode = false; s.phase = "play"; s.list = []; out.push({ k: "zone" }); return out; }
     if (p.kind === "bomb") {
       s.list.splice(s.list.indexOf(p), 1); const pad = s.perks.indexOf("pad");
       if (s.frenzy > 0 || s.safe > 0.7) continue;
@@ -140,7 +140,7 @@ export function cut(s: State, x0: number, y0: number, x1: number, y1: number, dt
     if (truly) s.truly++; s.score += points;
     if (p.kind === "frost") s.frost = FROST * (1 + 0.4 * has(s, "frost")); if (p.kind === "double") s.double = DOUBLE; if (p.kind === "life") s.lives = Math.min(5, s.lives + 1);
     if (p.kind === "frenzy") { s.frenzy = FRENZY * (1 + 0.35 * has(s, "frenzy")); s.tick = 0; s.due = []; s.wait = 1.6; s.list = s.list.filter((q) => q.kind !== "bomb"); for (const q of s.list) q.free = true; }
-    out.push({ k: "cut", p, a, off, truly, brave, points });
+    out.push({ k: "cut", p, a, off, truly, brave, points, n: s.chain });
   }
   return out;
 }

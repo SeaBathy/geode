@@ -95,7 +95,7 @@ for (const id of games) test.describe(id, () => {
     test.setTimeout(120_000);
     await open(page, id);
     const pic = (await page.evaluate((i) => (window as any).geode.arcade.metaOf(i).category === "arcade", id)) ? glance : shot;
-    const key = await page.evaluate((i) => { const a = (window as any).geode.arcade, k = a.runKey(i, a.variantOf(a.metaOf(i))); a.setRun(k, { level: 30, state: undefined }, true); return k; }, id);
+    const key = await page.evaluate((i) => { const a = (window as any).geode.arcade, k = a.runKey(i, a.variantOf(a.metaOf(i))); a.setRun(k, { level: 30, state: undefined }, true); if (i === "queen") localStorage.setItem("geode.queen", JSON.stringify({ best: 29, done: 29, met: ["box", "ink", "ribbon", "tide", "carpet", "vase", "clam", "vine", "drop"] })); return k; }, id);
     await open(page, id); await page.waitForTimeout(600);
     for (let i = 0; i < 4; i++) await step(page);
     await page.waitForTimeout(900);

@@ -42,7 +42,7 @@ put("velvet", "holdem baccarat roulette threecard videopoker");
 put("cave", "gems golf cart drop odd echo claw crates breaker codebreak flutter mine plunge ridge");
 put("reef", "bubbles serpent marbles rescue");
 put("space", "starfall drift lander shield swing gate gulp clash spike crater");
-put("meadow", "balloon archery crossing bastion race ladders skyhop hive queen");
+put("meadow", "balloon archery crossing bastion race ladders skyhop hive queen spot");
 put("dusk", "bridge hoops slash swarm trio");
 put("candy", "blocks merge pixels hexes snap");
 put("garden", "keep isles hole untangle shop paths");
