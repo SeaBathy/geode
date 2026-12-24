@@ -1,0 +1,151 @@
+// Composes Geode's background songs: a small sequencer with synthesised instruments playing eighteen original songs.
+// Each is chords, a bass line, drums and a melody grown from a seeded motif, in A and B sections. This used to run inside
+// the app while it played, which stole time from drawing; now songs.mjs records it once and the app plays the recordings.
+type Inst = "pad" | "keys" | "pluck" | "bell" | "marimba" | "harp" | "lead" | "strings" | "glass";
+type Bass = "root" | "pulse" | "walk" | "octave" | "sub" | "none";
+type Drums = "none" | "soft" | "four" | "break" | "brush" | "chip" | "march";
+type Chords = "pad" | "stab" | "arp" | "keys" | "strum" | "none";
+interface Song {
+  bpm: number; swing: number; root: number; scale: number[];
+  /** Chords as scale degrees (1-7), one a bar, eight bars each. */
+  A: number[]; B: number[];
+  chords: Chords; chordInst: Inst; bass: Bass; drums: Drums; lead: Inst; busy: number; octave: number; gain: number; seed: number;
+}
+const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], MIXO = [0, 2, 4, 5, 7, 9, 10];
+export const SONGS: Record<string, Song> = {
+  home: { bpm: 84, swing: 0.08, root: 60, scale: MAJOR, A: [1, 5, 6, 4, 1, 5, 4, 5], B: [6, 4, 1, 5, 6, 4, 2, 5], chords: "pad", chordInst: "pad", bass: "root", drums: "soft", lead: "bell", busy: 0.45, octave: 12, gain: 1, seed: 11 },
+  neon: { bpm: 124, swing: 0, root: 57, scale: MINOR, A: [1, 6, 3, 7, 1, 6, 3, 7], B: [4, 5, 1, 1, 4, 5, 6, 7], chords: "arp", chordInst: "pluck", bass: "pulse", drums: "four", lead: "lead", busy: 0.6, octave: 12, gain: 0.85, seed: 23 },
+  space: { bpm: 96, swing: 0, root: 62, scale: DORIAN, A: [1, 7, 4, 1, 1, 7, 4, 5], B: [6, 7, 1, 1, 4, 5, 1, 1], chords: "arp", chordInst: "glass", bass: "sub", drums: "soft", lead: "bell", busy: 0.35, octave: 12, gain: 0.9, seed: 37 },
+  sport: { bpm: 112, swing: 0.12, root: 55, scale: MIXO, A: [1, 4, 1, 7, 1, 4, 5, 4], B: [4, 4, 1, 1, 5, 4, 1, 5], chords: "stab", chordInst: "keys", bass: "octave", drums: "break", lead: "marimba", busy: 0.55, octave: 12, gain: 0.9, seed: 41 },
+  race: { bpm: 140, swing: 0, root: 52, scale: MINOR, A: [1, 1, 6, 7, 1, 1, 4, 5], B: [6, 7, 1, 1, 6, 7, 5, 5], chords: "arp", chordInst: "lead", bass: "pulse", drums: "four", lead: "lead", busy: 0.65, octave: 12, gain: 0.8, seed: 53 },
+  garden: { bpm: 104, swing: 0.1, root: 60, scale: MAJOR, A: [1, 4, 5, 1, 6, 4, 5, 1], B: [4, 5, 3, 6, 2, 5, 1, 1], chords: "stab", chordInst: "marimba", bass: "root", drums: "soft", lead: "marimba", busy: 0.55, octave: 12, gain: 1, seed: 61 },
+  mine: { bpm: 96, swing: 0.15, root: 58, scale: MAJOR, A: [1, 6, 2, 5, 1, 6, 2, 5], B: [4, 4, 1, 6, 2, 2, 5, 5], chords: "stab", chordInst: "harp", bass: "walk", drums: "brush", lead: "pluck", busy: 0.5, octave: 12, gain: 1, seed: 71 },
+  clockwork: { bpm: 100, swing: 0, root: 62, scale: MINOR, A: [1, 4, 5, 1, 1, 4, 7, 5], B: [6, 3, 4, 5, 6, 3, 4, 5], chords: "arp", chordInst: "harp", bass: "pulse", drums: "chip", lead: "pluck", busy: 0.5, octave: 12, gain: 0.95, seed: 79 },
+  study: { bpm: 76, swing: 0.18, root: 57, scale: DORIAN, A: [1, 4, 1, 4, 6, 5, 1, 5], B: [4, 3, 6, 2, 4, 3, 2, 5], chords: "keys", chordInst: "keys", bass: "root", drums: "soft", lead: "keys", busy: 0.3, octave: 12, gain: 1, seed: 83 },
+  library: { bpm: 88, swing: 0, root: 57, scale: MINOR, A: [1, 4, 7, 3, 6, 2, 5, 1], B: [6, 4, 5, 1, 6, 4, 5, 5], chords: "arp", chordInst: "harp", bass: "root", drums: "none", lead: "strings", busy: 0.4, octave: 12, gain: 1, seed: 97 },
+  lounge: { bpm: 92, swing: 0.22, root: 53, scale: DORIAN, A: [2, 5, 1, 6, 2, 5, 1, 1], B: [4, 7, 3, 6, 2, 5, 1, 5], chords: "keys", chordInst: "keys", bass: "walk", drums: "brush", lead: "keys", busy: 0.4, octave: 12, gain: 1, seed: 101 },
+  // Late-night casino jazz: a slow swung minor groove with walking bass and brushes.
+  casino: { bpm: 84, swing: 0.28, root: 50, scale: DORIAN, A: [1, 4, 1, 5, 1, 4, 2, 5], B: [6, 2, 5, 1, 4, 7, 3, 6], chords: "keys", chordInst: "keys", bass: "walk", drums: "brush", lead: "keys", busy: 0.35, octave: 12, gain: 1, seed: 131 },
+  // Bubble Bastion: a bright march with a bouncing bass, for building and popping.
+  bastion: { bpm: 116, swing: 0.04, root: 60, scale: MAJOR, A: [1, 4, 5, 1, 6, 4, 5, 5], B: [4, 5, 3, 6, 2, 5, 1, 1], chords: "stab", chordInst: "pluck", bass: "octave", drums: "march", lead: "marimba", busy: 0.6, octave: 12, gain: 0.9, seed: 151 },
+  kites: { bpm: 98, swing: 0.1, root: 62, scale: MAJOR, A: [1, 5, 6, 4, 1, 5, 4, 1], B: [4, 1, 5, 6, 4, 1, 5, 5], chords: "strum", chordInst: "harp", bass: "root", drums: "soft", lead: "pluck", busy: 0.5, octave: 12, gain: 1, seed: 107 },
+  party: { bpm: 120, swing: 0.05, root: 60, scale: MIXO, A: [1, 7, 4, 1, 1, 7, 4, 5], B: [4, 5, 6, 4, 4, 5, 1, 1], chords: "stab", chordInst: "pluck", bass: "octave", drums: "four", lead: "marimba", busy: 0.6, octave: 12, gain: 0.9, seed: 113 },
+  tide: { bpm: 68, swing: 0, root: 59, scale: MAJOR, A: [1, 4, 6, 5, 1, 4, 2, 5], B: [6, 4, 1, 5, 6, 4, 5, 5], chords: "pad", chordInst: "pad", bass: "sub", drums: "none", lead: "glass", busy: 0.25, octave: 12, gain: 1, seed: 127 },
+  royal: { bpm: 100, swing: 0, root: 62, scale: MAJOR, A: [1, 5, 6, 3, 4, 1, 4, 5], B: [1, 4, 5, 1, 6, 2, 5, 1], chords: "arp", chordInst: "harp", bass: "walk", drums: "march", lead: "strings", busy: 0.5, octave: 12, gain: 1, seed: 131 },
+  market: { bpm: 108, swing: 0.12, root: 65, scale: MAJOR, A: [1, 4, 1, 5, 1, 4, 5, 1], B: [4, 4, 1, 1, 2, 5, 1, 1], chords: "strum", chordInst: "pluck", bass: "octave", drums: "soft", lead: "marimba", busy: 0.55, octave: 12, gain: 1, seed: 137 },
+};
+// ---- instruments ----------------------------------------------------------------------------
+
+let out: GainNode, noiseBuf: AudioBuffer;
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+/** A note's volume shape. The room echo is added when the song plays. */
+function env(x: BaseAudioContext, t: number, a: number, d: number, peak: number, wet = 0.3, sustain = 0, hold = 0) {
+  const g = x.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
+  if (sustain > 0) { g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * sustain), t + a + 0.1); g.gain.setValueAtTime(Math.max(0.0002, peak * sustain), t + a + hold); }
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + d); void wet; g.connect(out); return g;
+}
+function osc(x: BaseAudioContext, type: OscillatorType, f: number, t: number, end: number, to: AudioNode, detune = 0) { const o = x.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.connect(to); o.start(t); o.stop(end); return o; }
+function play(inst: Inst, x: BaseAudioContext, midi: number, t: number, len: number, vel: number) {
+  const f = hz(midi);
+  switch (inst) {
+    case "pad": { const lp = x.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400; const g = env(x, t, 0.5, 1.2, 0.05 * vel, 0.5, 0.8, len); lp.connect(g); for (const d of [-8, 0, 7]) osc(x, "sawtooth", f, t, t + len + 2, lp, d); break; }
+    case "strings": { const lp = x.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2200; const g = env(x, t, 0.12, 0.6, 0.06 * vel, 0.45, 0.7, len * 0.8); lp.connect(g); const v = osc(x, "sawtooth", f, t, t + len + 1, lp); osc(x, "sawtooth", f, t, t + len + 1, lp, 6); const lfo = x.createOscillator(), lg = x.createGain(); lfo.frequency.value = 5; lg.gain.value = 4; lfo.connect(lg); lg.connect(v.detune); lfo.start(t); lfo.stop(t + len + 1); break; }
+    case "keys": { const g = env(x, t, 0.005, 1.4, 0.13 * vel, 0.35); const m = x.createOscillator(), mg = x.createGain(); m.frequency.value = f; mg.gain.setValueAtTime(f * 1.2, t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + 0.5); m.connect(mg); const c = osc(x, "sine", f, t, t + 1.6, g); mg.connect(c.frequency); m.start(t); m.stop(t + 1.6); osc(x, "triangle", f * 2, t, t + 0.4, env(x, t, 0.003, 0.3, 0.02 * vel, 0.2)); break; }
+    case "pluck": { const lp = x.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(4000, t); lp.frequency.exponentialRampToValueAtTime(500, t + 0.3); lp.connect(env(x, t, 0.003, 0.45, 0.12 * vel, 0.3)); osc(x, "triangle", f, t, t + 0.6, lp); osc(x, "square", f, t, t + 0.6, lp).detune.value = 4; break; }
+    case "harp": { const lp = x.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(900, t + 0.6); lp.connect(env(x, t, 0.002, 0.9, 0.08 * vel, 0.4)); osc(x, "sawtooth", f, t, t + 1, lp); osc(x, "triangle", f * 2, t, t + 0.3, env(x, t, 0.002, 0.2, 0.03 * vel, 0.2)); break; }
+    case "bell": { const g = env(x, t, 0.002, 1.8, 0.09 * vel, 0.5), m = x.createOscillator(), mg = x.createGain(); m.frequency.value = f * 3.5; mg.gain.setValueAtTime(f * 1.5, t); mg.gain.exponentialRampToValueAtTime(f * 0.02, t + 1.2); m.connect(mg); const c = osc(x, "sine", f, t, t + 2, g); mg.connect(c.frequency); m.start(t); m.stop(t + 2); break; }
+    case "glass": { const g = env(x, t, 0.01, 2.2, 0.07 * vel, 0.6); osc(x, "sine", f, t, t + 2.4, g); osc(x, "sine", f * 2.01, t, t + 1.2, env(x, t, 0.005, 1, 0.025 * vel, 0.6)); break; }
+    case "marimba": { osc(x, "sine", f, t, t + 0.7, env(x, t, 0.002, 0.55, 0.16 * vel, 0.25)); osc(x, "sine", f * 4, t, t + 0.15, env(x, t, 0.001, 0.08, 0.05 * vel, 0.1)); break; }
+    case "lead": { const lp = x.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(env(x, t, 0.01, 0.25, 0.05 * vel, 0.3, 0.7, len * 0.7)); const v = osc(x, "square", f, t, t + len + 0.4, lp); const lfo = x.createOscillator(), lg = x.createGain(); lfo.frequency.value = 6; lg.gain.value = 8; lfo.connect(lg); lg.connect(v.detune); lfo.start(t + 0.12); lfo.stop(t + len + 0.4); break; }
+  }
+}
+function bassNote(x: BaseAudioContext, midi: number, t: number, len: number, vel: number) {
+  const lp = x.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520; lp.connect(env(x, t, 0.006, 0.25, 0.22 * vel, 0.05, 0.6, len * 0.8));
+  osc(x, "sine", hz(midi), t, t + len + 0.4, lp); osc(x, "triangle", hz(midi + 12), t, t + len + 0.4, lp).detune.value = 3;
+}
+function noise(x: BaseAudioContext, t: number, kind: BiquadFilterType, f: number, d: number, peak: number, q = 1) { const n = x.createBufferSource(), fl = x.createBiquadFilter(); n.buffer = noiseBuf; fl.type = kind; fl.frequency.value = f; fl.Q.value = q; n.connect(fl); fl.connect(env(x, t, 0.002, d, peak, 0.15)); n.start(t, Math.random() * 0.5); n.stop(t + d + 0.05); }
+function drum(x: BaseAudioContext, kind: "kick" | "snare" | "hat" | "clap" | "brush" | "shaker" | "tick", t: number, vel: number) {
+  if (kind === "kick") { const o = x.createOscillator(), g = env(x, t, 0.002, 0.32, 0.5 * vel, 0); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.25); o.connect(g); o.start(t); o.stop(t + 0.4); }
+  else if (kind === "snare") { noise(x, t, "bandpass", 1900, 0.16, 0.22 * vel, 0.8); osc(x, "triangle", 190, t, t + 0.12, env(x, t, 0.002, 0.08, 0.12 * vel, 0)); }
+  else if (kind === "hat") noise(x, t, "highpass", 8000, 0.04, 0.07 * vel);
+  else if (kind === "clap") for (let k = 0; k < 3; k++) noise(x, t + k * 0.011, "bandpass", 1500, 0.09, 0.14 * vel, 1.2);
+  else if (kind === "brush") noise(x, t, "lowpass", 3500, 0.12, 0.06 * vel);
+  else if (kind === "shaker") noise(x, t, "highpass", 6000, 0.06, 0.045 * vel);
+  else noise(x, t, "bandpass", 3200, 0.02, 0.08 * vel, 6);
+}
+
+// ---- the song player ------------------------------------------------------------------------
+
+/** Scale degree (1-7, can go past) to a MIDI note in the song's key. */
+const deg = (s: Song, d: number, oct = 0) => { const i = d - 1, o = Math.floor(i / 7); return s.root + s.scale[((i % 7) + 7) % 7] + 12 * (o + oct); };
+const triad = (s: Song, d: number) => [deg(s, d), deg(s, d + 2), deg(s, d + 4)];
+function rng(seed: number) { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** A two-bar motif: which sixteenths sound, and how far each note moves. Grown from the song's seed. */
+function motif(seed: number, busy: number) {
+  const r = rng(seed), hits: number[] = [], steps: number[] = [];
+  for (let i = 0; i < 32; i++) { const strong = i % 8 === 0 ? 0.85 : i % 4 === 0 ? 0.6 : i % 2 === 0 ? 0.32 : 0.1; if (r() < strong * (0.5 + busy)) { hits.push(i); steps.push(Math.round((r() - 0.5) * 4)); } }
+  if (!hits.includes(0)) { hits.unshift(0); steps.unshift(0); }
+  return { hits, steps };
+}
+/** The melody of one eight-bar section: the motif, the motif moved, the motif again, then a closing phrase. */
+function melody(s: Song, chords: number[], seed: number): [step: number, midi: number, len: number][] {
+  const m = motif(seed, s.busy), m2 = motif(seed + 7, s.busy * 0.8), out: [number, number, number][] = [];
+  for (let phrase = 0; phrase < 4; phrase++) {
+    const use = phrase === 3 ? m2 : m, shift = phrase === 1 ? 1 : 0; let d = 5 + shift;
+    use.hits.forEach((h, k) => {
+      const bar = phrase * 2 + Math.floor(h / 16), chord = chords[bar]; d += use.steps[k];
+      // Strong beats land on a note of the chord.
+      if (h % 8 === 0) { const tones = [chord, chord + 2, chord + 4, chord + 7]; d = tones.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a)); }
+      d = Math.max(chord - 2, Math.min(chord + 9, d));
+      const next = use.hits[k + 1] ?? 32, len = Math.min(8, next - h);
+      if (phrase === 3 && k === use.hits.length - 1) d = chords[7] === 5 ? 5 : 1;
+      out.push([phrase * 32 + h, deg(s, d, 1), len]);
+    });
+  }
+  return out;
+}
+
+interface Playing { s: Song; step: number; part: "A" | "B"; rest: boolean; melA: ReturnType<typeof melody>; melB: ReturnType<typeof melody> }
+function schedule(x: BaseAudioContext, p: Playing, t: number) {
+  const s = p.s, total = 4 * 8 * 16, i = p.step % total, part = p.part, inSec = i % 128, bar = Math.floor(inSec / 16), beat = inSec % 16;
+  const chords = part === "A" ? s.A : s.B, c = chords[bar], sixteenth = 60 / s.bpm / 4;
+  // Chords.
+  const tri = triad(s, c);
+  if (s.chords === "pad" && beat === 0) for (const n of tri) play(s.chordInst, x, n, t, sixteenth * 15, 0.8);
+  if (s.chords === "keys" && (beat === 0 || beat === 6 || (beat === 10 && bar % 2))) for (const n of tri) play(s.chordInst, x, n, t, sixteenth * 4, beat ? 0.55 : 0.75);
+  if (s.chords === "stab" && (beat === 4 || beat === 12 || (beat === 14 && bar % 2 === 1))) for (const n of tri) play(s.chordInst, x, n + 12, t, sixteenth * 2, 0.5);
+  if (s.chords === "strum" && (beat % 4 === 0 || beat === 6 || beat === 14)) tri.forEach((n, k) => play(s.chordInst, x, n + 12, t + k * 0.018, sixteenth * 3, beat % 8 === 0 ? 0.6 : 0.4));
+  if (s.chords === "arp" && beat % 2 === 0) { const pat = [0, 1, 2, 1, 0, 2, 1, 2][(beat / 2) % 8], up = beat >= 8 ? 12 : 0; play(s.chordInst, x, tri[pat] + 12 + up, t, sixteenth * 2, 0.45); }
+  // Bass.
+  const root = deg(s, c, -2);
+  if (s.bass === "root" && (beat === 0 || beat === 10)) bassNote(x, root, t, sixteenth * (beat ? 5 : 9), 1);
+  if (s.bass === "pulse" && beat % 2 === 0) bassNote(x, root + (beat % 8 === 6 ? 12 : 0), t, sixteenth * 1.6, 0.8);
+  if (s.bass === "octave" && beat % 4 === 0) bassNote(x, root + (beat % 8 === 4 ? 12 : 0), t, sixteenth * 3, 0.9);
+  if (s.bass === "sub" && beat === 0) bassNote(x, root, t, sixteenth * 15, 0.8);
+  if (s.bass === "walk" && beat % 4 === 0) { const steps = [0, 2, 4, 5], n = deg(s, c + steps[beat / 4], -2); bassNote(x, beat === 12 ? n + 1 : n, t, sixteenth * 3.5, 0.9); }
+  // Drums.
+  const d = s.drums, fill = bar === 7 && beat >= 12;
+  if (d === "four") { if (beat % 4 === 0) drum(x, "kick", t, 1); if (beat === 4 || beat === 12) drum(x, "clap", t, 0.9); if (beat % 2 === 0) drum(x, "hat", t, beat % 4 === 2 ? 1 : 0.6); if (fill) drum(x, "snare", t, 0.6); }
+  if (d === "break") { if (beat === 0 || beat === 10) drum(x, "kick", t, 1); if (beat === 4 || beat === 12) drum(x, "snare", t, 0.9); if (beat % 2 === 0) drum(x, "hat", t, 0.7); if (fill && beat % 2) drum(x, "snare", t, 0.5); }
+  if (d === "soft") { if (beat === 0 || (beat === 8 && bar % 2)) drum(x, "kick", t, 0.6); if (beat === 8) drum(x, "shaker", t, 0.8); if (beat % 4 === 2) drum(x, "shaker", t, 0.6); }
+  if (d === "brush") { if (beat % 4 === 0) drum(x, "brush", t, beat % 8 ? 1 : 0.7); if (beat === 0) drum(x, "kick", t, 0.4); if (beat % 8 === 6) drum(x, "tick", t, 0.6); }
+  if (d === "chip") { if (beat % 4 === 0) drum(x, "tick", t, 1); if (beat === 8) drum(x, "snare", t, 0.4); }
+  if (d === "march") { if (beat === 0 || beat === 8) drum(x, "kick", t, 0.5); if (beat === 4 || beat === 12 || (beat === 14 && bar % 2)) drum(x, "snare", t, 0.4); }
+  // Melody: in A sections and B sections, resting now and then so it doesn't tire.
+  const mel = part === "A" ? p.melA : p.melB, here = inSec;
+  if (p.rest && bar < 4) return;
+  for (const [st, n, len] of mel) if (st === here) play(s.lead, x, n, t, len * sixteenth, 0.9);
+}
+
+
+/** Seconds each section rings on past its end, under the start of the next one. */
+export const TAIL = 2.6;
+/** The three sections one after the other, each with its tail: A resting at the start, A in full, and B. */
+export async function record(id: string, rate = 32000) {
+  const s = SONGS[id], sixteenth = 60 / s.bpm / 4, long = sixteenth * 128, x = new OfflineAudioContext(1, Math.ceil((long + TAIL) * 3 * rate), rate);
+  out = x.createGain(); out.gain.value = s.gain; out.connect(x.destination);
+  noiseBuf = x.createBuffer(1, rate, rate); const nd = noiseBuf.getChannelData(0), r = rng(9); for (let i = 0; i < nd.length; i++) nd[i] = r() * 2 - 1;
+  const melA = melody(s, s.A, s.seed), melB = melody(s, s.B, s.seed + 1000);
+  ([["A", true], ["A", false], ["B", false]] as const).forEach(([part, rest], k) => { let t = k * (long + TAIL); for (let step = 0; step < 128; step++) { schedule(x, { s, step, part, rest, melA, melB }, t + 0.001); t += sixteenth * ((step + 1) % 2 ? 1 + s.swing : 1 - s.swing); } });
+  return { data: (await x.startRendering()).getChannelData(0), long };
+}

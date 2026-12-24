@@ -1,4 +1,6 @@
 // Cross Sums: tap a square, then a digit. Each run of squares adds up to the clue before it, with no digit twice.
+import { frameNow } from "../../arcade/clock";
+import { slab, tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix } from "../../art";
 import * as r from "./rules";
@@ -24,7 +26,7 @@ export function start(api: Api): Handle {
   function bad(i: number) { return P.runs.some((q) => q.cells.includes(i) && g[i] && q.cells.some((x) => x !== i && g[x] === g[i])); }
   function draw() {
     const S = api.look.scheme;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); c.textAlign = "center"; c.textBaseline = "middle";
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * P.w, u * P.h, api.look.scheme.line, 4); c.textAlign = "center"; c.textBaseline = "middle";
     for (let i = 0; i < n; i++) {
       const x = ox + (i % P.w) * u, y = oy + Math.floor(i / P.w) * u;
       if (!P.white[i]) {
@@ -40,11 +42,11 @@ export function start(api: Api): Handle {
       if (i === hint) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.strokeRect(x + 2.5, y + 2.5, u - 5, u - 5); }
       if (g[i]) { const k = 1 + Math.sin(Math.min(1, pop[i]) * Math.PI) * 0.2; c.font = `${P.given[i] ? 600 : 800} ${u * 0.5 * k}px Figtree`; c.fillStyle = bad(i) ? "#FF6B7F" : P.given[i] ? S.soft : S.text; c.fillText(`${g[i]}`, x + u / 2, y + u / 2 + 1); }
     }
-    for (let v = 0; v <= 9; v++) { const [x, y] = padXY(v); c.fillStyle = S.panel; c.beginPath(); c.roundRect(x - padU / 2, y, padU, padU, 8); c.fill(); c.fillStyle = S.text; c.font = `700 ${padU * 0.42}px Figtree`; c.fillText(v ? `${v}` : "✕", x, y + padU / 2 + 1); }
+    for (let v = 0; v <= 9; v++) { const [x, y] = padXY(v); slab(c, x - padU / 2, y, padU, padU, 8, S.panel, 1); c.fillStyle = S.text; c.font = `700 ${padU * 0.42}px Figtree`; c.fillText(v ? `${v}` : "✕", x, y + padU / 2 + 1); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     for (let i = 0; i < n; i++) if (pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 5); more = true; }
     if (wave >= 0) { wave += dt * 9; for (let i = 0; i < n; i++) if (P.white[i] && Math.abs((i % P.w) + Math.floor(i / P.w) - wave) < 0.5 && pop[i] >= 1) pop[i] = 0.01; if (wave > P.w + P.h + 2) wave = -1; more = true; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);

@@ -1,4 +1,5 @@
 // Pairs: turn two cards; a match stays found. Clear the table in as few turns as you can.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 
@@ -71,9 +72,9 @@ export function start(api: Api): Handle {
       c.restore();
     }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     for (let i = 0; i < n; i++) {
       const want = s.gone.includes(i) || s.up === i || pair?.includes(i) ? 1 : 0;
       if (turn[i] !== want) { turn[i] += Math.sign(want - turn[i]) * dt * (api.look.calm ? 30 : 5); if (Math.abs(turn[i] - want) < 0.05) turn[i] = want; more = true; }

@@ -1,4 +1,6 @@
 // Race Home: tap the die, then a gem to move. Against the computer, or two to four people on one phone.
+import { frameNow } from "../../arcade/clock";
+import { slab } from "../../arcade/solid";
 import { runKey, runOf } from "../../arcade/arcade";
 import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -39,15 +41,16 @@ export function start(api: Api): Handle {
   function draw() {
     const K = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = "center"; c.textBaseline = "middle";
+    slab(c, cx - S / 2, cy - S / 2, S, S, S * 0.12, "#B87A42", 1); slab(c, cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48, R * 1.24, "#F3DDB0");
     // Bases in the corners.
-    for (let p = 0; p < P; p++) { const a = angle(s.seats[p] * 10) - Math.PI / 4, x = cx + Math.cos(a) * S * 0.45, y = cy + Math.sin(a) * S * 0.45; c.fillStyle = mix(K.panel, ramps[GEM[p]][1], s.turn === p && !over ? 0.4 : 0.2); c.beginPath(); c.roundRect(x - q * 3, y - q * 3, q * 6, q * 6, q); c.fill(); }
+    for (let p = 0; p < P; p++) { const a = angle(s.seats[p] * 10) - Math.PI / 4, x = cx + Math.cos(a) * S * 0.45, y = cy + Math.sin(a) * S * 0.45; slab(c, x - q * 3, y - q * 3, q * 6, q * 6, q, mix("#8A5228", ramps[GEM[p]][1], s.turn === p && !over ? 0.95 : 0.6)); }
     // The ring.
     for (let i = 0; i < r.RING; i++) {
       const a = angle(i), x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, start = r.SAFE.indexOf(i), owner = s.seats.indexOf(start);
-      c.fillStyle = start >= 0 && owner >= 0 ? mix(K.panel, ramps[GEM[owner]][1], 0.55) : K.panel; c.beginPath(); c.arc(x, y, q * 1.05, 0, 7); c.fill();
-      if (start >= 0) { c.fillStyle = K.soft; c.font = `${q}px Figtree`; c.fillText("★", x, y + 1); }
+      const hue = start >= 0 && owner >= 0 ? ramps[GEM[owner]][1] : "#FFFBF0"; c.fillStyle = "rgba(90,50,15,.45)"; c.beginPath(); c.arc(x, y + q * 0.16, q * 1.08, 0, 7); c.fill(); c.fillStyle = hue; c.beginPath(); c.arc(x, y, q * 1.0, 0, 7); c.fill(); c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = q * 0.12; c.beginPath(); c.arc(x, y, q * 0.8, 3.5, 5.6); c.stroke();
+      if (start >= 0) { c.fillStyle = "#fff"; c.font = `${q}px Figtree`; c.fillText("★", x, y + 1); }
     }
-    for (let p = 0; p < P; p++) for (let l = 0; l < r.LANE; l++) { const [x, y] = spot(p, 0, r.RING + l); c.fillStyle = mix(K.panel, ramps[GEM[p]][1], 0.35); c.beginPath(); c.arc(x, y, q * 0.95, 0, 7); c.fill(); }
+    for (let p = 0; p < P; p++) for (let l = 0; l < r.LANE; l++) { const [x, y] = spot(p, 0, r.RING + l); c.fillStyle = mix(ramps[GEM[p]][1], "#ffffff", 0.35); c.beginPath(); c.arc(x, y, q * 0.95, 0, 7); c.fill(); c.strokeStyle = ramps[GEM[p]][0]; c.lineWidth = 1.5; c.stroke(); }
     // Gems; two on one square sit side by side.
     const at = new Map<string, number>();
     for (let p = 0; p < P; p++) s.gems[p].forEach((g0, g) => {
@@ -70,9 +73,9 @@ export function start(api: Api): Handle {
     c.font = "700 15px Figtree"; c.fillStyle = over ? K.text : ramps[GEM[s.turn]][2];
     c.fillText(over ? "" : thinking ? `${who(s.turn)} is thinking…` : human(s.turn) ? (versus ? (s.roll ? "Pick a gem to move" : "Tap the die") : `${who(s.turn)}: ${s.roll ? "pick a gem" : "tap the die"}`) : "", W / 2, 16);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt);
     if (hop) { hop.k += dt / Math.max(0.25, 0.09 * Math.max(1, hop.to - Math.max(0, hop.from))); if (hop.k >= 1) { hop = null; next(); } }
     draw(); if ((hop || spin > 0) && !frame) frame = requestAnimationFrame(tick);
   }

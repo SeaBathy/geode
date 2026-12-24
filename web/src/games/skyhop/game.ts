@@ -34,6 +34,7 @@ export function start(api: Api): Handle {
   const album = new Album(), glow = glowCanvas(128), warm = tinted(glow, "#FFE08A");
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       if (over) { fall += dt; wasX = s.x; wasY = s.y; s.v -= 30 * dt; s.y += s.v * dt; turn += dt * 9; return; }

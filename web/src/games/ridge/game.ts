@@ -40,6 +40,7 @@ export function start(api: Api): Handle {
   function look() { let n = 0, sum = 0; for (const q of s.tiles) if (!q.side && q.n > s.far && q.n < s.far + 11) { n++; sum += q.x - q.z; } const me = s.x - s.z, to = n ? me * 0.35 + (sum / n) * 0.65 : me; return Math.max(me - 3.3, Math.min(me + 3.3, to)); }
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       if (over) { drop += dt; dropV += 26 * dt; const v = r.pace(s.far) * 0.55 * dt; wasX = s.x; wasZ = s.z; if (s.dir) s.z += v; else s.x += v; return; }

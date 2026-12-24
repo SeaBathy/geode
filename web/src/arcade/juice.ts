@@ -1,6 +1,7 @@
 // A drop-in effects layer for any game: a see-through canvas over the game with Gem Manor's particles (shards,
 // rings, stars, confetti, smoke) and screen shake, running its own frames only while something is moving. Games call
 // it at their big moments and keep drawing as they did.
+import { frameNow } from "./clock";
 import { ramps } from "../art";
 import { Sparks } from "./sparks";
 
@@ -12,9 +13,9 @@ export class Juice {
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
   }
   private fit() { const w = this.host.clientWidth, h = this.host.clientHeight; this.dpr = Math.min(devicePixelRatio || 1, 2); const W = Math.round(w * this.dpr), H = Math.round(h * this.dpr); if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; } }
-  private wake() { if (!this.frame) { this.last = performance.now(); this.frame = requestAnimationFrame((t) => this.tick(t)); } }
+  private wake() { if (!this.frame) { this.last = frameNow(); this.frame = requestAnimationFrame((t) => this.tick(t)); } }
   private tick(now: number) {
-    this.frame = 0; const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.fit();
+    this.frame = 0; const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000)); this.last = now; this.fit();
     this.fx.step(dt); const c = this.c; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.canvas.width, this.canvas.height); this.fx.draw(c);
     const [sx, sy] = this.fx.offset(); if (this.shook) this.shook.style.transform = sx || sy ? `translate(${sx}px,${sy}px)` : "";
     if (this.fx.busy) this.wake(); else if (this.shook) this.shook.style.transform = "";

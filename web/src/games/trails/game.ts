@@ -1,7 +1,9 @@
 // Light Trails: turn left or right, never touch a wall of light. Up to four people on one phone, or against computer riders.
+import { scenic } from "../../arcade/worlds";
 import { stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
-import { ramps } from "../../art";
+import { type C, Prints, TAU, linear, radial, shape, words } from "../../arcade/paint";
+import { mix, ramps } from "../../art";
 import * as r from "./rules";
 
 const { GW, GH } = r, M = 3, W = GW + M * 2, H = GH + M * 2, GEM = [0, 2, 1, 4], NAME = ["Sapphire", "Ruby", "Emerald", "Citrine"];
@@ -16,6 +18,7 @@ export function start(api: Api): Handle {
   const trail = document.createElement("canvas"), tc = trail.getContext("2d")!;
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; } bits = bits.filter((b) => b.life > 0);
@@ -37,38 +40,56 @@ export function start(api: Api): Handle {
     if (versus && w === 0) { api.reward(4, v === "hard" ? 6 : 3, api.width / 2, api.height / 2); timer = window.setTimeout(() => api.end({ won: true, title: "You won the match!", figures, perfect: s.wins.every((x, p) => !p || x === 0) }), 1200); }
     else timer = window.setTimeout(() => api.end({ won: false, title: `${who(w)} wins the match!`, text: versus ? "Leave yourself room: a long open stretch beats a quick cut." : "", figures }), 1200);
   }
-  /** The trails, painted cell by cell as they grow rather than all again each frame. */
+  const prints = new Prints(), px = () => Math.max(4, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); let laid: number[] = [];
+  /** The walls of light. Only cells that are new are painted, joined to their own colour next to them. */
   function paint() {
-    const px = Math.max(4, Math.round(st.scale * Math.min(2, devicePixelRatio || 1)));
-    if (trail.width !== GW * px || paintRound !== s.round || painted > s.grid.filter(Boolean).length) { trail.width = GW * px; trail.height = GH * px; painted = -1; paintRound = s.round; }
-    const n = s.grid.filter(Boolean).length; if (n === painted) return trail;
-    tc.setTransform(px, 0, 0, px, 0, 0); if (painted < 0) tc.clearRect(0, 0, GW, GH);
-    s.grid.forEach((c, i) => { if (c) { tc.fillStyle = ramps[GEM[c - 1]][1]; tc.fillRect(i % GW + 0.12, Math.floor(i / GW) + 0.12, 0.76, 0.76); } });
-    painted = n; return trail;
+    const u = px(), n = s.grid.reduce((a, v2) => a + (v2 ? 1 : 0), 0);
+    if (trail.width !== GW * u || paintRound !== s.round || painted > n) { trail.width = GW * u; trail.height = GH * u; laid = Array(GW * GH).fill(0); painted = -1; paintRound = s.round; }
+    if (n === painted) return trail; painted = n; tc.setTransform(u, 0, 0, u, 0, 0);
+    s.grid.forEach((v2, i) => {
+      if (!v2 || laid[i]) return; laid[i] = v2; const x = i % GW, y = Math.floor(i / GW), q = ramps[GEM[v2 - 1]], by = [x > 0 && laid[i - 1] === v2, x < GW - 1 && laid[i + 1] === v2, laid[i - GW] === v2, laid[i + GW] === v2];
+      const bar = (a: number, col: string) => { tc.fillStyle = col; const b = 1 - a * 2; tc.fillRect(x + a, y + a, b, b); if (by[0]) tc.fillRect(x - a, y + a, a * 2, b); if (by[1]) tc.fillRect(x + 1 - a, y + a, a * 2, b); if (by[2]) tc.fillRect(x + a, y - a, b, a * 2); if (by[3]) tc.fillRect(x + a, y + 1 - a, b, a * 2); };
+      bar(0.06, q[0]); bar(0.17, q[1]); bar(0.33, q[3]); tc.globalCompositeOperation = "destination-over"; tc.fillStyle = q[1] + "38"; tc.fillRect(x - 0.45, y - 0.45, 1.9, 1.9); tc.globalCompositeOperation = "source-over";
+    });
+    return trail;
   }
-  /** The dark floor, its grid and the edge, drawn once. */
-  let back: HTMLCanvasElement | null = null, backPx = 0;
+  /** The arena, painted once: lit floor panels, a ring in the middle and a glowing wall with posts. */
+  let back: HTMLCanvasElement | null = null, backPx = 0, backOn = false;
   function backdrop() {
-    const px = Math.max(4, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); if (back && px === backPx) return back; backPx = px;
-    back = document.createElement("canvas"); back.width = W * px; back.height = H * px; const b = back.getContext("2d")!; b.setTransform(px, 0, 0, px, 0, 0);
-    const deep = b.createRadialGradient(W / 2, H / 2, 1, W / 2, H / 2, Math.max(W, H) * 0.7); deep.addColorStop(0, "#0E1530"); deep.addColorStop(1, "#04060E"); b.fillStyle = deep; b.fillRect(0, 0, W, H);
-    b.strokeStyle = "rgba(90,140,255,.08)"; b.lineWidth = 0.04; for (let x = 0; x <= GW; x += 2) { b.beginPath(); b.moveTo(M + x, M); b.lineTo(M + x, M + GH); b.stroke(); } for (let y = 0; y <= GH; y += 2) { b.beginPath(); b.moveTo(M, M + y); b.lineTo(M + GW, M + y); b.stroke(); }
-    b.strokeStyle = "rgba(140,190,255,.5)"; b.lineWidth = 0.15; b.strokeRect(M, M, GW, GH); return back;
+    const u = px(); if (back && u === backPx && backOn === scenic()) return back; backPx = u; backOn = scenic(); back = document.createElement("canvas"); back.width = W * u; back.height = H * u; const b = back.getContext("2d")!; b.setTransform(u, 0, 0, u, 0, 0);
+    b.fillStyle = linear(b, 0, 0, 0, H, [0, "#2B1068"], [0.5, "#180A44"], [1, "#0B2A5C"]); if (!scenic()) b.fillRect(0, 0, W, H); b.fillStyle = "#070320"; b.fillRect(M, M, GW, GH);
+    for (let y = 0; y < GH; y += 2) for (let x = 0; x < GW; x += 2) { const d = Math.hypot(x + 1 - GW / 2, (y + 1 - GH / 2) * 0.72) / 18, v2 = Math.max(0, 0.75 - d * 0.62) + ((x * 7 + y * 5) % 4) * 0.045; b.fillStyle = mix("#0D0832", (x + y) % 4 ? "#3B2C9C" : "#4A35B4", Math.min(1, v2)); b.fillRect(M + x + 0.07, M + y + 0.07, 1.86, 1.86); b.fillStyle = "rgba(170,190,255,.09)"; b.fillRect(M + x + 0.07, M + y + 0.07, 1.86, 0.14); }
+    const neon = (col: string, w: number, path: () => void) => { for (const [k, al] of [[5, "1C"], [2.8, "44"], [1, "FF"]] as const) { b.strokeStyle = col + al; b.lineWidth = w * k; b.beginPath(); path(); b.stroke(); } b.strokeStyle = "rgba(255,255,255,.8)"; b.lineWidth = w * 0.3; b.beginPath(); path(); b.stroke(); };
+    const cx = W / 2, cy = H / 2; b.globalAlpha = 0.5; neon("#7F5CFF", 0.16, () => b.arc(cx, cy, 6, 0, TAU)); neon("#38D8FF", 0.12, () => b.arc(cx, cy, 4.9, 0, TAU)); shape(b, [[cx, cy - 3.6], [cx + 3, cy], [cx, cy + 3.6], [cx - 3, cy]]); b.fillStyle = "rgba(120,100,255,.35)"; b.fill(); shape(b, [[cx, cy - 3.6], [cx + 1, cy], [cx, cy + 3.6], [cx - 3, cy]]); b.fillStyle = "rgba(160,220,255,.28)"; b.fill(); b.globalAlpha = 1;
+    // The wall: metal kerb, light on its inside edge, a coloured post in each corner.
+    b.lineJoin = "miter"; b.strokeStyle = "#0A0428"; b.lineWidth = 1.5; b.strokeRect(M - 0.6, M - 0.6, GW + 1.2, GH + 1.2); b.strokeStyle = "#7C74C8"; b.lineWidth = 0.95; b.strokeRect(M - 0.65, M - 0.65, GW + 1.3, GH + 1.3); b.strokeStyle = "#C9C4FF"; b.lineWidth = 0.2; b.strokeRect(M - 1, M - 1, GW + 2, GH + 2); neon("#38D8FF", 0.2, () => b.rect(M - 0.1, M - 0.1, GW + 0.2, GH + 0.2));
+    for (const [x, y, k] of [[M - 0.6, M - 0.6, 2], [M + GW + 0.6, M - 0.6, 4], [M - 0.6, M + GH + 0.6, 0], [M + GW + 0.6, M + GH + 0.6, 1]]) { b.fillStyle = "#0A0428"; b.beginPath(); b.arc(x, y, 1.15, 0, 7); b.fill(); b.fillStyle = radial(b, x - 0.3, y - 0.3, 0, 1.1, [0, ramps[k][3]], [0.5, ramps[k][1]], [1, ramps[k][0]]); b.beginPath(); b.arc(x, y, 0.95, 0, 7); b.fill(); }
+    return back;
   }
+  /** A racing bike seen from above, pointing up. */
+  function bike(g: C, q: string[]) {
+    g.fillStyle = linear(g, 0, -4.4, 0, -1.2, [0, "rgba(255,255,255,0)"], [1, q[3] + "AA"]); shape(g, [[-1.5, -4.4], [1.5, -4.4], [0.35, -1.2], [-0.35, -1.2]]); g.fill(); g.fillStyle = "rgba(0,0,20,.6)"; g.beginPath(); g.ellipse(0.15, 0.25, 0.95, 1.75, 0, 0, 7); g.fill();
+    g.fillStyle = "#11131F"; g.beginPath(); g.roundRect(-0.32, -1.6, 0.64, 1.1, 0.3); g.fill(); g.beginPath(); g.roundRect(-0.4, 0.6, 0.8, 1.05, 0.34); g.fill(); g.fillStyle = q[3]; g.fillRect(-0.12, -1.5, 0.24, 0.8); g.fillRect(-0.15, 0.8, 0.3, 0.75);
+    g.beginPath(); g.moveTo(0, -1.25); g.bezierCurveTo(0.75, -0.9, 0.85, 0.2, 0.62, 1.15); g.lineTo(-0.62, 1.15); g.bezierCurveTo(-0.85, 0.2, -0.75, -0.9, 0, -1.25); g.fillStyle = linear(g, -0.8, 0, 0.8, 0, [0, q[3]], [0.35, q[1]], [1, q[0]]); g.fill(); g.strokeStyle = "#FFFFFF"; g.lineWidth = 0.09; g.stroke(); g.fillStyle = "#1A1C30"; g.beginPath(); g.ellipse(0, -0.05, 0.36, 0.6, 0, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.ellipse(-0.12, -0.28, 0.1, 0.22, 0.2, 0, 7); g.fill();
+  }
+  /** Where a turn arrow is drawn: in the corners, clear of the arena, or in the middle of its own button. */
+  function mark(p: number, way: -1 | 1): [number, number] { if (people > 2) { const [x, y, w, h] = zone(p, way); return [x + w / 2, y + h / 2]; } const left = (p === 0) === (way < 0), y = p === 0 ? H - 1.5 : 1.5; return [left ? (people === 2 && p ? 7 : 5) : W - (people === 2 && p ? 7 : 5), y]; }
   function draw(c: CanvasRenderingContext2D) {
-    c.drawImage(backdrop(), 0, 0, W, H);
-    c.drawImage(paint(), M, M, GW, GH);
-    for (let p = 0; p < 4; p++) { const q = s.riders[p]; if (!q.alive) continue; const hx = M + q.x + 0.5, hy = M + q.y + 0.5, halo = c.createRadialGradient(hx, hy, 0.1, hx, hy, 1.8); halo.addColorStop(0, ramps[GEM[p]][2] + "AA"); halo.addColorStop(1, ramps[GEM[p]][2] + "00"); c.fillStyle = halo; c.fillRect(hx - 1.8, hy - 1.8, 3.6, 3.6); }
-    for (let p = 0; p < 4; p++) { const q = s.riders[p]; if (!q.alive) continue; c.fillStyle = "#fff"; c.shadowColor = ramps[GEM[p]][2]; c.shadowBlur = 0; c.beginPath(); c.arc(M + q.x + 0.5, M + q.y + 0.5, 0.55, 0, 7); c.fill(); c.fillStyle = ramps[GEM[p]][2]; c.beginPath(); c.arc(M + q.x + 0.5, M + q.y + 0.5, 0.35, 0, 7); c.fill(); }
-    for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = ramps[b.g][2]; c.fillRect(b.x - 0.15, b.y - 0.15, 0.3, 0.3); } c.globalAlpha = 1;
+    prints.at(st.scale * Math.min(devicePixelRatio || 1, 2.5)); if (!scenic()) { c.fillStyle = "#180A44"; c.fillRect(-W * 3, -H, W * 7, H * 3); } c.drawImage(backdrop(), 0, 0, W, H); c.drawImage(paint(), M, M, GW, GH);
+    for (let p = 0; p < 4; p++) { const q = s.riders[p], g = GEM[p]; if (!q.alive) continue; const k = ready || over || s.pause > 0 ? 0 : Math.min(1, s.step) - 1, x = M + q.x + 0.5 + r.DIRS[q.dir][0] * k, y = M + q.y + 0.5 + r.DIRS[q.dir][1] * k; prints.glow(c, ramps[g][2], x, y, 2.6); prints.put(c, `bike${g}`, x, y, 3.4, 9, (e) => bike(e, ramps[g]), (q.dir * Math.PI) / 2); }
+    for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); prints.gem(c, b.g, b.x, b.y, 0.36); } c.globalAlpha = 1;
     if (flash) { c.fillStyle = `rgba(255,255,255,${flash * 0.1})`; c.fillRect(0, 0, W, H); }
-    // Turn buttons for each person, on their own side, and the score.
+    // Turn arrows for each person, on their own side, and the score.
     c.textAlign = "center"; c.textBaseline = "middle";
-    for (let p = 0; p < people; p++) for (const way of [-1, 1] as const) { const [x, y, w, h] = zone(p, way); c.fillStyle = `rgba(255,255,255,${ready ? 0.1 : 0.05})`; c.beginPath(); c.roundRect(x + 0.2, y + 0.2, w - 0.4, h - 0.4, 0.6); c.fill(); c.save(); c.translate(x + w / 2, y + h / 2); c.rotate([0, Math.PI, Math.PI / 2, -Math.PI / 2][p]); c.fillStyle = ramps[GEM[p]][2]; c.font = "700 1.6px Figtree"; c.fillText(way < 0 ? "↺" : "↻", 0, 0.1); c.restore(); }
-    c.font = "700 0.9px Figtree"; for (let p = 0; p < 4; p++) { c.fillStyle = s.riders[p].alive ? ramps[GEM[p]][2] : "rgba(255,255,255,.3)"; c.fillText(`${s.wins[p]}`, W / 2 + (p - 1.5) * 2.2, M / 2); }
-    if (bannerT > 0) { c.globalAlpha = Math.min(1, bannerT * 2); c.font = "800 1.4px Figtree"; c.fillStyle = "#fff"; c.fillText(banner, W / 2, H * 0.45); c.globalAlpha = 1; }
-    if (s.pause > 0 && !ready && !over && bannerT <= 0) { c.font = "800 2.4px Figtree"; c.fillStyle = "#fff"; c.fillText(`${Math.ceil(s.pause)}`, W / 2, H / 2); }
-    if (ready && !over) { c.font = "700 0.8px Figtree"; c.fillStyle = "#fff"; c.fillText(s.round > 1 || s.t ? "Touch to carry on" : versus ? "Tap the left or right side to turn" : "Each player turns with their own two buttons", W / 2, H * 0.4); c.font = "600 0.6px Figtree"; c.fillText(`First to ${r.WIN} rounds`, W / 2, H * 0.4 + 1.2); }
+    for (let p = 0; p < people; p++) for (const way of [-1, 1] as const) {
+      const [x, y] = mark(p, way), q = ramps[GEM[p]]; if (people > 2) { const [zx, zy, w, h] = zone(p, way); prints.put(c, `zone${p} ${way}`, zx + w / 2, zy + h / 2, w, h, (g) => { g.fillStyle = mix(q[0], "#12083A", 0.35) + "B0"; g.beginPath(); g.roundRect(-w / 2 + 0.25, -h / 2 + 0.25, w - 0.5, h - 0.5, 0.8); g.fill(); g.strokeStyle = q[1]; g.lineWidth = 0.18; g.stroke(); }); }
+      prints.put(c, `turn${p} ${way}`, x, y, 4, 4, (g) => { g.fillStyle = q[0]; g.beginPath(); g.arc(0, 0.12, 1.32, 0, 7); g.fill(); g.fillStyle = linear(g, 0, -1.3, 0, 1.3, [0, q[2]], [1, q[1]]); g.beginPath(); g.arc(0, 0, 1.28, 0, 7); g.fill(); g.rotate([0, Math.PI, Math.PI / 2, -Math.PI / 2][p]); g.scale(way, 1); g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = 0.32; g.beginPath(); g.arc(0.1, 0.35, 0.62, Math.PI, Math.PI * 1.7); g.stroke(); shape(g, [[0.15, -0.72], [0.95, -0.2], [0.18, 0.28]]); g.fill(); });
+    }
+    if (people !== 4) for (let p = 0; p < 4; p++) { const x = W / 2 + (p - 1.5) * 4, live = s.riders[p].alive, y = 1.45; c.globalAlpha = live ? 1 : 0.4; prints.gem(c, GEM[p], x - 0.8, y, 0.85); c.font = "700 1.7px Figtree"; words(c, `${s.wins[p]}`, x + 0.85, y + 0.08, "#fff", "rgba(10,0,40,.8)", 0.4); c.globalAlpha = 1; }
+    else for (let p = 0; p < 4; p++) { const x = W / 2 + (p - 1.5) * 4; prints.gem(c, GEM[p], x - 0.8, M + 4.6, 0.85); c.font = "700 1.7px Figtree"; words(c, `${s.wins[p]}`, x + 0.85, M + 4.7, "#fff", "rgba(10,0,40,.8)", 0.4); }
+    if (bannerT > 0) { c.globalAlpha = Math.min(1, bannerT * 2); c.font = "800 2.4px Figtree"; words(c, banner, W / 2, H * 0.45, "#fff", "rgba(10,0,40,.85)", 0.6); c.globalAlpha = 1; }
+    if (s.pause > 0 && !ready && !over && bannerT <= 0) { c.font = "800 7px Figtree"; words(c, `${Math.ceil(s.pause)}`, W / 2, H / 2, "#FFE27A", "rgba(10,0,40,.85)", 1); }
+    if (ready && !over) { const text = s.round > 1 || s.t ? "Touch to carry on" : versus ? "Tap the left or right side to turn" : "Each player turns with their own two buttons"; prints.put(c, "plate", W / 2, H * 0.4 + 1.1, W - 6, 6.4, (g) => { g.fillStyle = "rgba(12,4,46,.9)"; g.beginPath(); g.roundRect(-W / 2 + 3.4, -3, W - 6.8, 6, 1.2); g.fill(); g.strokeStyle = "#7F5CFF"; g.lineWidth = 0.18; g.stroke(); }); c.fillStyle = "#fff"; c.font = "700 1.6px Figtree"; c.fillText(text, W / 2, H * 0.4, W - 9); c.fillStyle = "#BFD4FF"; c.font = "600 1.35px Figtree"; c.fillText(`First to ${r.WIN} rounds`, W / 2, H * 0.4 + 2.4); }
   }
   /** Where player p's turn button sits, in world units. With one person, each half of the screen is a button. */
   function zone(p: number, way: -1 | 1): [number, number, number, number] {

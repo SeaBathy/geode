@@ -1,4 +1,6 @@
 // Twin Snap, together: race to tap the symbol your card shares with the middle card. Or practise against the computer.
+import { frameNow } from "../../arcade/clock";
+import { scenic } from "../../arcade/worlds";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ramps } from "../../art";
 import { lobby } from "../../net/lobby";
@@ -58,18 +60,18 @@ export function start(api: Api): Handle {
     if (v.r !== lastRound) { lastRound = v.r; }
     shake = Math.max(0, shake - dt * 3); flash = Math.max(0, flash - dt * 2);
     const S = api.look.scheme;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = S.light ? "#E9EEF3" : "#101826"; c.fillRect(0, 0, W, H);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); if (!scenic()) { c.fillStyle = S.light ? "#E9EEF3" : "#101826"; c.fillRect(0, 0, W, H); }
     // Scores across the top.
     c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 12px Figtree";
     net.seats.forEach((s, i) => { const x = W * (i + 0.5) / net!.seats.length; c.fillStyle = ramps[s.gem][1]; c.beginPath(); c.roundRect(x - 26, 8, 52, 30, 8); c.fill(); c.fillStyle = "#fff"; c.fillText(`${name(i)}`, x, 17); c.font = "800 13px Figtree"; c.fillText(`${v.sc[i]}`, x, 31); c.font = "700 12px Figtree"; if (v.f[i]) { c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(x - 26, 8, 52, 30); } });
     if (v.m >= 0) card(top, v.m, flash, false);
-    c.fillStyle = S.soft; c.font = "600 12px Figtree"; c.fillText(v.left ? `${v.left} card${v.left === 1 ? "" : "s"} left` : "", W / 2, top[1] + R + 16);
+    c.fillStyle = S.text; c.font = "700 14px Figtree"; if (!v.f[net.me] && t >= 5) c.fillText(v.left ? `${v.left} card${v.left === 1 ? "" : "s"} left` : "", W / 2, top[1] + R + 16);
     c.save(); c.translate(Math.sin(t * 50) * shake * 8, 0); card(mine, v.y[net.me], 0, v.f[net.me] === 1); c.restore();
     if (v.f[net.me]) { c.fillStyle = "#E0445A"; c.font = "800 18px Figtree"; c.fillText("Wrong! Wait a moment…", W / 2, mine[1] - R - 14); }
-    else if (t < 5) { c.fillStyle = S.soft; c.font = "600 13px Figtree"; c.fillText("Find the symbol on your card that's also on the top card", W / 2, mine[1] - R - 14); }
+    else if (t < 5) { c.fillStyle = S.text; c.font = "700 14px Figtree"; c.fillText("Find the one symbol both cards share", W / 2, mine[1] - R - 14); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     // Paused: look again now and then instead of drawing every frame.
     if (api.paused && match && !over) { frame = window.setTimeout(() => { frame = 0; wake(); }, 250) as unknown as number; return; } t += dt; draw(dt); if (match && !over && !frame) frame = requestAnimationFrame(tick); }
   /** Which symbol on this phone's card is under a point, or -1. */

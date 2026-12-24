@@ -1,4 +1,6 @@
 // Slide Out. Rules and solver are in rules.ts; here are the dragging and the drawing.
+import { frameNow } from "../../arcade/clock";
+import { slab } from "../../arcade/solid";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -130,7 +132,7 @@ export function start(api: Api): Handle {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
     c.translate(ox, oy); if (turned) c.transform(0, u, u, 0, 0, 0); else c.scale(u, u);
     c.fillStyle = S.light ? mix(S.line, S.shade, 0.35) : mix(S.line, "#FFFFFF", 0.1); c.beginPath(); c.roundRect(-WALL, -WALL, l.w + WALL * 2, l.h + WALL * 2, 0.36); c.fill();
-    c.fillStyle = S.light ? mix(S.panel, S.line, 0.25) : mix(S.shade, S.panel, 0.35); c.beginPath(); c.roundRect(-0.03, -0.03, l.w + 0.06, l.h + 0.06, 0.12); c.fill();
+    slab(c, -0.03, -0.03, l.w + 0.06, l.h + 0.06, 0.12, S.light ? mix(S.panel, S.line, 0.25) : mix(S.shade, S.panel, 0.35));
     c.fillStyle = S.light ? "rgba(0,0,0,.055)" : "rgba(255,255,255,.045)";
     for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) { c.beginPath(); c.roundRect(x + 0.05, y + 0.05, 0.9, 0.9, 0.1); c.fill(); }
 
@@ -175,7 +177,7 @@ export function start(api: Api): Handle {
   }
 
   let last = 0;
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     let busy = false;

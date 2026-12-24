@@ -1,4 +1,5 @@
 // Marble Loop: touch, movement and drawing.
+import { evenly, frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -128,13 +129,13 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame && !dead) { clearTimeout(timer); last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { clearTimeout(timer); last = frameNow(); frame = requestAnimationFrame(step); } }
   const still = () => waiting && g.rolled && !lost;
   function step(now: number) {
     const dt = min(0.1, max(0, now - last) / 1000); last = now; frame = 0;
     if (covered() && !over) { if (g.fired && !waiting && !lost) { waiting = true; aim = null; save(); } if (!g.rolled || lost || finale >= 0) { draw(); timer = window.setTimeout(wake, 150); return; } }
     time += dt;
-    if (!still() && !lost && finale < 0) { acc += dt; while (acc >= r.TICK && !g.done) { acc -= r.TICK; const was = g.rolled; g.step(); if (!was && g.rolled && !g.fired) { waiting = true; acc = 0; break; } } if (g.done) acc = 0; }
+    if (!still() && !lost && finale < 0) { acc += evenly(dt, r.TICK); while (acc > r.TICK - 1e-6 && !g.done) { acc -= r.TICK; const was = g.rolled; g.step(); if (!was && g.rolled && !g.fired) { waiting = true; acc = 0; break; } } if (g.done) acc = 0; }
     if (lost && drain < 1) { drain = min(1, drain + dt / (api.look.calm ? 0.2 : 0.8)); if (drain >= 1) fallen(); } else if (!lost && drain > 0) drain = max(0, drain - dt * 2.5);
     if (load < 1) load = min(1, load + dt / 0.16); if (trade < 1) trade = min(1, trade + dt / 0.18); shake = max(0, shake - dt * 3);
     if (flash && (flash.t += dt) > 0.35) flash = null;

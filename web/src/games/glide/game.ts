@@ -1,4 +1,6 @@
 // Ice Glide: swipe to slide the crystal across the ice. It stops only at rocks and edges. Pass over every gem.
+import { frameNow } from "../../arcade/clock";
+import { tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix } from "../../art";
 import * as r from "./rules";
@@ -18,20 +20,21 @@ export function start(api: Api): Handle {
   let dpr = 1, u = 40, ox = 0, oy = 0;
   function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 12) / P.w, (api.height - 12) / P.h, 72); ox = (api.width - u * P.w) / 2; oy = (api.height - u * P.h) / 2; wake(); }
   function draw() {
-    const S = api.look.scheme, light = S.light;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    const S = api.look.scheme; void S;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * P.w, u * P.h, api.look.scheme.line, 4);
     // Ice, with a faint sheen.
-    c.fillStyle = light ? "#D7ECF7" : "#1B3550"; c.beginPath(); c.roundRect(ox - 4, oy - 4, u * P.w + 8, u * P.h + 8, 10); c.fill();
+    { const g = c.createLinearGradient(ox, oy, ox + u * P.w, oy + u * P.h); g.addColorStop(0, "#E9F9FF"); g.addColorStop(0.5, "#A9DDF5"); g.addColorStop(1, "#CDEFFC"); c.fillStyle = g; c.beginPath(); c.roundRect(ox - 2, oy - 2, u * P.w + 4, u * P.h + 4, 8); c.fill(); }
+    c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 1.2; for (let i = 0; i < 16; i++) { const a = ox + ((i * 0.618) % 1) * u * (P.w - 1), b = oy + ((i * 0.37) % 1) * u * (P.h - 1); c.beginPath(); c.moveTo(a, b + u * 0.6); c.quadraticCurveTo(a + u * 0.4, b + u * 0.3, a + u * 0.9, b + (i % 3) * u * 0.2); c.stroke(); }
     for (let i = 0; i < n; i++) {
       const x = ox + (i % P.w) * u, y = oy + Math.floor(i / P.w) * u;
-      if ((i + Math.floor(i / P.w)) % 2) { c.fillStyle = light ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.04)"; c.fillRect(x, y, u, u); }
+      if ((i + Math.floor(i / P.w)) % 2) { c.fillStyle = "rgba(40,130,190,.09)"; c.fillRect(x, y, u, u); }
       if (P.rock[i]) {
-        c.fillStyle = light ? "#7D8794" : "#4A5566"; c.beginPath(); c.moveTo(x + u * 0.12, y + u * 0.8); c.lineTo(x + u * 0.22, y + u * 0.3); c.lineTo(x + u * 0.5, y + u * 0.12); c.lineTo(x + u * 0.82, y + u * 0.28); c.lineTo(x + u * 0.9, y + u * 0.78); c.closePath(); c.fill();
-        c.fillStyle = light ? "#A3ADB9" : "#6A778A"; c.beginPath(); c.moveTo(x + u * 0.25, y + u * 0.38); c.lineTo(x + u * 0.5, y + u * 0.2); c.lineTo(x + u * 0.62, y + u * 0.42); c.closePath(); c.fill();
+        c.fillStyle = "rgba(20,70,110,.28)"; c.beginPath(); c.ellipse(x + u * 0.55, y + u * 0.82, u * 0.42, u * 0.13, 0, 0, 7); c.fill(); c.fillStyle = "#5C7F9E"; c.beginPath(); c.moveTo(x + u * 0.12, y + u * 0.8); c.lineTo(x + u * 0.22, y + u * 0.3); c.lineTo(x + u * 0.5, y + u * 0.12); c.lineTo(x + u * 0.82, y + u * 0.28); c.lineTo(x + u * 0.9, y + u * 0.78); c.closePath(); c.fill();
+        c.fillStyle = "#86A9C6"; c.beginPath(); c.moveTo(x + u * 0.22, y + u * 0.3); c.lineTo(x + u * 0.5, y + u * 0.45); c.lineTo(x + u * 0.46, y + u * 0.79); c.lineTo(x + u * 0.12, y + u * 0.8); c.closePath(); c.fill(); c.fillStyle = "#FFFFFF"; c.beginPath(); c.moveTo(x + u * 0.25, y + u * 0.38); c.lineTo(x + u * 0.5, y + u * 0.2); c.lineTo(x + u * 0.62, y + u * 0.42); c.closePath(); c.fill();
       }
     }
     // The planned next slide, after a hint.
-    if (hint >= 0 && !anim) { const s = r.slide(P, p, hint), a = 0.5 + Math.sin(t * 6) * 0.3; c.strokeStyle = `rgba(255,226,122,${a})`; c.lineWidth = 4; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(ox + (px + 0.5) * u, oy + (py + 0.5) * u); c.lineTo(ox + (s.end % P.w + 0.5) * u, oy + (Math.floor(s.end / P.w) + 0.5) * u); c.stroke(); c.setLineDash([]); }
+    if (hint >= 0 && !anim) { const s = r.slide(P, p, hint), a = 0.5 + Math.sin(t * 6) * 0.3; c.strokeStyle = `rgba(232,130,20,${a})`; c.lineWidth = 4; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(ox + (px + 0.5) * u, oy + (py + 0.5) * u); c.lineTo(ox + (s.end % P.w + 0.5) * u, oy + (Math.floor(s.end / P.w) + 0.5) * u); c.stroke(); c.setLineDash([]); }
     P.gems.forEach((cell, g) => {
       const k = pop.get(cell) ?? 0, x = ox + (cell % P.w + 0.5) * u, y = oy + (Math.floor(cell / P.w) + 0.5) * u;
       if (got & (1 << g)) { if (k > 0) { c.globalAlpha = k; drawGem(c, [1, 2, 4, 5, 0][g % 5], x, y - (1 - k) * u * 0.6, u * 0.28 * (2 - k)); c.globalAlpha = 1; } return; }
@@ -39,13 +42,13 @@ export function start(api: Api): Handle {
     });
     // The player: a bright crystal with a glow, squashed a little on a bump.
     const cx = ox + (px + 0.5) * u, cy = oy + (py + 0.5) * u, [dx, dy] = r.DIRS[bumpDir];
-    c.fillStyle = "rgba(160,230,255,.25)"; c.beginPath(); c.arc(cx, cy, u * 0.45, 0, 7); c.fill();
+    c.fillStyle = "rgba(20,70,110,.3)"; c.beginPath(); c.ellipse(cx, cy + u * 0.36, u * 0.3, u * 0.1, 0, 0, 7); c.fill();
     c.save(); c.translate(cx + dx * bump * u * 0.08, cy + dy * bump * u * 0.08); c.scale(1 - Math.abs(dx) * bump * 0.2, 1 - Math.abs(dy) * bump * 0.2); drawGem(c, 3, 0, 0, u * 0.36); c.restore();
     void mix;
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; bump = Math.max(0, bump - dt * 5);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; bump = Math.max(0, bump - dt * 5);
     for (const [k, v] of pop) { if (v <= 0) pop.delete(k); else pop.set(k, Math.max(0, v - dt * 2.5)); }
     if (anim) {
       anim.k += dt * 16; const i = Math.min(anim.path.length - 1, Math.floor(anim.k)), cell = anim.path[i];

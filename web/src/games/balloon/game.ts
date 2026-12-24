@@ -1,4 +1,5 @@
 // Balloon Rise: drag the shield to push crystals away from the balloon as it floats up. Rules are in rules.ts.
+import { scenic } from "../../arcade/worlds";
 import { stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
@@ -13,6 +14,7 @@ export function start(api: Api): Handle {
   const clouds = Array.from({ length: 7 }, (_, i) => [(i * 3.7) % W, (i * 2.9) % H, 0.6 + (i % 3) * 0.4]);
 
   const st = stage(api, {
+    reach: "down",
     width: W, height: H,
     step(dt) {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 9 * dt; b.life -= dt; } bits = bits.filter((b) => b.life > 0);
@@ -41,7 +43,7 @@ export function start(api: Api): Handle {
   let shieldFill: CanvasGradient | null = null;
   function draw(c: CanvasRenderingContext2D) {
     const k = Math.min(1, s.h / 800), g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, `hsl(${215 - k * 40},${55 + k * 10}%,${62 - k * 40}%)`); g.addColorStop(1, `hsl(${200 - k * 30},60%,${80 - k * 45}%)`); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    g.addColorStop(0, `hsl(${215 - k * 40},${55 + k * 10}%,${62 - k * 40}%)`); g.addColorStop(1, `hsl(${200 - k * 30},60%,${80 - k * 45}%)`); c.fillStyle = g; if (!scenic()) c.fillRect(0, 0, W, H);
     // Stars come out as the sky thins.
     if (k > 0.3) { for (let i = 0; i < 50; i++) { const sx = (i * 7.31) % W, sy = (i * 3.77 + s.h * 0.002 * (1 + (i % 3))) % H; c.globalAlpha = (k - 0.3) * (0.4 + ((i * 13) % 7) / 10); c.fillStyle = "#fff"; c.fillRect(sx, sy, 0.05, 0.05); } c.globalAlpha = 1; }
     // Puffy clouds: a shaded base under bright tops.

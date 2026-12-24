@@ -1,4 +1,6 @@
 // Flip Grid: tap a gem to flip it and its neighbours. Light them all, in as few taps as you can.
+import { frameNow } from "../../arcade/clock";
+import { slab, tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix } from "../../art";
 import * as r from "./rules";
@@ -20,10 +22,10 @@ export function start(api: Api): Handle {
   function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / N, (api.height - 60) / N, 92); ox = (api.width - u * N) / 2; oy = (api.height - u * N) / 2 + 10; wake(); }
   function draw() {
     const S = api.look.scheme;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * N, u * N, api.look.scheme.line, 7);
     for (let i = 0; i < n; i++) {
       const x = ox + (i % N) * u + u / 2, y = oy + Math.floor(i / N) * u + u / 2, k = Math.abs(Math.cos(turn[i] * Math.PI)), lit = turn[i] < 0.5 ? shown[i] ^ 1 : shown[i];
-      c.fillStyle = lit ? mix(S.panel, "#FFE9A8", 0.12) : S.panel; c.beginPath(); c.roundRect(x - u / 2 + 3, y - u / 2 + 3, u - 6, u - 6, u * 0.16); c.fill();
+      slab(c, x - u / 2 + 3, y - u / 2 + 3, u - 6, u - 6, u * 0.16, lit ? mix(S.panel, "#FFE9A8", 0.12) : S.panel);
       if (i === hint) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.stroke(); }
       c.save(); c.translate(x, y); c.scale(Math.max(0.05, k), 1);
       if (lit) { c.fillStyle = "rgba(255,240,180,.18)"; c.beginPath(); c.arc(0, 0, u * 0.42, 0, 7); c.fill(); drawGem(c, gem(i), 0, 0, u * 0.3); }
@@ -34,9 +36,9 @@ export function start(api: Api): Handle {
     const px = api.width / 2, py = oy + u * N + 22, q = 7;
     c.fillStyle = S.soft; for (const j of r.reach(3, P.shape, 4)) { c.beginPath(); c.roundRect(px + ((j % 3) - 1) * q * 1.2 - q / 2, py + (Math.floor(j / 3) - 1) * q * 1.2 - q / 2, q, q, 2); c.fill(); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; let more = false;
     for (let i = 0; i < n; i++) if (turn[i] < 1) { turn[i] = Math.min(1, turn[i] + dt * 4); if (turn[i] >= 1) shown[i] = g[i]; more = true; }
     if (wave >= 0) { wave += dt * 8; for (let i = 0; i < n; i++) if (Math.abs((i % N) + Math.floor(i / N) - wave) < 0.5 && turn[i] >= 1) { shown[i] = g[i] ^ 1; turn[i] = 0.5; } if (wave > N * 2 + 2) wave = -1; more = true; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);

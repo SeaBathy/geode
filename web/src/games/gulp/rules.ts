@@ -66,7 +66,7 @@ export function bot(s: State, i: number): Input {
 }
 /** What everyone draws: blobs as [x, y, mass, alive 1/0], gems as [x, y, gem], and the time left. */
 export function view(s: State) {
-  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const r1 = (v: number) => Math.round(v * 100) / 100;
   return { t: Math.max(0, Math.ceil(TIME - s.t)), b: s.blobs.map((b) => [r1(b.x), r1(b.y), r1(b.m), b.dead > 0 ? 0 : 1, b.eaten]), p: s.pellets.map((p) => [r1(p.x), r1(p.y), p.g]) };
 }
 export type View = ReturnType<typeof view>;

@@ -1,4 +1,5 @@
 // Car Jam: drawing and touch. Solver and generator are in rules.ts, the first 240 levels in data.ts.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -62,7 +63,7 @@ export function start(api: Api): Handle {
     }
   }
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     let busy = false;

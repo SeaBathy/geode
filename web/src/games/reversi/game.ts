@@ -1,4 +1,5 @@
 // Reversi against the computer: tap a square to place a gem; every gem it closes in turns to your colour.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import { Board3D, type Piece3 } from "../../arcade/board3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -66,9 +67,9 @@ export function start(api: Api): Handle {
     c.textAlign = "right"; drawGem(c, GEM[2], ox + u * 8 - 12, oy - 26, 11); c.fillText(`${it}`, ox + u * 8 - 28, oy - 25);
     c.textAlign = "center"; c.font = "600 15px Figtree"; c.fillStyle = S.soft; c.fillText(over ? "" : thinking ? "Thinking…" : friend ? (who === r.ME ? "Sapphire to play" : "Ruby to play") : who === r.ME ? "Your move" : "", api.width / 2, oy - 25);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     for (let i = 0; i < 64; i++) if (turn[i] < 1) { turn[i] = Math.min(1, turn[i] + dt * (api.look.calm ? 20 : 4.5)); more = true; if (turn[i] >= 1) was[i] = b[i]; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);
   }

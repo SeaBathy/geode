@@ -1,4 +1,5 @@
 // Slice: drawing and touch. Physics and shapes are in sim.ts, the levels in data.ts.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { levelOf } from "./levels";
@@ -273,7 +274,7 @@ export function start(api: Api): Handle {
   const boxes = () => { const w = min(300, api.width - 48); return { x: (api.width - w) / 2, y: max(54, api.height - 140), w }; };
 
   let last = 0;
-  function wake() { if (!frame && !bye) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !bye) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = min(0.05, max(0, now - last) / 1000); last = now; frame = 0;
     if (hitch > 0) hitch -= dt; else physics(dt);

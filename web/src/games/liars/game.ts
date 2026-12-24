@@ -1,4 +1,7 @@
 // Liar's Dice against the computer, or friends passing one phone. Bid on the dice nobody can see, or call a liar.
+import { framed } from "../../arcade/people";
+import { frameNow } from "../../arcade/clock";
+import { slab } from "../../arcade/solid";
 import { runKey, runOf } from "../../arcade/arcade";
 import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -33,6 +36,17 @@ export function start(api: Api): Handle {
     if (hidden) { c.fillStyle = "rgba(255,255,255,.25)"; c.font = `700 ${size * 0.5}px Figtree`; c.fillText("?", x, y + 1); return; }
     c.fillStyle = val === 1 ? "#C0283A" : "#23304F"; for (const [px, py] of PIPS[val]) { c.beginPath(); c.arc(x - size / 2 + size * (0.25 + px * 0.25), y - size / 2 + size * (0.25 + py * 0.25), size * 0.085, 0, 7); c.fill(); }
   }
+  /** The rivals' portraits, and the green mat the bids are made on, each painted once. */
+  const faces = new Map<number, HTMLCanvasElement>(); let felt: HTMLCanvasElement | null = null, feltKey = "";
+  function face(p: number) { let e = faces.get(p); if (!e) { e = document.createElement("canvas"); e.width = e.height = 162; const g = e.getContext("2d")!; g.translate(81, 81); framed(g, [3, 0, 5, 2][p % 4], 69, ramps[GEM[p]][1]); faces.set(p, e); } return e; }
+  function mat(x: number, y: number, w: number, h: number) {
+    const key = `${w} ${h} ${dpr}`; if (!felt || feltKey !== key) {
+      feltKey = key; felt = document.createElement("canvas"); felt.width = Math.ceil((w + 16) * dpr); felt.height = Math.ceil((h + 16) * dpr); const g = felt.getContext("2d")!; g.scale(dpr, dpr); g.translate(8, 8); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 8 * dpr; g.shadowOffsetY = 3 * dpr; g.fillStyle = "#4A2A14"; g.beginPath(); g.roundRect(0, 0, w, h, 26); g.fill(); g.shadowColor = "transparent";
+      const q = g.createRadialGradient(w / 2, h * 0.4, 10, w / 2, h * 0.45, Math.max(w, h) * 0.75); q.addColorStop(0, "#2C7A5C"); q.addColorStop(1, "#0F3B2C"); g.fillStyle = q; g.beginPath(); g.roundRect(7, 7, w - 14, h - 14, 20); g.fill(); g.save(); g.clip(); let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 1400; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,.04)" : "rgba(0,0,0,.08)"; g.fillRect(rnd() * w, rnd() * h, 1.3, 1.3); } g.restore();
+      g.strokeStyle = "rgba(233,185,73,.75)"; g.lineWidth = 1.5; g.beginPath(); g.roundRect(13, 13, w - 26, h - 26, 15); g.stroke(); g.strokeStyle = "rgba(255,225,180,.35)"; g.beginPath(); g.roundRect(1, 1, w - 2, h - 2, 25); g.stroke();
+    }
+    c.drawImage(felt, x - 8, y - 8, w + 16, h + 16);
+  }
   const pickBoxes = () => ({ minus: [W / 2 - 120, pickY, 44, 44], plus: [W / 2 - 30, pickY, 44, 44], faces: [2, 3, 4, 5, 6].map((f, i) => [W / 2 - 150 + i * 62, pickY + 56, 50, 50, f]), bid: [W / 2 - 150, pickY + 116, 145, 44], liar: [W / 2 + 5, pickY + 116, 145, 44] });
   function draw() {
     const S = api.look.scheme;
@@ -41,17 +55,25 @@ export function start(api: Api): Handle {
     // Everyone else, round the top.
     const others = [...Array(P).keys()].filter((p) => p !== (viewer >= 0 ? viewer : 0) || !versus && viewer < 0);
     const tops = versus ? others : [...Array(P).keys()].filter((p) => p !== viewer);
+    const matTop = 104, midY = Math.max(matTop + 74, Math.min(pickY - 66, H * 0.36));
+    mat(8, matTop, W - 16, Math.max(150, pickY - matTop - 14));
     tops.forEach((p, i) => {
-      const cx = W * (i + 0.5) / tops.length, y = 34, n = dice[p].length, sz = Math.min(22, (W / tops.length - 20) / 5.5);
-      c.font = "700 13px Figtree"; c.fillStyle = s.turn === p && !over ? ramps[GEM[p]][2] : dice[p].length ? S.text : S.soft; c.fillText(`${who(p)}${dice[p].length ? "" : " · out"}`, cx, y - 18);
-      for (let j = 0; j < n; j++) die(cx + (j - (n - 1) / 2) * (sz + 4), y + 6, sz, dice[p][j], showAll && (dice[p][j] === hit || dice[p][j] === 1), !showAll, p);
+      const cx = W * (i + 0.5) / tops.length, y = 76, n = dice[p].length, sz = Math.min(22, (W / tops.length - 20) / 5.5);
+      c.font = "700 13px Figtree"; c.fillStyle = s.turn === p && !over ? ramps[GEM[p]][2] : dice[p].length ? S.text : S.soft; const turn = s.turn === p && !over; c.globalAlpha = n ? 1 : 0.4; const f = face(p), F = 46;
+      if (turn) { c.fillStyle = ramps[GEM[p]][2]; c.globalAlpha = 0.45; c.beginPath(); c.arc(cx, 30, F * 0.62, 0, 7); c.fill(); c.globalAlpha = 1; } c.drawImage(f, cx - F / 2 - 4, 30 - F / 2 - 4, F + 8, F + 8);
+      const nm = `${who(p)}${n ? "" : " · out"}`, tw = c.measureText(nm).width + 14; c.fillStyle = "rgba(24,12,6,.82)"; c.beginPath(); c.roundRect(cx - tw / 2, y - 27, tw, 18, 9); c.fill(); c.fillStyle = turn ? ramps[GEM[p]][2] : "#FFF1DC"; c.fillText(nm, cx, y - 17.5); c.globalAlpha = 1;
+      for (let j = 0; j < n; j++) die(cx + (j - (n - 1) / 2) * (sz + 4), y + 7, sz, dice[p][j], showAll && (dice[p][j] === hit || dice[p][j] === 1), !showAll, p);
     });
     // The bid on the table.
-    const midY = Math.min(pickY - 60, H * 0.3);
-    if (s.bid) { c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(s.bidder)} bid${versus && s.bidder === 0 ? "" : "s"}`, W / 2, midY - 34); c.font = "800 30px Figtree"; c.fillStyle = S.text; c.fillText(`${r.qty(s.bid)} ×`, W / 2 - 24, midY); die(W / 2 + 26, midY, 36, r.face(s.bid)); }
+    if (s.bid) {
+      // What they said, in a bubble that points at who said it.
+      const at = tops.indexOf(s.bidder), px = at >= 0 ? W * (at + 0.5) / tops.length : W / 2, bw = 176, bh = 84, x = W / 2 - bw / 2, y = midY - 50, up = at >= 0, tip = Math.max(x + 26, Math.min(x + bw - 26, px));
+      for (const [o, col] of [[4, "rgba(0,0,0,.35)"], [0, "#FFF8E8"]] as const) { c.fillStyle = col; c.beginPath(); c.roundRect(x, y + o, bw, bh, 18); c.fill(); c.beginPath(); if (up) { c.moveTo(tip - 12, y + o + 2); c.lineTo(tip + (px - tip) * 0.2, y + o - 16); c.lineTo(tip + 12, y + o + 2); } else { c.moveTo(tip - 12, y + bh + o - 2); c.lineTo(tip, y + bh + o + 16); c.lineTo(tip + 12, y + bh + o - 2); } c.fill(); }
+      c.font = "700 13px Figtree"; c.fillStyle = "#8A5A34"; c.fillText(`${who(s.bidder)} bid${versus && s.bidder === 0 ? "" : "s"}`, W / 2, y + 17); c.font = "800 34px Figtree"; c.fillStyle = "#3A1F10"; c.textAlign = "right"; c.fillText(`${r.qty(s.bid)} ×`, W / 2 + 2, y + 53); c.textAlign = "center"; c.fillStyle = "#C9A77E"; c.beginPath(); c.roundRect(W / 2 + 12, y + 30, 44, 46, 9); c.fill(); die(W / 2 + 34, y + 52, 40, r.face(s.bid));
+    }
     else if (!showAll) { c.font = "600 14px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(s.turn)} ${versus && s.turn === 0 ? "open" : "opens"} the bidding`, W / 2, midY); }
-    c.font = "600 12px Figtree"; c.fillStyle = S.soft; c.fillText(`${r.total(s)} dice on the table · ones count as any face`, W / 2, midY + 34);
-    if (showAll) { const L = s.last!; c.font = "700 15px Figtree"; c.fillStyle = "#FFD779"; c.fillText(`${L.count} showing ${L.bid % 10}s or ones: ${who(L.loser)} lose${versus && L.loser === 0 ? "" : "s"} a die`, W / 2, midY + 58); }
+    c.font = "600 12px Figtree"; c.fillStyle = S.soft; c.fillText(`${r.total(s)} dice on the table · ones count as any face`, W / 2, midY + 58);
+    if (showAll) { const L = s.last!; c.font = "700 15px Figtree"; c.fillStyle = "#FFD779"; c.fillText(`${L.count} showing ${L.bid % 10}s or ones: ${who(L.loser)} lose${versus && L.loser === 0 ? "" : "s"} a die`, W / 2, midY + 80); }
     // Your dice and the bid buttons.
     const me = viewer >= 0 ? viewer : -1;
     if (me >= 0 && !curtain) { const n = dice[me].length; c.font = "700 13px Figtree"; c.fillStyle = S.text; c.fillText(versus ? "Your dice" : `${who(me)}'s dice`, W / 2, myY - ds / 2 - 14); if (d3) {
@@ -62,7 +84,7 @@ export function start(api: Api): Handle {
     else d3?.set([]);
     if (mine()) {
       const b = pickBoxes(), bid = pq * 10 + pf, ok = r.legal(s, bid);
-      const box = (x: number, y: number, w: number, h: number, on: boolean) => { c.fillStyle = on ? mix(S.panel, ramps[GEM[s.turn]][1], 0.45) : S.panel; c.beginPath(); c.roundRect(x, y, w, h, 10); c.fill(); };
+      const box = (x: number, y: number, w: number, h: number, on: boolean) => { slab(c, x, y, w, h, 10, on ? mix(S.panel, ramps[GEM[s.turn]][1], 0.45) : S.panel, 1); };
       box(b.minus[0], b.minus[1], 44, 44, false); box(b.plus[0], b.plus[1], 44, 44, false); c.fillStyle = S.text; c.font = "700 24px Figtree"; c.fillText("−", b.minus[0] + 22, b.minus[1] + 22); c.fillText("+", b.plus[0] + 22, b.plus[1] + 22);
       c.font = "800 26px Figtree"; c.fillText(`${pq}`, W / 2 - 53, pickY + 22); c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.textAlign = "left"; c.fillText("how many, then which face", W / 2 + 26, pickY + 22); c.textAlign = "center";
       for (const [x, y, w, , f] of b.faces) { box(x, y, w, w, f === pf); die(x + w / 2, y + w / 2, w * 0.7, f); }
@@ -72,8 +94,8 @@ export function start(api: Api): Handle {
     if (curtain && !over) { c.fillStyle = S.light ? "rgba(240,240,235,.96)" : "rgba(10,18,28,.95)"; c.fillRect(0, pickY - 20, W, H); c.fillStyle = S.text; c.font = "700 20px Figtree"; c.fillText(`${who(s.turn)}'s turn`, W / 2, myY - 30); c.fillStyle = S.soft; c.font = "600 14px Figtree"; c.fillText("Pass the phone, then tap to see your dice", W / 2, myY); }
     if (thinking && !over) { c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText(`${who(s.turn)} is thinking…`, W / 2, pickY + 60); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; draw(); void dt; }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; draw(); void dt; }
   function act(m: number) {
     if (!r.legal(s, m)) return;
     const p = s.turn, before = s; s = r.play(s, m); k.moves.push(m); api.save(k);

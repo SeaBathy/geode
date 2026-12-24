@@ -8,6 +8,8 @@ async function open(page: Page, id: string) {
   await page.goto("./"); await page.waitForFunction(() => (window as any).geode?.arcade);
   await page.evaluate((i) => { const a = (window as any).geode.arcade; a.update({ variant: { ...a.arcade.value.variant, [i]: "friend" }, seen: [...a.arcade.value.seen, i] }, true); (window as any).geode.play.playGame(i); }, id);
   await page.waitForFunction(() => (window as any).geode.play.running.handle); await page.waitForTimeout(500);
+  // The first picture of a 3D game takes a second or more in software; wait until pictures follow each other.
+  await page.evaluate(async () => { for (let ok = 0, n = 0; ok < 3 && n < 60; n++) { const t = performance.now(); await new Promise(requestAnimationFrame); ok = performance.now() - t < 250 ? ok + 1 : 0; } });
 }
 async function step(page: Page) {
   for (let n = 0; n < 200; n++) { const g = (await page.evaluate(() => (window as any).geode.play.demo())) as [number, number][] | null; if (g?.length) { await page.mouse.move(...g[0]); await page.mouse.down(); for (const p of g.slice(1)) await page.mouse.move(...p, { steps: 4 }); await page.mouse.up(); return; } await page.waitForTimeout(40); }

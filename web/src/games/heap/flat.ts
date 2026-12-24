@@ -1,4 +1,5 @@
 // Trinket Heap: touch, movement and drawing. The rules answer at once; things here fly to wherever the rules put them.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { sfx } from "../../arcade/sfx";
 import { Sparks } from "../../arcade/sparks";
@@ -196,7 +197,7 @@ export function start(api: Api): Handle {
   // ---- time -----------------------------------------------------------------------------------
 
   const busy = () => sets.length > 0 || view.some((v) => v.go);
-  function wake() { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { last = frameNow(); frame = requestAnimationFrame(step); } }
   const moving = () => busy() || flash > 0 || sp.busy || frozen > 0 || (banner >= 0 && banner < 1.6) || (rise >= 0 && rise < 1.2) || panel || (hint >= 0 && !api.look.calm) || view.some((v) => v.hop > 0);
 
   function step(now: number) {

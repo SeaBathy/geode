@@ -1,4 +1,5 @@
 // A sharp canvas that only draws while something moves. Shared by Word Wheel and Word Search.
+import { frameNow } from "../../arcade/clock";
 import type { Api } from "../../arcade/types";
 import { ramps } from "../../art";
 
@@ -13,7 +14,7 @@ export function stage(api: Api, label: string, draw: (c: C, dt: number) => boole
   const step = (now: number) => { const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0; c.clearRect(0, 0, api.width, api.height); if (draw(c, dt) && !frame) frame = requestAnimationFrame(step); };
   return {
     c, canvas,
-    wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } },
+    wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } },
     size() { const d = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * d; canvas.height = api.height * d; c.setTransform(d, 0, 0, d, 0, 0); },
     at(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.x, e.clientY - r.y]; },
     end() { cancelAnimationFrame(frame); canvas.remove(); },

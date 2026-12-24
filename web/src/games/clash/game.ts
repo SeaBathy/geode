@@ -1,4 +1,5 @@
 // Crystal Clash, together: each phone drives its own disc on one shared platform. Or practise against computer players.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
 import { lobby } from "../../net/lobby";
@@ -42,14 +43,15 @@ export function start(api: Api): Handle {
     wake();
   });
 
+  let sky = false;
   function draw(dt: number) {
     const v = match?.view(); if (!v || !net) return;
     const S = api.look.scheme;
     if (v.n !== lastRound) { lastRound = v.n; api.tone("rise", 1, 0.5); }
     if (v.p !== lastPause && !v.p) api.tone("click", 1.4, 0.4); lastPause = v.p;
     shake = Math.max(0, shake - dt * 3);
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); if (sc) { c.clearRect(0, 0, W, H); sc.canvas.style.background = "#070A16"; } else { c.fillStyle = "#070A16"; c.fillRect(0, 0, W, H); }
-    for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(255,255,255,${0.15 + (k % 5) * 0.06})`; c.fillRect((k * 97) % W, (k * 61) % H, 2, 2); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); if (sc) { c.clearRect(0, 0, W, H); if (!sky) { sky = true; sc.canvas.style.background = "radial-gradient(circle at 50% 46%, rgba(40,70,190,.55), rgba(20,16,70,.35) 46%, rgba(5,5,20,.78) 78%), url(./worlds/space.webp) center/cover #070A16"; } } else { c.fillStyle = "#070A16"; c.fillRect(0, 0, W, H); }
+    if (!sc) for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(255,255,255,${0.15 + (k % 5) * 0.06})`; c.fillRect((k * 97) % W, (k * 61) % H, 2, 2); }
     c.save(); c.translate(Math.sin(t * 60) * shake * 6, Math.cos(t * 50) * shake * 6);
     if (sc) sc.draw({ scale, left: cx + Math.sin(t * 60) * shake * 6, top: cy + Math.cos(t * 50) * shake * 6 }, W, H, v.r, v.r < r.R0, t, v.d as unknown as number[][], net.seats.map((q) => q.gem), net.me, v.g);
     else {
@@ -79,13 +81,13 @@ export function start(api: Api): Handle {
     if (v.p) { c.fillStyle = "#fff"; c.font = "800 22px Figtree"; c.fillText(v.last >= 0 && v.d.filter((d) => d[2]).length <= 1 ? `${v.last === net.me ? "You win" : net.seats[v.last].name.replace(" (computer)", "") + " wins"} the round` : `Round ${v.n}`, W / 2, cy - v.r * scale - 18); }
     // The stick and the dash button.
     if (stick) { c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 3; c.beginPath(); c.arc(stick.ox, stick.oy, 46, 0, 7); c.stroke(); const dx = stick.x - stick.ox, dy = stick.y - stick.oy, l = Math.min(46, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); c.fillStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.arc(stick.ox + Math.cos(a) * l, stick.oy + Math.sin(a) * l, 20, 0, 7); c.fill(); }
-    const d = dashBtn(), me = v.d[net.me]; c.globalAlpha = me?.[2] ? 0.9 : 0.3; c.fillStyle = "#2B3A5E"; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "800 16px Figtree"; c.fillText("Dash", d.x, d.y + 1); c.globalAlpha = 1;
+    const d = dashBtn(), me = v.d[net.me]; c.globalAlpha = me?.[2] ? 0.9 : 0.3; c.fillStyle = "#123A8C"; c.beginPath(); c.arc(d.x, d.y + 4, d.r, 0, 7); c.fill(); c.fillStyle = "#3478F0"; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.24)"; c.beginPath(); c.ellipse(d.x, d.y - d.r * 0.45, d.r * 0.66, d.r * 0.36, 0, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "800 16px Figtree"; c.fillText("Dash", d.x, d.y + 2); c.globalAlpha = 1;
     if (t < 4 && !over) { c.fillStyle = "rgba(255,255,255,.75)"; c.font = "600 14px Figtree"; c.fillText("Drag anywhere to move. Dash to shove.", W / 2, H - 22); }
     void S;
   }
   function send() { if (!match) return; const dx = stick ? stick.x - stick.ox : 0, dy = stick ? stick.y - stick.oy : 0, k = Math.min(1, Math.hypot(dx, dy) / 46) / (Math.hypot(dx, dy) || 1); match.control({ dx: dx * k, dy: dy * k, dash: dashAsk }); if (dashAsk) dashAsk = false; }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     // Paused: look again now and then instead of drawing every frame.
     if (api.paused && match && !over) { frame = window.setTimeout(() => { frame = 0; wake(); }, 250) as unknown as number; return; } t += dt; send(); draw(dt); if ((match && !over) && !frame) frame = requestAnimationFrame(tick); }
   const at = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.x, y: e.clientY - b.y }; };

@@ -1,5 +1,6 @@
 // Eight-ball pool against the computer. Tap the table to aim, then drag along the power strip and let go to shoot.
 // With ball in hand, drag the cue ball to place it first.
+import { frameNow } from "../../arcade/clock";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ballColour, PoolScene } from "./scene";
@@ -66,9 +67,9 @@ export function start(api: Api): Handle {
   }
 
   // ---- play ---------------------------------------------------------------------------------
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    frame = 0; const dt = Math.min(0.5, (now - last) / 1000); last = now;
+    frame = 0; const dt = Math.max(0, Math.min(0.5, (now - last) / 1000)); last = now;
     if (rolling && !api.paused) {
       const ev: r.Event[] = []; r.step(s, dt * (api.look.calm ? 2 : 1), ev, first, potted);
       for (const e of ev) { if (sounds > 40) break; if (e.t === "hit") { sounds++; api.tone("click", 0.9 + Math.min(1, (e.v ?? 0) / 60), Math.min(0.8, 0.1 + (e.v ?? 0) / 80)); } else if (e.t === "rail" && (e.v ?? 0) > 6) { sounds++; api.tone("thud", 1.2, Math.min(0.5, (e.v ?? 0) / 100)); } else if (e.t === "pot") { sfx.land(); api.buzz(10); if (e.n !== 0) { const p = r.POCKETS.reduce((a, q) => (Math.hypot(q[0] - s.balls.find((b) => b.n === e.n)!.x, q[1] - s.balls.find((b) => b.n === e.n)!.y) < Math.hypot(a[0] - s.balls.find((b) => b.n === e.n)!.x, a[1] - s.balls.find((b) => b.n === e.n)!.y) ? q : a)); api.burst(X(p[0]), Y(p[1]), e.n === 8 ? 7 : 4, 0.6); } } }

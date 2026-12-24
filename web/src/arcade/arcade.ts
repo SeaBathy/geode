@@ -36,6 +36,12 @@ export interface Arcade {
   harvest?: number;
   /** Hides quests, geodes and streaks. */
   quiet?: boolean;
+  /** Shows games on the plain page instead of in their own scenery. */
+  plain?: boolean;
+  /** The daily gift: the last day it was opened, and how many days in a row. */
+  gift?: { day: number; row: number };
+  /** Player levels whose reward has been taken. */
+  claimed?: number;
 }
 const blank = (): Arcade => ({ runs: {}, variant: {}, days: {}, favourites: [], recent: [], seen: [] });
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -51,7 +57,7 @@ export function clean(v: any): Arcade {
   if (g && Array.isArray(g.list) && g.list.every((x: any) => x && typeof x.id === "string")) a.goals = { day: count(g.day), swaps: count(g.swaps), opened: strings(g.opened), list: g.list.slice(0, 3).map((x: any) => ({ id: x.id, have: count(x.have) })) };
   if (r && typeof r === "object") a.rock = { fill: count(r.fill) % 5, ready: Math.min(3, count(r.ready)), cracked: count(r.cracked) };
   for (const [k, x] of Object.entries<any>(v.boards ?? {})) if (x && typeof x === "object") (a.boards ??= {})[k] = { day: count(x.day), n: count(x.n) };
-  a.tokens = { hint: Math.min(999, count(v.tokens?.hint)), chance: Math.min(999, count(v.tokens?.chance)) }; if (typeof v.harvest === "number" && Number.isFinite(v.harvest)) a.harvest = Math.floor(v.harvest); a.quiet = v.quiet === true; a.spent = count(v.spent); a.owned = strings(v.owned); a.wear = {};
+  a.tokens = { hint: Math.min(999, count(v.tokens?.hint)), chance: Math.min(999, count(v.tokens?.chance)) }; if (typeof v.harvest === "number" && Number.isFinite(v.harvest)) a.harvest = Math.floor(v.harvest); a.quiet = v.quiet === true; a.plain = v.plain === true; a.claimed = count(v.claimed); if (v.gift && typeof v.gift === "object") a.gift = { day: count(v.gift.day), row: count(v.gift.row) }; a.spent = count(v.spent); a.owned = strings(v.owned); a.wear = {};
   for (const [k, x] of Object.entries(v.wear ?? {})) if (typeof x === "string") a.wear[k] = x;
   a.favourites = strings(v.favourites); a.recent = strings(v.recent); a.seen = strings(v.seen);
   return a;

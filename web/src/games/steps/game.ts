@@ -1,4 +1,5 @@
 // Word Steps: change one letter at a time to climb from the first word to the last. Every step must be a real word.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -53,7 +54,7 @@ export async function start(api: Api): Promise<Handle> {
       c.fillStyle = off ? S.soft : S.text; c.font = `700 ${Math.min(20, kw * 0.5)}px Figtree`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(Lt, x - kw * 0.03, y + kh / 2);
     }));
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(t: number) { const dt = Math.min(0.05, (t - last) / 1000); last = t; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 4); draw(); if ((shake > 0 || popT < 1) && !frame) frame = requestAnimationFrame(tick); }
   function type(ch: string) {
     if (over) return;

@@ -1,4 +1,7 @@
 // Crystal Crew, together: each phone has a panel of controls and an order to shout out. Or practise alone.
+import { frameNow } from "../../arcade/clock";
+import { scenic } from "../../arcade/worlds";
+import { slab } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ramps } from "../../art";
 import { lobby } from "../../net/lobby";
@@ -42,7 +45,7 @@ export function start(api: Api): Handle {
     const v = match?.view(); if (!v || !net) return; const S = api.look.scheme;
     if (v.lv !== lastLevel) { lastLevel = v.lv; mine.clear(); }
     shake = Math.max(0, shake - dt * 2.5);
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = S.light ? "#E3E8EE" : "#0E1422"; c.fillRect(0, 0, W, H);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); if (!scenic()) { c.fillStyle = S.light ? "#E3E8EE" : "#0E1422"; c.fillRect(0, 0, W, H); }
     c.save(); c.translate(Math.sin(t * 55) * shake * 8, 0);
     // The ship: hull and progress.
     c.textAlign = "left"; c.textBaseline = "middle"; c.font = "800 15px Figtree"; c.fillStyle = S.text; c.fillText(`Level ${v.lv}`, 12, 20);
@@ -50,7 +53,7 @@ export function start(api: Api): Handle {
     c.fillStyle = S.panel; c.fillRect(12, 34, W - 24, 6); c.fillStyle = ramps[4][1]; c.fillRect(12, 34, (W - 24) * Math.min(1, v.d / v.n), 6);
     // This phone's order.
     const o = v.o[net.me];
-    c.fillStyle = S.panel; c.beginPath(); c.roundRect(12, 52, W - 24, 92, 12); c.fill();
+    slab(c, 12, 52, W - 24, 92, 12, S.panel, 1);
     c.textAlign = "center"; c.fillStyle = S.text;
     if (v.p) { c.font = "800 22px Figtree"; c.fillText(v.lv === 1 ? "Get ready…" : `Level ${v.lv}: new controls!`, W / 2, 98); }
     else if (o) {
@@ -65,7 +68,7 @@ export function start(api: Api): Handle {
     boxes = [];
     mineCtrls.forEach(([cc, id], i) => {
       const x = 12 + (i % cols) * (bw + gap), y = top + Math.floor(i / cols) * (bh + gap); boxes.push({ id, x, y, w: bw, h: bh });
-      c.fillStyle = S.light ? "#FFFFFF" : "#1A2336"; c.beginPath(); c.roundRect(x, y, bw, bh, 12); c.fill();
+      slab(c, x, y, bw, bh, 12, S.panel, 1);
       c.fillStyle = S.soft; c.font = "700 13px Figtree"; c.textAlign = "center"; c.fillText(cc[2], x + bw / 2, y + 16);
       const val = valueOf(id, v), cx = x + bw / 2, cy = y + 16 + (bh - 16) / 2;
       if (cc[1] === "button") { const lit = performance.now() - (pressed.get(id) ?? -1e9) < 250 || (mine.get(id)?.until ?? 0) > performance.now(); const rad = Math.min(bw, bh - 24) * 0.32; c.fillStyle = lit ? "#FFE27A" : ramps[(id * 3) % 6][1]; c.beginPath(); c.arc(cx, cy, rad, 0, 7); c.fill(); c.strokeStyle = "rgba(0,0,0,.25)"; c.lineWidth = 4; c.stroke(); }
@@ -76,8 +79,8 @@ export function start(api: Api): Handle {
     if (t < 6 && !net.solo) { c.fillStyle = S.soft; c.font = "600 12px Figtree"; c.fillText("Not on your panel? Shout it out to the crew!", W / 2, H - 8); }
   }
   function wrap(text: string, x: number, y: number, width: number, lh: number) { const words = text.split(" "), lines: string[] = []; let line = ""; for (const w of words) { const tl = line ? `${line} ${w}` : w; if (c.measureText(tl).width > width && line) { lines.push(line); line = w; } else line = tl; } lines.push(line); lines.forEach((l, i) => c.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh)); }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     // Paused: look again now and then instead of drawing every frame.
     if (api.paused && match && !over) { frame = window.setTimeout(() => { frame = 0; wake(); }, 250) as unknown as number; return; } t += dt; draw(dt); if (match && !over && !frame) frame = requestAnimationFrame(tick); }
   /** A touch on a control: which control, and the value that part of it means. */

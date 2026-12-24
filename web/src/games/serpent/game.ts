@@ -120,6 +120,7 @@ export function start(api: Api): Handle {
     }
   }
   const st = stage(api, {
+    reach: false,
     width: 10, height: 10,
     step(dt) { if (s.over) { end += dt; return; } if (ready) return; out.length = 0; r.step(s, dt, out); for (const o of out) tell(o); out.length = 0; if ((kept += dt) > 4) { kept = 0; api.save(structuredClone(s)); } },
     draw(c, _, dt) {

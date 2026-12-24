@@ -1,7 +1,9 @@
 // Dots and Boxes against the computer or a friend. Tap between two dots to draw a line.
+import { frameNow } from "../../arcade/clock";
+import { tray } from "../../arcade/solid";
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
-import { drawGem, mix, ramps } from "../../art";
+import { drawGem, ramps } from "../../art";
 import * as r from "./rules";
 
 type Skill = "easy" | "medium" | "hard";
@@ -27,27 +29,38 @@ export function start(api: Api): Handle {
     if (l < across) { const row = Math.floor(l / g.n), col = l % g.n; return [ox + col * u, oy + row * u, ox + (col + 1) * u, oy + row * u]; }
     const q = l - across, row = Math.floor(q / (g.n + 1)), col = q % (g.n + 1); return [ox + col * u, oy + row * u, ox + col * u, oy + (row + 1) * u];
   };
+  /** A square coloured in with crayon, in three hands. */
+  const crayon = new Map<string, HTMLCanvasElement>();
+  function shaded(col: string, way: number) {
+    const key = `${col} ${way} ${Math.round(u)}`; let e = crayon.get(key); if (e) return e; e = document.createElement("canvas"); e.width = e.height = Math.ceil(u * dpr); const n = e.getContext("2d")!; n.scale(dpr, dpr); n.fillStyle = col; n.globalAlpha = 0.24; n.fillRect(u * 0.07, u * 0.07, u * 0.86, u * 0.86);
+    n.beginPath(); n.rect(u * 0.06, u * 0.06, u * 0.88, u * 0.88); n.clip(); n.strokeStyle = col; n.lineCap = "round"; let seed = way * 91 + 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = -u; i < u; i += u * 0.075) { n.globalAlpha = 0.45 + rnd() * 0.35; n.lineWidth = u * (0.035 + rnd() * 0.035); n.beginPath(); n.moveTo(i + rnd() * 4, u + 4); n.quadraticCurveTo(i + u * 0.5 + rnd() * 5, u * 0.5, i + u + rnd() * 4, -4); n.stroke(); }
+    crayon.set(key, e); return e;
+  }
   function draw() {
     const S = api.look.scheme;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * g.n, u * g.n, api.look.scheme.line, 19);
     for (let b = 0; b < g.n * g.n; b++) {
       if (s.owner[b] < 0) continue; const x = ox + (b % g.n) * u, y = oy + Math.floor(b / g.n) * u, q = ramps[GEM[s.owner[b]]], k = 1 - pop[b] * 0.25;
-      c.fillStyle = mix(q[1], S.bottom, 0.35); c.fillRect(x + u * (1 - k) / 2 + 3, y + u * (1 - k) / 2 + 3, u * k - 6, u * k - 6); drawGem(c, GEM[s.owner[b]], x + u / 2, y + u / 2, u * 0.22 * k);
+      const z = u * k; c.drawImage(shaded(q[1], b % 3), x + (u - z) / 2, y + (u - z) / 2, z, z); drawGem(c, GEM[s.owner[b]], x + u / 2, y + u / 2, u * 0.22 * k);
     }
     for (let l = 0; l < g.lines; l++) {
       const [x1, y1, x2, y2] = ends(l); c.lineCap = "round";
       if (s.drawn[l]) { const by = k.moves.indexOf(l), turnOf = replay(k.moves.slice(0, by), k.first)?.who ?? 0; c.strokeStyle = l === flash ? "#fff" : ramps[GEM[turnOf]][2]; c.lineWidth = Math.max(4, u * 0.09); }
       else { c.strokeStyle = l === hint ? "#FFE27A" : S.light ? "rgba(0,0,0,.08)" : "rgba(255,255,255,.07)"; c.lineWidth = l === hint ? 5 : Math.max(3, u * 0.06); }
-      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      if (!s.drawn[l]) { c.setLineDash(l === hint ? [] : [2, 9]); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]); continue; }
+      // A crayon stroke: never quite straight, and gone over twice.
+      const w = c.lineWidth, dx = (x2 - x1) / u, dy = (y2 - y1) / u, wob = (n: number) => (((l * 37 + n * 53) % 17) / 17 - 0.5) * u * 0.07;
+      for (const [part, a, t] of [[0, 1, w], [1, 0.55, w * 0.55]] as const) { c.globalAlpha = a; c.lineWidth = t; c.beginPath(); c.moveTo(x1 + dy * wob(part), y1 + dx * wob(part)); c.quadraticCurveTo((x1 + x2) / 2 + dy * wob(part + 2) * 1.6, (y1 + y2) / 2 + dx * wob(part + 2) * 1.6, x2 + dy * wob(part + 4), y2 + dx * wob(part + 4)); c.stroke(); } c.globalAlpha = 1;
     }
     for (let i = 0; i <= g.n; i++) for (let j = 0; j <= g.n; j++) { c.fillStyle = S.text; c.beginPath(); c.arc(ox + j * u, oy + i * u, Math.max(4, u * 0.07), 0, 7); c.fill(); }
     c.textBaseline = "middle"; c.font = "700 18px Figtree"; c.textAlign = "left"; drawGem(c, GEM[0], ox + 10, oy - 34, 11); c.fillStyle = S.text; c.fillText(`${r.score(s, 0)}`, ox + 26, oy - 33);
     c.textAlign = "right"; drawGem(c, GEM[1], ox + u * g.n - 10, oy - 34, 11); c.fillText(`${r.score(s, 1)}`, ox + u * g.n - 26, oy - 33);
     c.textAlign = "center"; c.font = "600 15px Figtree"; c.fillStyle = S.soft; c.fillText(over ? "" : friend ? (who === 0 ? "Emerald to play" : "Ruby to play") : who === 1 ? "Thinking…" : "Your move", api.width / 2, oy - 33);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     for (let b = 0; b < pop.length; b++) if (pop[b] > 0) { pop[b] = Math.max(0, pop[b] - dt * 4); more = true; }
     if (flashT > 0) { flashT -= dt; more = true; if (flashT <= 0) flash = -1; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);

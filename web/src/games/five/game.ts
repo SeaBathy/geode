@@ -1,4 +1,5 @@
 // Five in a Row against the computer or a friend. Tap a point to place a gem.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { Board3D, type Piece3 } from "../../arcade/board3d";
@@ -61,8 +62,8 @@ export function start(api: Api): Handle {
     c.textAlign = "center"; c.textBaseline = "middle"; c.font = "600 15px Figtree"; c.fillStyle = S.soft;
     c.fillText(over ? "" : friend ? (who === 1 ? "Sapphire to play" : "Ruby to play") : thinking || who === 2 ? "Thinking…" : "Your move · five in a line wins", api.width / 2, oy - 22);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; if (won.length) glow += dt; draw(); if ((won.length && glow < 3 || performance.now() - dropAt < 300) && !frame) frame = requestAnimationFrame(tick); }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; if (won.length) glow += dt; draw(); if ((won.length && glow < 3 || performance.now() - dropAt < 300) && !frame) frame = requestAnimationFrame(tick); }
   function play(i: number) {
     b[i] = who; k.moves.push(i); dropAt = performance.now(); won = r.line(b, i); hint = -1;
     const [x, y] = mid(i); api.sound("select", 0.6); api.buzz(5); if (!friend && who === 1) api.burst(x, y, GEM[1], 0.2);

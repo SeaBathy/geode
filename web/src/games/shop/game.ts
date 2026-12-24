@@ -1,4 +1,5 @@
 // Merge Workshop: drawing and touch. The rules and the sensible player are in rules.ts, the pictures in art.ts.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -281,7 +282,7 @@ export function start(api: Api): Handle {
   }
 
   let last = 0;
-  function wake() { if (!frame && !bye) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !bye) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = min(0.05, max(0, now - last) / 1000); last = now; frame = 0; calmFor += dt;
     if (chain && (chain.t -= dt) <= 0) link();

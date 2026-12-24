@@ -1,4 +1,5 @@
 // Path Link: drawing and touch. Boards come from data.ts, each with its only solution.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -90,7 +91,7 @@ export function start(api: Api): Handle {
     if (drag) { c.fillStyle = ramps[gems[drag.i]][S.light ? 1 : 2]; c.globalAlpha = 0.22; c.beginPath(); c.arc(drag.x, drag.y, Math.max(34, u * 0.75), 0, 7); c.fill(); c.globalAlpha = 1; }
   }
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     let busy = false;

@@ -1,4 +1,5 @@
 // Checkers against the computer. Tap a piece, then where it goes; a double jump is tapped hop by hop.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import { Board3D, type Piece3 } from "../../arcade/board3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -82,9 +83,9 @@ export function start(api: Api): Handle {
     if (hop) { const legs = hop.m.length - 1, k = Math.min(legs - 1e-6, hop.t * legs), leg = Math.floor(k), f = k - leg, e = f * f * (3 - 2 * f), a = hop.m[leg], z = hop.m[leg + 1]; list.push({ kind: "checker", col: (a % 8) + ((z % 8) - (a % 8)) * e, row: Math.floor(a / 8) + (Math.floor(z / 8) - Math.floor(a / 8)) * e, lift: Math.sin(f * Math.PI) * (Math.abs(z - a) > 9 ? 0.7 : 0.25), ...look(hop.v) }); }
     d3!.draw(list);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     if (hop) { hop.t += dt / ((api.look.calm ? 0.05 : 0.22) * (hop.m.length - 1)); if (hop.t >= 1) { const h = hop; hop = null; h.done(); } }
     draw(); if ((hop) && !frame) frame = requestAnimationFrame(tick);
   }

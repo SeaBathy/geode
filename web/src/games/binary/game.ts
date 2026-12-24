@@ -1,4 +1,6 @@
 // Zero One: tap to place sapphires and rubies so the rows and columns follow the rules.
+import { frameNow } from "../../arcade/clock";
+import { slab, tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix } from "../../art";
 import * as r from "./rules";
@@ -28,17 +30,17 @@ export function start(api: Api): Handle {
   }
   function draw() {
     const S = api.look.scheme, bad = broken();
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * N, u * N, api.look.scheme.line, 7);
     for (let i = 0; i < n; i++) {
       const x = ox + (i % N) * u, y = oy + Math.floor(i / N) * u, given = p.clues[i] >= 0;
-      c.fillStyle = bad.has(i) ? "rgba(230,60,80,.28)" : given ? mix(S.panel, S.text, 0.08) : S.panel; c.beginPath(); c.roundRect(x + 2, y + 2, u - 4, u - 4, u * 0.14); c.fill();
+      slab(c, x + 2, y + 2, u - 4, u - 4, u * 0.14, bad.has(i) ? "rgba(230,60,80,.28)" : given ? mix(S.panel, S.text, 0.08) : S.panel);
       if (i === hint) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.stroke(); }
       if (g[i] >= 0) { const k = 1 + Math.sin(Math.min(1, pop[i]) * Math.PI) * 0.15; drawGem(c, GEM[g[i]], x + u / 2, y + u / 2, u * 0.32 * k); if (given) { c.fillStyle = S.light ? "rgba(0,0,0,.35)" : "rgba(255,255,255,.4)"; c.beginPath(); c.arc(x + u * 0.84, y + u * 0.16, u * 0.05, 0, 7); c.fill(); } }
     }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     for (let i = 0; i < n; i++) if (pop[i] > 0 && pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 5); more = true; }
     if (wave >= 0) { wave += dt * 10; for (let i = 0; i < n; i++) { const d = (i % N) + Math.floor(i / N); if (Math.abs(d - wave) < 0.6 && pop[i] >= 1) pop[i] = 0.01; } if (wave > N * 2 + 2) wave = -1; more = true; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);

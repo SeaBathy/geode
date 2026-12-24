@@ -72,6 +72,7 @@ export function start(api: Api): Handle {
   const hands = (): r.Hands => ({ left: held(0), right: held(1), pull: held(2) });
   const busy = () => bits.length + rings.length > 0 || show > 0 || messageTime > 0 || bump.some((v) => v > 0) || sling.some((v) => v > 0) || abs(plunger - s.pull) > 0.01;
   const st = stage(api, {
+    reach: false,
     width: 10.2, height: r.H + 0.6,
     step(dt) {
       clock += dt; show = max(0, show - dt); messageTime = max(0, messageTime - dt); plunger += (s.pull - plunger) * min(1, dt * 30);

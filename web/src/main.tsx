@@ -13,7 +13,8 @@ import * as m from "./model";
 import { keepFresh } from "./update";
 import { effect } from "@preact/signals";
 import { playSong, songFor, songNow, stopSong } from "./arcade/music";
-import { clock, Cluster, dpr, Drawn, Gem, Icon, IconButton, Main, night, num, Page, plural, scheme, Sheet } from "./parts";
+import { Tabs } from "./arcade/Tabs";
+import { clock, Cluster, dpr, Drawn, Gem, Icon, IconButton, Main, night, num, Page, plural, scene, scheme, schemeFor, Sheet } from "./parts";
 
 // ---- small parts ----------------------------------------------------------------------------
 
@@ -248,7 +249,7 @@ function Settings() {
     <h3>Tiles and colours</h3><Tiles faces={[4, 9, 14, 20, 27, 31, 32, 34, 39]} w={46} crystal={14} />
     <Choice label="Faces" options={[["CLASSIC", "Classic"], ["NUMBERS", "Numbers"], ["JEWELS", "Jewels"]]} value={s.faces} pick={set("faces")} />
     <Choice label="Tiles" options={[["IVORY", "Ivory"], ["PORCELAIN", "Porcelain"], ["JADE", "Jade"], ["ROSE", "Rose"], ["AMBER", "Amber"], ["ONYX", "Onyx"]]} value={s.material} pick={set("material")} />
-    <Choice label="Background" options={[["PINE", "Pine"], ["DUSK", "Dusk"], ["SLATE", "Slate"], ["CLAY", "Clay"], ["INK", "Black"], ["PAPER", "Paper"], ["AUTO", "Day / night"]]} value={s.backdrop} pick={(v) => { wear("back", ""); m.change({ backdrop: v }); }} />
+    <Choice label="Background" options={[["PINE", "Crystal"], ["DUSK", "Dusk"], ["SLATE", "Slate"], ["CLAY", "Clay"], ["INK", "Black"], ["PAPER", "Paper"], ["AUTO", "Day / night"]]} value={s.backdrop} pick={(v) => { wear("back", ""); m.change({ backdrop: v }); }} />
     <Toggle label="Corner labels" detail="A small number or letter on every tile" k="cornerLabels" /><Toggle label="Colour-blind colours" detail="Orange, blue and black instead of red, blue and green" k="strongColours" />
     <h3>Sound and feel</h3><Level label="Sounds" k="sound" done={() => m.play("diamond")} /><Level label="Music" k="music" />
     {m.canBuzz && <Choice label="Vibration" options={[["OFF", "Off"], ["LIGHT", "Light"], ["STRONG", "Strong"]]} value={s.haptics} pick={(v) => { m.change({ haptics: v }); m.buzz(22); }} />}
@@ -256,6 +257,7 @@ function Settings() {
     <h3>Play</h3><Choice label="Time to keep a chain going" options={[["BRISK", "6 s"], ["RELAXED", "12 s"], ["ENDLESS", "No limit"]]} value={s.chain} pick={set("chain")} />
     <Toggle label="Darken locked tiles" k="dimBlocked" /><Toggle label="Show partners" detail="Pick a tile and its free matches light up" k="showPartners" /><Toggle label="Warn about dead ends" detail="Says so once a board can't be cleared any more" k="warnDeadEnd" /><Toggle label="Shuffle by itself" detail="When no matches are left" k="autoShuffle" />
     <h3>On screen</h3><Toggle label="Score" k="showScore" /><Toggle label="Clock" k="showTimer" /><Toggle label="Number of open matches" k="showMoves" /><Toggle label="Keep the screen on while playing" k="keepAwake" />
+    <label class="toggle"><span class="grow">Scenery in games<small>Turn off to play everything on your own background</small></span><input type="checkbox" role="switch" checked={!arcade.arcade.value.plain} onChange={(e) => arcade.update({ plain: !e.currentTarget.checked }, true)} /></label>
     <label class="toggle"><span class="grow">Quests, geodes and streaks<small>Turn off for just the games</small></span><input type="checkbox" role="switch" checked={!arcade.arcade.value.quiet} onChange={(e) => arcade.update({ quiet: !e.currentTarget.checked }, true)} /></label>
     <h3>Your progress</h3><p>Everything is kept in this browser, and clearing its data erases it. Save a copy to keep it safe or to carry on in the Android app; copies work both ways.</p>
     <div class="pair"><button class="plain" onClick={save}>Save a copy</button><button class="plain" onClick={() => file.current!.click()}>Load a copy</button></div><input ref={file} type="file" accept=".json,application/json" hidden onChange={load} />
@@ -276,7 +278,7 @@ const Help = () => <Page name="How to play">
 // ---- the app --------------------------------------------------------------------------------
 
 function App() {
-  const c = scheme(), s = m.screen.value;
+  const s = m.screen.value, playing = s === "play" ? arcade.metaOf(m.gameId.value) : undefined, c = playing ? schemeFor(playing) : scheme();
   useLayoutEffect(() => {
     const r = document.documentElement;
     for (const [k, v] of Object.entries(c)) if (typeof v === "string") r.style.setProperty(`--${k}`, v);
@@ -287,7 +289,8 @@ function App() {
   useLayoutEffect(() => { scrollTo(0, 0); document.title = s === "home" ? "Geode" : s === "play" ? `${arcade.metaOf(m.gameId.value)?.title} · Geode` : `${s[0].toUpperCase()}${s.slice(1)} · Geode`; }, [s]);
   if (s === "play") { const meta = arcade.metaOf(m.gameId.value); return meta ? <play.Play key={meta.id} meta={meta} /> : null; }
   const P = { home: Hub, mahjong: Mahjong, game: Game, daily: Daily, boards: Boards, gems: Gems, shop: Shop, cave: Cave, records: Records, settings: Settings, help: Help }[s];
-  return <P key={s} />;
+  const place = s === "game" ? "" : scene();
+  return <>{place && <div class="backdrop" style={{ backgroundImage: `url(./worlds/${place}.webp)` }} aria-hidden="true" />}<P key={s} />{["home", "shop", "cave", "gems", "records"].includes(s) && <Tabs />}</>;
 }
 m.won.add((g) => { play.tell({ type: "win", id: "mahjong", category: "match", clean: g.flawless }); play.tell({ type: "chain", n: g.bestCombo }); play.tell({ type: "gems", n: g.gemCount }); });
 night.addEventListener("change", () => { m.profile.value = { ...m.profile.value }; });

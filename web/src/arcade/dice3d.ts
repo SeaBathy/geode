@@ -1,6 +1,7 @@
 // Real 3D dice for any game: a see-through layer over the game's own canvas that draws dice with rounded edges,
 // pips and soft shadows, and rolls them so they tumble, bounce and land on the values the game chose. Taps go
 // through to the game underneath. Draws only while something moves. Null where the phone can't draw 3D.
+import { frameNow } from "./clock";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -88,7 +89,7 @@ export class Dice3D {
     this.set(spots); if (key === this.key) return; const first = Number.isNaN(this.key); this.key = key;
     if (!first) void this.roll(spots.map((sp, i) => (sp.hidden ? -1 : i)).filter((i) => i >= 0), from, calm, dur);
   }
-  private wake() { if (!this.frame && !this.dead) { this.last = performance.now(); this.frame = requestAnimationFrame((t) => this.step(t)); } }
+  private wake() { if (!this.frame && !this.dead) { this.last = frameNow(); this.frame = requestAnimationFrame((t) => this.step(t)); } }
   private step(now: number) {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.frame = 0;
     for (const [i, k] of this.rolls) {

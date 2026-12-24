@@ -1,5 +1,6 @@
 // Trinket Heap in 3D: a real heap of things on a wooden table, held up by physics, so taking one out lets the rest
 // tumble. Drag to turn the table, tap to take. The tray, clock, town and sheets are drawn on a flat layer on top.
+import { frameNow } from "../../arcade/clock";
 import * as CANNON from "cannon-es";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -299,7 +300,7 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { last = frameNow(); frame = requestAnimationFrame(step); } }
   const lively = () => busy() || flash > 0 || sp.busy || frozen > 0 || hops.size > 0 || (banner >= 0 && banner < 1.6) || (rise >= 0 && rise < 1.2) || (hint >= 0 && !api.look.calm) || (intro && !daily && lives.count === 0);
   /** How long frames take while things move, so a struggling phone's clock can slow with it. */
   let frameMs = 16, lastFrame = 0, lastWhole = 0;
@@ -313,7 +314,7 @@ export function start(api: Api): Handle {
     const quiet = performance.now() - kicked;
     if (quiet > (dealt ? 2200 : 4500) && awake()) for (const b of bodies) if (b && (b.velocity.lengthSquared() < 4 || quiet > 6000)) b.sleep();
     const moving = awake();
-    if (moving) { world.step(1 / 60, dt, 4); settleT = 0; seen = null; dirty = true; for (let i = 0; i < n; i++) { const b = bodies[i]; if (!b) continue; meshes[i].position.set(b.position.x, b.position.y, b.position.z); meshes[i].quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w); if (b.position.y < -5) { b.position.set(0, 4, 0); b.velocity.setZero(); }
+    if (moving) { world.step(1 / 60, dt, 4); settleT = 0; seen = null; dirty = true; for (let i = 0; i < n; i++) { const b = bodies[i]; if (!b) continue; const p = b.interpolatedPosition, q = b.interpolatedQuaternion; /* between two steps of the physics, or fast screens see it judder */ meshes[i].position.set(p.x, p.y, p.z); meshes[i].quaternion.set(q.x, q.y, q.z, q.w); if (b.position.y < -5) { b.position.set(0, 4, 0); b.velocity.setZero(); }
       // Nothing leaves the table: a stray is drawn back inside the rim.
       const rr = Math.hypot(b.position.x, b.position.z), room = RB - sizeOf(i) * 0.6; if (rr > room) { b.position.x *= room / rr; b.position.z *= room / rr; b.velocity.x *= -0.2; b.velocity.z *= -0.2; } } }
     else settleT += dt;

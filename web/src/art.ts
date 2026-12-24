@@ -80,7 +80,18 @@ function edge(c: C, o: P[], r: Ramp) {
   trace(c, o); c.strokeStyle = g; c.lineWidth = 0.045; c.stroke();
 }
 
+/** Gems already drawn, by kind and size: a gem is some forty shapes, far too many to draw anew for every gem in every frame. */
+const cut = new Map<number, HTMLCanvasElement>(), GROW = Math.log(1.1), ROOM = 1.12;
 export function drawGem(c: C, gem: number, cx: number, cy: number, radius: number) {
+  if (!(radius > 0)) return;
+  const m = c.getTransform(), px = radius * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)); if (px < 0.4) return;
+  if (px > 320) { facets(c, gem, cx, cy, radius); return; }
+  // Sizes go up in tenths, and the next one up is shrunk to fit: a gem that swells and shrinks needs only a few pictures.
+  const step = Math.max(0, Math.ceil(Math.log(px) / GROW)), key = step * 16 + gem; let e = cut.get(key);
+  if (!e) { if (cut.size > 200) cut.clear(); const R = Math.exp(step * GROW), side = Math.ceil(R * ROOM * 2); let g: C; [e, g] = canvas(side, side); facets(g, gem, side / 2, side / 2, side / 2 / ROOM); cut.set(key, e); }
+  const r = radius * ROOM; c.drawImage(e, cx - r, cy - r, r * 2, r * 2);
+}
+function facets(c: C, gem: number, cx: number, cy: number, radius: number) {
   const r = ramps[gem];
   c.save(); c.translate(cx, cy); c.scale(radius, radius);
   if (gem === DIAMOND) {

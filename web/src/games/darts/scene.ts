@@ -1,12 +1,19 @@
 // Darts in 3D: a sisal board with metal wires and a rubber surround in a wooden cabinet, under a spotlight, and darts
 // with steel tips, knurled barrels and gem-coloured flights that fly in and stick out of the board at an angle.
 // The view is square-on and true to size, so a point on the board is exactly where it was in the flat game.
+import { grain } from "../klondike/table";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { ramps } from "../../art";
 import * as r from "./rules";
 
 /** The board face, painted once at a size fit for the screen. */
+/** An old pub wall: worn bricks with pale joints, repeating every 220 pixels. */
+function bricks(light: boolean, across: number, down: number) {
+  const e = document.createElement("canvas"); e.width = e.height = 512; const c = e.getContext("2d")!; c.fillStyle = light ? "#C9B9A2" : "#3B2D27"; c.fillRect(0, 0, 512, 512); let seed = 21; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), h = 64, w = 128;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const t = Math.floor(rnd() * 4), col = (light ? ["#B8714F", "#C47E58", "#A9623F", "#BC7752"] : ["#6E3323", "#7C3B28", "#5E2A1D", "#74402C"])[t], q = rnd() * 6; for (const o of [0, -512]) { const bx = x * w + (y % 2 ? w / 2 : 0) + o + 4, by = y * h + 4; c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.roundRect(bx + 1, by + 3, w - 8, h - 8, 5); c.fill(); c.fillStyle = col; c.beginPath(); c.roundRect(bx, by, w - 8, h - 8, 5); c.fill(); c.fillStyle = "rgba(255,220,180,.10)"; c.fillRect(bx + 5, by + 2, w - 18, 3); c.fillStyle = "rgba(0,0,0,.10)"; c.beginPath(); c.ellipse(bx + 40 + q * 6, by + 30, 22 + q, 9, 0.3, 0, 7); c.fill(); } }
+  c.fillStyle = c.createPattern(grain(), "repeat")!; c.fillRect(0, 0, 512, 512); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(across, down); return t;
+}
 function boardTexture(px: number) {
   const e = document.createElement("canvas"); e.width = e.height = px; const c = e.getContext("2d")!, R = px / 2 / 1.0, cx = px / 2, cy = px / 2;
   for (let i = 0; i < 20; i++) {
@@ -16,7 +23,7 @@ function boardTexture(px: number) {
   }
   c.fillStyle = ramps[1][1]; c.beginPath(); c.arc(cx, cy, R * 0.094, 0, 7); c.fill(); c.fillStyle = ramps[2][1]; c.beginPath(); c.arc(cx, cy, R * 0.037, 0, 7); c.fill();
   // Sisal: fine speckle so the face looks pressed from fibre, not painted.
-  const img = c.getImageData(0, 0, px, px), d = img.data; for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 26; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(img, 0, 0);
+  c.fillStyle = c.createPattern(grain(), "repeat")!; c.fillRect(0, 0, px, px); c.translate(97, 61); c.fillRect(-97, -61, px, px);
   const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -28,7 +35,7 @@ export class DartScene {
   private constructor(host: HTMLElement, under: HTMLElement) {
     this.canvas = document.createElement("canvas"); this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; host.insertBefore(this.canvas, under);
     const ren = (this.ren = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true })); ren.outputColorSpace = THREE.SRGBColorSpace; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.environment = new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.32;
     this.scene.add(this.board); this.flyer = this.makeDart(); this.flyer.visible = false; this.scene.add(this.flyer);
   }
   /** Builds the room and the board for this screen: cx, cy and R are the board's middle and radius in pixels. */
@@ -38,9 +45,8 @@ export class DartScene {
     Object.assign(this.cam, { left: 0, right: W, top: 0, bottom: -H }); this.cam.position.set(0, 0, 1000); this.cam.lookAt(0, 0, 0); this.cam.updateProjectionMatrix();
     this.board.clear(); for (const l of this.scene.children.filter((o) => (o as THREE.Light).isLight)) this.scene.remove(l);
     // A wall with soft light from a spot above the board.
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.MeshStandardMaterial({ color: light ? "#D9CFC0" : "#2A2420", roughness: 0.9 })); wall.position.set(W / 2, -H / 2, -60); wall.receiveShadow = true; this.board.add(wall);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(R * 2.7, R * 2.9, 20), new THREE.MeshStandardMaterial({ color: "#6B3F22", roughness: 0.45 })); cab.position.set(cx, -cy, -45); cab.receiveShadow = true; cab.castShadow = true; this.board.add(cab);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(R * 2.5, R * 2.7, 4), new THREE.MeshStandardMaterial({ color: "#1E1A18", roughness: 0.9 })); back.position.set(cx, -cy, -33); back.receiveShadow = true; this.board.add(back);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.MeshStandardMaterial({ map: bricks(light, (W * 2) / 220, (H * 2) / 220), roughness: 0.92 })); wall.position.set(W / 2, -H / 2, -60); wall.receiveShadow = true; this.board.add(wall);
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.29, R * 1.29, 20, 96), new THREE.MeshStandardMaterial({ color: "#6B3F22", roughness: 0.45 })); cab.rotation.x = Math.PI / 2; cab.position.set(cx, -cy, -45); cab.receiveShadow = true; cab.castShadow = true; this.board.add(cab);
     const surround = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.2, R * 1.2, 14, 96), new THREE.MeshStandardMaterial({ color: "#121318", roughness: 0.8 })); surround.rotation.x = Math.PI / 2; surround.position.set(cx, -cy, -22); surround.receiveShadow = true; this.board.add(surround);
     const face = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 16, 96), [new THREE.MeshStandardMaterial({ color: "#1A1A1A" }), new THREE.MeshStandardMaterial({ map: boardTexture(Math.min(2048, Math.ceil(R * 2 * Math.min(devicePixelRatio || 1, 2)))), roughness: 0.95 }), new THREE.MeshStandardMaterial({ color: "#1A1A1A" })]);
     face.rotation.x = Math.PI / 2; face.position.set(cx, -cy, -16); face.receiveShadow = true; this.board.add(face);
@@ -52,8 +58,8 @@ export class DartScene {
     const nums = document.createElement("canvas"); nums.width = nums.height = 1024; const nc = nums.getContext("2d")!; nc.fillStyle = "#E9ECF2"; nc.font = "800 64px Figtree, sans-serif"; nc.textAlign = "center"; nc.textBaseline = "middle";
     for (let i = 0; i < 20; i++) { const am = ((i * 18 - 90) * Math.PI) / 180; nc.fillText(`${r.ORDER[i]}`, 512 + Math.cos(am) * 512 * 0.91, 512 + Math.sin(am) * 512 * 0.91); }
     const nt = new THREE.CanvasTexture(nums); nt.colorSpace = THREE.SRGBColorSpace; const numPlane = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.4, R * 2.4), new THREE.MeshStandardMaterial({ map: nt, transparent: true, metalness: 0.6, roughness: 0.3 })); numPlane.position.set(cx, -cy, -14.5); this.board.add(numPlane);
-    const spot = new THREE.SpotLight("#fff2dc", 2.4, 0, 0.6, 0.6, 0); spot.position.set(cx - R * 0.2, -cy + R * 2.4, R * 3); spot.target.position.set(cx, -cy, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024);
-    this.scene.add(spot, spot.target, new THREE.HemisphereLight("#ffffff", "#5a4a3a", 0.8));
+    const spot = new THREE.SpotLight("#ffedd0", 2.5, 0, 0.42, 0.9, 0); spot.position.set(cx - R * 0.2, -cy + R * 2.4, R * 3); spot.target.position.set(cx, -cy, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024);
+    this.scene.add(spot, spot.target, new THREE.HemisphereLight("#ffe9cf", "#3a2a20", 0.5));
     for (const d of this.darts) d.scale.setScalar(R / 100); this.flyer.scale.setScalar(R / 100);
     this.draw();
   }

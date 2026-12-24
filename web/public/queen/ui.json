@@ -1,0 +1,266 @@
+{
+ "note": "Pixels in the finished pictures. slice = left, right, top, bottom parts that must not be stretched. text rectangles are x, y, w, h.",
+ "frame": {
+  "size": [
+   384,
+   384
+  ],
+  "slice": [
+   96,
+   96,
+   96,
+   96
+  ],
+  "opening": 52,
+  "scale": 0.44,
+  "minScale": 0.36,
+  "note": "Draw over the cells, the pieces and the tide water, so all of them stay inside it. The middle is empty. The board starts 52 px (times scale) inside every edge; the corner shells may hang off a narrow screen."
+ },
+ "cell_a": {
+  "size": [
+   128,
+   128
+  ],
+  "note": "Light squares, cell_b dark squares, side by side with no gap."
+ },
+ "bed": {
+  "color": "#13233D",
+  "note": "Fill behind the cells, for the hairlines between them."
+ },
+ "goalbar": {
+  "size": [
+   720,
+   208
+  ],
+  "slice": [
+   120,
+   120,
+   74,
+   74
+  ],
+  "text": [
+   66,
+   40,
+   588,
+   124
+  ],
+  "scale": 0.46,
+  "ink": "#5A1B2C"
+ },
+ "moves": {
+  "size": [
+   288,
+   288
+  ],
+  "number": [
+   74,
+   92,
+   140,
+   84
+  ],
+  "label": [
+   84,
+   176,
+   120,
+   34
+  ],
+  "ink": "#5A1B2C"
+ },
+ "btn": {
+  "size": [
+   420,
+   168
+  ],
+  "slice": [
+   74,
+   74,
+   0,
+   0
+  ],
+  "text": [
+   34,
+   20,
+   352,
+   108
+  ],
+  "ink": "#FFFFFF",
+  "edge": "#06505A",
+  "pressY": 6,
+  "minWidth": 168,
+  "note": "Pressed: move down by pressY and multiply by #D8D8D8."
+ },
+ "btn_gold": {
+  "size": [
+   420,
+   168
+  ],
+  "slice": [
+   74,
+   74,
+   0,
+   0
+  ],
+  "text": [
+   34,
+   20,
+   352,
+   108
+  ],
+  "ink": "#6A2408",
+  "edge": "#FFE7A6",
+  "pressY": 6,
+  "minWidth": 168
+ },
+ "ribbon_win": {
+  "size": [
+   900,
+   300
+  ],
+  "text": [
+   160,
+   112,
+   580,
+   84
+  ],
+  "arc": 26,
+  "ink": "#FFFFFF",
+  "edge": "#7A0A20",
+  "note": "The band bends: text at the ends sits arc px lower than in the middle."
+ },
+ "tide": {
+  "size": [
+   512,
+   224
+  ],
+  "tile": 512,
+  "crest": 40,
+  "fill": "#0B628E",
+  "fillAlpha": 0.9,
+  "note": "Tiles sideways. Mean water line is crest px below the top. Fill below with the colour."
+ },
+ "fx_beam": {
+  "size": [
+   512,
+   96
+  ],
+  "slice": [
+   150,
+   150,
+   0,
+   0
+  ]
+ },
+ "fx": {
+  "note": "fx_flash, fx_ring, fx_spark, fx_beam also work with additive blending."
+ },
+ "fx_drop": {
+  "size": [
+   96,
+   128
+  ],
+  "tip": "up"
+ },
+ "logo": {
+  "size": [
+   1000,
+   680
+  ],
+  "font": "Abril Fatface, SIL Open Font License 1.1"
+ },
+ "chest_shut": {
+  "size": [
+   512,
+   512
+  ]
+ },
+ "chest_open": {
+  "size": [
+   512,
+   512
+  ]
+ },
+ "star": {
+  "size": [
+   256,
+   256
+  ]
+ },
+ "star_empty": {
+  "size": [
+   256,
+   256
+  ]
+ },
+ "cell_b": {
+  "size": [
+   128,
+   128
+  ]
+ },
+ "fx_flash": {
+  "size": [
+   256,
+   256
+  ]
+ },
+ "fx_ring": {
+  "size": [
+   256,
+   256
+  ]
+ },
+ "fx_spark": {
+  "size": [
+   128,
+   128
+  ]
+ },
+ "fx_petal": {
+  "size": [
+   96,
+   96
+  ]
+ },
+ "fx_shard": {
+  "size": [
+   96,
+   96
+  ]
+ },
+ "fx_smoke": {
+  "size": [
+   256,
+   256
+  ]
+ },
+ "backdrop0": {
+  "size": [
+   900,
+   1600
+  ]
+ },
+ "backdrop1": {
+  "size": [
+   900,
+   1600
+  ]
+ },
+ "backdrop2": {
+  "size": [
+   900,
+   1600
+  ]
+ },
+ "backdrop3": {
+  "size": [
+   900,
+   1600
+  ]
+ },
+ "backdrop4": {
+  "size": [
+   900,
+   1600
+  ]
+ }
+}

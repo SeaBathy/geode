@@ -4,12 +4,13 @@ import { useEffect, useRef } from "preact/hooks";
 import { DIAMOND, drawGem } from "../art";
 import { drawBack } from "../games/klondike/cards";
 import * as m from "../model";
-import { Drawn, Gem, Main, num, Page } from "../parts";
+import { Drawn, Gem, Icon, icons, Main, num, Page } from "../parts";
 import { drawCave, H, moods, things, W } from "./cave";
 import { arcade, update } from "./arcade";
 import { addTokens, tokens } from "./goals";
-import { backs, bitCanvas, cardBacks, give, type Good, goods, key, owns, type Slot, wear, worn } from "./goods";
+import { bitCanvas, cardBacks, give, type Good, goods, key, owns, scenes, type Slot, wear, worn } from "./goods";
 import { fx } from "./Play";
+import { deal, GIFTS, giftNow, takeGift } from "./rewards";
 
 const Purse = () => <span class="pill"><Gem g={DIAMOND} size={22} /><b>{num(m.wallet())}</b></span>;
 const Price = ({ n }: { n: number }) => <span class="price"><Gem g={DIAMOND} size={16} />{num(n)}</span>;
@@ -50,30 +51,40 @@ export function Cave() {
     {open && next.length > 0 && <><h3>Add to the cave</h3>{next.map((t) => { const cost = cavePrice(t.cost, k); return <button class="panel buy" key={t.id} disabled={m.wallet() < cost} onClick={() => buy(t.id, cost, t.at)}><span class="grow">{t.name}<small>+{Math.round(cost * 0.03)} gems a day</small></span><Price n={cost} /></button>; })}</>}
     {!next.length && <p class="gold"><b>{k === 0 ? "Finished! You have earned the Aurora background; find it in the shop." : "Finished! It's beautiful."}</b></p>}
     {!next.length && k < moods.length - 1 && <Main text={`On to ${moods[k + 1].name}`} act={() => cave.value++} />}
-    <button class="plain" onClick={() => m.open("shop")}>Shop</button>
   </Page>;
 }
 
-const picture: Record<Slot, (c: CanvasRenderingContext2D, id: string) => void> = {
-  back(c, id) { const s = backs[id], g = c.createLinearGradient(0, 0, 0, 84); g.addColorStop(0, s.top); g.addColorStop(1, s.bottom); c.beginPath(); c.roundRect(0, 0, 96, 84, 10); c.fillStyle = g; c.fill(); c.beginPath(); c.roundRect(12, 14, 72, 24, 6); c.fillStyle = s.panel; c.fill(); c.beginPath(); c.roundRect(12, 48, 72, 20, 6); c.fillStyle = s.accent; c.fill(); },
-  burst(c, id) { for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 8 + i * 3, z = 22 - i * 0.5; c.save(); c.translate(48 + Math.cos(a) * r, 42 + Math.sin(a) * r * 0.85); c.rotate(a); c.drawImage(bitCanvas(id, [0, 2, 4, 1, 3][i % 5], i), -z / 2, -z / 2, z, z); c.restore(); } drawGem(c, 7, 48, 42, 10); },
-  cards(c, id) { for (const [x, a] of [[24, -0.14], [40, 0.1]]) { c.save(); c.translate(x + 14, 42); c.rotate(a); c.translate(-25, -36); drawBack(c, 50, 72, cardBacks[id]); c.restore(); } },
+const Scene = ({ w }: { w: string }) => <span class="scene" style={{ backgroundImage: `url(./worlds/${w}.webp)` }} />;
+const pictures: Record<"burst" | "cards", (c: CanvasRenderingContext2D, id: string) => void> = {
+  burst(c, id) { for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 10 + i * 3.4, z = 27 - i * 0.6; c.save(); c.translate(70 + Math.cos(a) * r, 62 + Math.sin(a) * r * 0.85); c.rotate(a); c.drawImage(bitCanvas(id, [0, 2, 4, 1, 3][i % 5], i), -z / 2, -z / 2, z, z); c.restore(); } drawGem(c, 7, 70, 62, 15); },
+  cards(c, id) { for (const [x, a] of [[-24, -0.2], [0, 0], [24, 0.2]]) { c.save(); c.translate(70 + x, 66 + Math.abs(x) * 0.12); c.rotate(a); c.translate(-29, -42); c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 8; drawBack(c, 58, 84, cardBacks[id]); c.restore(); } },
 };
+const preview = (slot: Slot, id: string) => slot === "back" ? <Scene w={scenes[id] ?? "cave"} /> : slot === "table" ? <Scene w={id ? `table_${id}` : "felt"} /> : <Drawn w={140} h={124} deps={[slot, id]} draw={(c) => pictures[slot](c, id)} />;
+const rarity = (cost: number) => (cost >= 700 ? "epic" : cost >= 450 ? "rare" : cost > 0 ? "fine" : "");
+const shelves: [Slot, string, string][] = [["back", "Backgrounds", "From Settings"], ["table", "Card tables", "Green felt"], ["cards", "Card backs", "Sapphire"], ["burst", "Bursts", "Crystals"]];
 
 export function Shop() {
   useFx();
+  const tab = useSignal<Slot | "all">("all"), gift = giftNow(), today = deal();
+  const pop = (e: { currentTarget: HTMLElement }, gem = 4, p = 1.4) => { const r = e.currentTarget.getBoundingClientRect(); fx.burst(r.x + r.width / 2, r.y + r.height / 3, gem, p); };
+  const take = (g: Good, cost: number, e: { currentTarget: HTMLElement }) => { if (!owns(key(g))) { if (!m.pay(cost)) return; give(key(g)); m.play("surge"); m.buzz(18); } else m.play("select"); wear(g.slot, g.id); m.relook(); pop(e, g.slot === "burst" ? 2 : 4); };
   const shelf = (slot: Slot, title: string, plain: string) => {
-    const all: Good[] = goods.filter((g) => g.slot === slot); if (slot === "back" && owns("back:aurora")) all.push({ id: "aurora", slot, name: "Aurora", cost: 0 });
-    return <section key={slot}><h3>{title}</h3><div class="grid goods"><button class={`panel${worn(slot) ? "" : " on"}`} onClick={() => wear(slot, "")}><span class="ordinary">{plain}</span><b>Ordinary</b><small>{worn(slot) ? "Use" : "In use"}</small></button>
-      {all.map((g) => { const mine = owns(key(g)), on = worn(slot) === g.id; return <button key={g.id} class={`panel${on ? " on" : ""}`} disabled={!mine && m.wallet() < g.cost} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); if (!mine) { if (!m.pay(g.cost)) return; give(key(g)); } wear(slot, g.id); m.relook(); setTimeout(() => fx.burst(r.x + r.width / 2, r.y + r.height / 2, 4, 1.4)); m.play(mine ? "select" : "surge"); }}>
-        <Drawn w={96} h={84} deps={[g.id]} draw={(c) => picture[slot](c, g.id)} /><b>{g.name}</b>{on ? <small>In use</small> : mine ? <small>Use</small> : <Price n={g.cost} />}</button>; })}</div></section>;
+    const all: Good[] = goods.filter((g) => g.slot === slot).sort((x, y) => x.cost - y.cost); if (slot === "back" && owns("back:aurora")) all.push({ id: "aurora", slot, name: "Aurora", cost: 0 });
+    return <section key={slot}><h3>{title}</h3><div class="goods3"><button class={`good${worn(slot) ? "" : " on"}`} onClick={() => { wear(slot, ""); m.relook(); }}>{preview(slot, "")}<b>{plain}</b><small>{worn(slot) ? "Use" : "In use"}</small></button>
+      {all.map((g) => { const mine = owns(key(g)), on = worn(slot) === g.id; return <button key={g.id} class={`good ${rarity(g.cost)}${on ? " on" : ""}`} disabled={!mine && m.wallet() < g.cost} onClick={(e) => take(g, g.cost, e)}>{preview(slot, g.id)}<b>{g.name}</b>{on ? <small>In use</small> : mine ? <small>Use</small> : <Price n={g.cost} />}</button>; })}</div></section>;
   };
   void arcade.value;
-  return <Page name="Shop" action={<Purse />}><p>Gems come only from playing. There is nothing here for money, and spending never shrinks your crystal collection.</p>
-    <button class="panel buy" onClick={() => m.open("cave")}><span class="grow"><b>Crystal cave</b><small>{moods[caveNow()].name}: {caveCount(caveNow())} of {things.length}</small></span></button>
-    <section><h3>Helpers</h3><p>Tokens are used before any gems: a hint token when a hint would cost gems, a second-chance token instead of paying to carry on. You have {tokens().hint} hint and {tokens().chance} second-chance tokens.</p>
-      {([["hint", 5, 80, "Five hint tokens"], ["chance", 1, 35, "A second-chance token"], ["chance", 3, 90, "Three second-chance tokens"]] as const).map(([kind, n, cost, name]) => <button key={name} class="panel buy" disabled={m.wallet() < cost} onClick={(e) => { if (!m.pay(cost)) return; addTokens(kind, n); const r = e.currentTarget.getBoundingClientRect(); fx.burst(r.x + r.width / 2, r.y + r.height / 2, 7, 1.2); m.play("surge"); m.relook(); }}><span class="grow">{name}</span><Price n={cost} /></button>)}
-    </section>
-    {shelf("burst", "Bursts", "Crystals")}{shelf("back", "Backgrounds", "From Settings")}{shelf("cards", "Card backs", "Sapphire")}
-    <button class="plain" onClick={() => m.open("gems")}>My crystal collection</button></Page>;
+  return <Page name="Store" action={<Purse />}>
+    <section class="gifts panel"><div class="row"><h2 class="grow">Daily gift</h2><small>{gift.taken ? "Next one tomorrow" : `Day ${gift.step + 1}`}</small></div>
+      <div class="week7">{GIFTS.map((g, i) => <span key={i} class={i < gift.step || (i === gift.step && gift.taken) ? "had" : i === gift.step ? "now" : ""}><small>{i + 1}</small><Gem g={i} size={i === 6 ? 40 : 30} /><b>{g.gems}</b></span>)}</div>
+      {!gift.taken && <Main text="Open today's gift" act={() => { const g = takeGift(); if (!g) return; fx.fountain(); fx.burst(innerWidth / 2, innerHeight * 0.35, gift.step, 2); fx.say(`+${g.gems} gems`, innerWidth / 2, innerHeight * 0.35, 4); m.play("win"); m.buzz(24); }} />}</section>
+    {today && <button class={`deal ${rarity(today.good.cost)}`} disabled={m.wallet() < today.cost} onClick={(e) => take(today.good, today.cost, e)}>{preview(today.good.slot, today.good.id)}<span><small>Today only</small><b>{today.good.name}</b><i><s>{num(today.good.cost)}</s><Price n={today.cost} /></i></span></button>}
+    <button class="panel buy cavelink" onClick={() => m.open("cave")}><span class="grow"><b>Crystal cave</b><small>{moods[caveNow()].name}: {caveCount(caveNow())} of {things.length}. Everything in it grows gems each day.</small></span></button>
+    <section><h3>Helpers</h3><div class="helpers">
+      {([["hint", 5, 80, "Five hint tokens", icons.hint], ["chance", 1, 35, "A second-chance token", icons.undo], ["chance", 3, 90, "Three second-chance tokens", icons.undo]] as const).map(([kind, n, cost, name, d]) => <button key={name} class="good" disabled={m.wallet() < cost} onClick={(e) => { if (!m.pay(cost)) return; addTokens(kind, n); pop(e, kind === "hint" ? 4 : 5); m.play("surge", 0.7); }}><span class={`token ${kind}`}><Icon d={d} /><i>×{n}</i></span><b>{name}</b><Price n={cost} /></button>)}</div>
+      <p>You have {tokens().hint} hint and {tokens().chance} second-chance tokens. They are used before any gems.</p></section>
+    <div class="chips" role="group" aria-label="Kinds of goods">{([["all", "All"], ...shelves.map(([s, n]) => [s, n])] as [Slot | "all", string][]).map(([s, n]) => <button key={s} aria-pressed={tab.value === s} onClick={() => (tab.value = s)}>{n}</button>)}</div>
+    {shelves.filter(([s]) => tab.value === "all" || tab.value === s).map(([s, t, p]) => shelf(s, t, p))}
+    <button class="plain" onClick={() => m.open("gems")}>My crystal collection</button>
+    <p>Gems come only from playing. Nothing here costs money, and spending never shrinks your crystal collection.</p></Page>;
 }

@@ -1,8 +1,11 @@
 // Backgammon against the computer or a friend. Tap the dice to roll, a gem to pick it up, then where it goes.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
+import { slab } from "../../arcade/solid";
+import { Prints, grit, linear, radial, shape, wood, words } from "../../arcade/paint";
 import * as r from "./rules";
 
 interface Saved { seed: number; first: number; turns: r.Move[][] }
@@ -22,11 +25,13 @@ export function start(api: Api): Handle {
   const canvas = document.createElement("canvas"), c = canvas.getContext("2d")!;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; api.host.append(canvas);
   const d3 = Dice3D.make(api.host);
-  let W = 360, H = 600, dpr = 1, bx = 4, by = 40, bw = 350, bh = 300, pw = 26, bar = 20, tray = 28, cr = 12;
+  let W = 360, H = 600, dpr = 1, bx = 4, by = 40, bw = 350, bh = 300, pw = 26, bar = 20, tray = 28, cr = 12, flat = false, dx = 180, dy = 500;
+  const prints = new Prints(); let table: HTMLCanvasElement | null = null;
   function layout() { queueMicrotask(() => d3?.resize(api.width, api.height));
     W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = W * dpr; canvas.height = H * dpr;
-    bw = Math.min(W - 8, (H - 120) * 1.25, 640); tray = bw * 0.075; bar = bw * 0.06; pw = (bw - tray - bar) / 12; cr = Math.min(pw * 0.46, 22); bh = Math.min(H - 130, Math.max(cr * 2 * 10 + 30, bw * 0.75));
-    bx = (W - bw) / 2; by = Math.max(30, (H - bh - 70) / 2); wake();
+    // Sideways, the dice stand beside the board instead of under it.
+    flat = W > H * 1.35; const roomH = flat ? H - 58 : H - 146; bw = flat ? Math.min(W - 260, roomH * 2.1, 860) : Math.min(W - 22, (H - 130) * 1.3, 820); tray = bw * 0.07; bar = bw * 0.055; pw = (bw - tray - bar) / 12; cr = Math.min(pw * 0.49, (roomH - 10) / 21, 27); bh = flat ? roomH : Math.min(roomH, Math.max(cr * 2 * 10 + 34, W < H ? bw * 1.18 : bw * 0.7)); table = null;
+    bx = flat ? (W - bw - 216) / 2 : (W - bw) / 2; by = flat ? 42 : Math.max(38, (H - bh - 72) / 2); dx = flat ? bx + bw + 124 : W / 2; dy = flat ? by + bh / 2 : by + bh + 41; wake();
   }
   /** Column and row of point i, seen from Sapphire's side: point 0 bottom right, point 23 top right. */
   const colX = (i: number) => { const col = i < 12 ? 11 - i : i - 12; return bx + col * pw + (col >= 6 ? bar : 0); };
@@ -39,47 +44,73 @@ export function start(api: Api): Handle {
   const mineNow = () => !over && !thinking && !timer && human(s.turn) && r.winner(s) < 0;
   /** Moves you could make next, given what you've done this turn. */
   function nextMoves(): r.Move[] { const key = (m: r.Move) => m.join(">"); return legal.filter((l) => l.length > part.length && part.every((m, i) => key(m) === key(l[i]))).map((l) => l[part.length]); }
+  /** The open case: walnut with brass, a suede field and inlaid points. Painted once per size. */
+  function board() {
+    if (table) return table; const m = 11, e = (table = document.createElement("canvas")); e.width = W * dpr; e.height = H * dpr; const g = e.getContext("2d")!; g.scale(dpr, dpr);
+    g.shadowColor = "rgba(0,0,0,.65)"; g.shadowBlur = 20 * dpr; g.shadowOffsetY = 7 * dpr; g.fillStyle = "#3A1B0C"; g.beginPath(); g.roundRect(bx - m, by - m, bw + m * 2, bh + m * 2, 12); g.fill(); g.shadowColor = "transparent"; g.save(); g.clip();
+    wood(g, bx - m, by - m, bw + m * 2, bh + m * 2, "#7A3F1E", 1.1, 8, true); g.fillStyle = linear(g, bx, by - m, bx + bw * 0.3, by + bh + m, [0, "rgba(255,220,170,.35)"], [0.3, "rgba(255,220,170,.04)"], [1, "rgba(0,0,0,.4)"]); g.fillRect(bx - m, by - m, bw + m * 2, bh + m * 2); g.restore();
+    g.strokeStyle = "#D9A441"; g.lineWidth = 1.6; g.beginPath(); g.roundRect(bx - m + 3, by - m + 3, bw + m * 2 - 6, bh + m * 2 - 6, 9); g.stroke();
+    const half = 6 * pw;
+    for (const x0 of [bx, bx + half + bar]) {
+      g.save(); g.beginPath(); g.roundRect(x0, by, half, bh, 3); g.clip(); g.fillStyle = radial(g, x0 + half * 0.4, by + bh * 0.3, 10, bh * 0.85, [0, "#F6E6C2"], [0.6, "#E6CC9B"], [1, "#C9A56C"]); g.fillRect(x0, by, half, bh); grit(g, x0, by, half, bh, 1.3, 4, 0.05);
+      for (let col = 0; col < 6; col++) for (const top of [true, false]) {
+        const x = x0 + col * pw, base = top ? by : by + bh, tip = top ? by + bh * 0.43 : by + bh * 0.57, dark = (col + (top ? 0 : 1)) % 2 === 0;
+        const inset = (k: number): [number, number][] => [[x + 1.5 + k, base], [x + pw - 1.5 - k, base], [x + pw / 2, tip + (top ? -1 : 1) * k * 5]];
+        shape(g, inset(0)); g.fillStyle = "#B98A34"; g.fill(); shape(g, inset(1.3)); g.fillStyle = dark ? linear(g, x, 0, x + pw, 0, [0, "#A23531"], [0.5, "#8A2527"], [0.51, "#6F1A1E"], [1, "#7F2024"]) : linear(g, x, 0, x + pw, 0, [0, "#2F7565"], [0.5, "#205A4E"], [0.51, "#154238"], [1, "#1B4E43"]); g.fill();
+      }
+      // The frame throws a shadow on the field.
+      g.shadowColor = "rgba(40,16,0,.75)"; g.shadowBlur = 12 * dpr; g.shadowOffsetY = 3 * dpr; g.strokeStyle = "#3A1B0C"; g.lineWidth = 4; g.beginPath(); g.rect(x0 - 2, by - 2, half + 4, bh + 4); g.stroke(); g.restore();
+    }
+    // The middle bar with its hinges, and the tray for gems borne off.
+    const mx = bx + half; g.fillStyle = linear(g, mx, 0, mx + bar, 0, [0, "rgba(0,0,0,.4)"], [0.25, "rgba(255,220,170,.22)"], [0.5, "rgba(0,0,0,.35)"], [0.56, "rgba(255,220,170,.2)"], [1, "rgba(0,0,0,.4)"]); g.fillRect(mx, by, bar, bh);
+    for (const y of [by + bh * 0.16, by + bh * 0.84]) { g.fillStyle = linear(g, mx, 0, mx + bar, 0, [0, "#8A5C14"], [0.4, "#FFE39A"], [1, "#9A6818"]); g.beginPath(); g.roundRect(mx + bar * 0.12, y - 15, bar * 0.76, 30, 3); g.fill(); g.fillStyle = "#5C3A08"; for (const d of [-9, 0, 9]) { g.beginPath(); g.arc(mx + bar / 2, y + d, 1.8, 0, 7); g.fill(); } }
+    const tx = bx + bw - tray + 3; for (const y of [by + 1, by + bh / 2 + 3]) { g.fillStyle = "#2A1207"; g.beginPath(); g.roundRect(tx, y, tray - 4, bh / 2 - 4, 4); g.fill(); g.strokeStyle = "rgba(255,210,150,.25)"; g.lineWidth = 1; g.stroke(); }
+    return e;
+  }
+  const diceY = () => dy;
   function draw() {
     const S = api.look.scheme, cur = rolled ? play() : s;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillStyle = S.light ? "#C9A77A" : "#4A3524"; c.beginPath(); c.roundRect(bx - 4, by - 4, bw + 8, bh + 8, 10); c.fill();
-    c.fillStyle = S.light ? "#EEDDBF" : "#2C3A2E"; c.fillRect(bx, by, bw - tray, bh);
-    c.fillStyle = S.light ? "#B48A5C" : "#3A2A1C"; c.fillRect(bx + 6 * pw, by, bar, bh); c.fillRect(bx + bw - tray, by, tray, bh);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); prints.at(dpr); c.drawImage(board(), 0, 0, W, H); c.textAlign = "center"; c.textBaseline = "middle";
     const can = mineNow() && rolled ? nextMoves() : [], from = new Set(can.map((m) => m[0])), to = picked !== null ? new Set(can.filter((m) => m[0] === picked).map((m) => m[1])) : new Set<number>();
     for (let i = 0; i < 24; i++) {
-      const x = colX(i), top = isTop(i), tip = top ? by + bh * 0.42 : by + bh * 0.58;
-      c.fillStyle = i % 2 ? (S.light ? "#A0523A" : "#7A3B2C") : S.light ? "#3E6E86" : "#2E5468"; c.beginPath(); c.moveTo(x + 1, top ? by : by + bh); c.lineTo(x + pw - 1, top ? by : by + bh); c.lineTo(x + pw / 2, tip); c.fill();
-      if (to.has(i)) { c.fillStyle = "rgba(255,226,122,.45)"; c.beginPath(); c.moveTo(x + 1, top ? by : by + bh); c.lineTo(x + pw - 1, top ? by : by + bh); c.lineTo(x + pw / 2, tip); c.fill(); }
+      const x = colX(i), top = isTop(i), tip = top ? by + bh * 0.43 : by + bh * 0.57;
+      if (to.has(i)) { shape(c, [[x + 1, top ? by : by + bh], [x + pw - 1, top ? by : by + bh], [x + pw / 2, tip]]); c.fillStyle = "rgba(255,214,64,.75)"; c.fill(); c.strokeStyle = "#FFF3B8"; c.lineWidth = 2; c.stroke(); }
       const n = r.count(cur, i), p = cur.board[i] > 0 ? 0 : 1;
       for (let j = 0; j < n; j++) { const [gx, gy] = stackPos(i, j, n); disc(gx, gy, p, picked === i && j === n - 1, from.has(i) && j === n - 1 && picked === null, hint && hint[0] === i && j === n - 1); }
     }
     // The bar and the trays.
     for (const p of [0, 1]) for (let j = 0; j < cur.bar[p]; j++) disc(barX, by + bh / 2 + (p === 0 ? 1 : -1) * (cr + 4 + j * cr * 1.2), p, picked === r.BAR && p === cur.turn && j === cur.bar[p] - 1, from.has(r.BAR) && p === cur.turn && j === cur.bar[p] - 1 && picked === null, false);
-    for (const p of [0, 1]) { const n = cur.off[p]; for (let j = 0; j < n; j++) { const y = p === 0 ? by + bh - 6 - j * (bh * 0.42 / 15) : by + 6 + j * (bh * 0.42 / 15); c.fillStyle = ramps[GEM[p]][1]; c.fillRect(trayX - tray * 0.35, y - 3, tray * 0.7, 5); } }
-    if (to.has(r.OFF)) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.strokeRect(bx + bw - tray + 2, cur.turn === 0 ? by + bh / 2 : by + 2, tray - 4, bh / 2 - 4); }
-    // Dice, under the board.
-    const dy = by + bh + 34, ds = 34, dice = rolled ? rolled.dice : [], left = rolled ? play().dice : [];
-    if (!rolled && mineNow()) { c.fillStyle = mix(S.panel, ramps[GEM[s.turn]][1], 0.4); c.beginPath(); c.roundRect(W / 2 - 70, dy - 20, 140, 40, 10); c.fill(); c.fillStyle = S.text; c.font = "700 16px Figtree"; c.fillText(spin ? "…" : "Roll the dice", W / 2, dy); }
-    if (d3) { const spare = new Map<number, number>(); for (const d of left) spare.set(d, (spare.get(d) ?? 0) + 1); d3.show([0, 1, 2, 3].map((i) => { const d = dice[i] ?? 0, used = !(spare.get(d) ?? 0); if (!used) spare.set(d, spare.get(d)! - 1); return { x: W / 2 + (i - (dice.length - 1) / 2) * (ds + 10), y: dy, size: ds * 0.9, value: d || 1, hidden: !d, dim: !!d && used }; }), rolls, [W / 2 - 60, dy - 70], api.look.calm, 0.5); }
+    const edge = Math.min(bh * 0.46 / 15, 11); for (const p of [0, 1]) for (let j = 0; j < cur.off[p]; j++) { const y = p === 0 ? by + bh - 4 - edge / 2 - j * edge : by + 4 + edge / 2 + j * edge, q = ramps[GEM[p]]; prints.put(c, `off${p} ${tray.toFixed(1)}`, trayX + 1, y, tray, edge, (g) => { g.fillStyle = linear(g, -tray * 0.4, 0, tray * 0.4, 0, [0, q[0]], [0.35, q[2]], [0.6, q[1]], [1, q[0]]); g.beginPath(); g.roundRect(-tray * 0.38, -edge * 0.42, tray * 0.76, edge * 0.84, 2); g.fill(); }); }
+    if (to.has(r.OFF)) { c.strokeStyle = "#FFD23F"; c.lineWidth = 3; c.beginPath(); c.roundRect(bx + bw - tray + 2, cur.turn === 0 ? by + bh / 2 + 2 : by + 1, tray - 3, bh / 2 - 3, 4); c.stroke(); }
+    // Dice, in a tray under the board.
+    const ds = 36, wide = Math.min(200, W - 176), dice = rolled ? rolled.dice : [], left = rolled ? play().dice : [], dg = Math.min(ds + 10, (wide - 8) / Math.max(2, dice.length));
+    if (!rolled && mineNow()) { slab(c, dx - wide * 0.42, dy - 21, wide * 0.84, 42, 10, "#8E2B2B", 1); c.fillStyle = "#FFF6E0"; c.font = "700 18px Figtree"; c.fillText(spin ? "…" : "Roll the dice", dx, dy, wide * 0.8); } else slab(c, dx - wide / 2, dy - 24, wide, 48, 12, "#4A2212");
+    if (d3) { const spare = new Map<number, number>(); for (const d of left) spare.set(d, (spare.get(d) ?? 0) + 1); d3.show([0, 1, 2, 3].map((i) => { const d = dice[i] ?? 0, used = !(spare.get(d) ?? 0); if (!used) spare.set(d, spare.get(d)! - 1); return { x: dx + (i - (dice.length - 1) / 2) * dg, y: dy, size: ds * 0.9, value: d || 1, hidden: !d, dim: !!d && used }; }), rolls, [dx - 60, dy - 70], api.look.calm, 0.5); }
     if (rolled || !mineNow()) if (!d3) { const spare = new Map<number, number>(); for (const d of left) spare.set(d, (spare.get(d) ?? 0) + 1); dice.forEach((d, i) => {
       const used = !(spare.get(d) ?? 0); if (!used) spare.set(d, spare.get(d)! - 1);
-      const x = W / 2 + (i - (dice.length - 1) / 2) * (ds + 10), face = spin > 0 ? 1 + Math.floor((t * 20 + i) % 6) : d;
+      const x = dx + (i - (dice.length - 1) / 2) * dg, face = spin > 0 ? 1 + Math.floor((t * 20 + i) % 6) : d;
       c.globalAlpha = used ? 0.35 : 1; c.fillStyle = "#FBF6EA"; c.beginPath(); c.roundRect(x - ds / 2, dy - ds / 2, ds, ds, 6); c.fill(); c.fillStyle = "#23304F";
       for (const [px, py] of PIPS[face]) { c.beginPath(); c.arc(x - ds / 2 + ds * (0.25 + px * 0.25), dy - ds / 2 + ds * (0.25 + py * 0.25), ds * 0.08, 0, 7); c.fill(); } c.globalAlpha = 1;
     }); }
-    c.font = "700 14px Figtree"; c.fillStyle = over ? S.text : ramps[GEM[s.turn]][2];
-    c.fillText(over ? "" : thinking ? "The computer is thinking…" : friend ? `${NAMES[s.turn]} to play` : s.turn === 0 ? "Your turn" : "", W / 2, by - 16);
-    c.font = "600 12px Figtree"; c.fillStyle = S.soft; c.fillText(`${NAMES[0]}: ${r.pips(cur, 0)} to go    ${NAMES[1]}: ${r.pips(cur, 1)} to go`, W / 2, dy + 34);
+    c.font = "700 17px Figtree"; words(c, over ? "" : thinking ? "The computer is thinking…" : friend ? `${NAMES[s.turn]} to play` : s.turn === 0 ? "Your turn" : "", bx + bw / 2, by - 24, ramps[GEM[s.turn]][2], "rgba(0,0,0,.6)", 4);
+    // How far each side has to go, on its own side of the dice.
+    for (const p of [0, 1]) { const x = flat ? dx : dx + (p ? 1 : -1) * Math.min(W * 0.5 - 42, 150 + Math.min(50, W * 0.05)), dy = flat ? by + bh * (p ? 0.12 : 0.88) : diceY(); c.font = "700 15px Figtree"; c.fillStyle = p ? "#FFB3BE" : "#A9CDFF"; c.fillText(NAMES[p], x, dy - 9, 76); c.fillStyle = S.text; c.font = "600 13px Figtree"; c.fillText(`${r.pips(cur, p)} to go`, x, dy + 10, 76); }
   }
+  /** A turned piece: a coloured rim with a groove, and a gem set in the middle. */
   function disc(x: number, y: number, p: number, lifted: boolean, can: boolean, hinted: boolean | null) {
-    const k = lifted ? 1.12 : 1; c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.arc(x + 1.5, y + 2, cr * k, 0, 7); c.fill();
-    c.fillStyle = mix(ramps[GEM[p]][1], "#000", 0.15); c.beginPath(); c.arc(x, y, cr * k, 0, 7); c.fill(); drawGem(c, GEM[p], x, y, cr * 0.72 * k);
-    if (can || lifted || hinted) { c.strokeStyle = hinted ? "#FFE27A" : lifted ? "#fff" : "rgba(255,255,255,.65)"; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, cr * k + 2, 0, 7); c.stroke(); }
+    const q = ramps[GEM[p]], k = lifted ? 1.14 : 1, w = cr * 2.8;
+    if (can || lifted || hinted) { c.fillStyle = hinted ? "#FFD23F" : lifted ? "#FFFFFF" : "rgba(255,247,205,.95)"; c.beginPath(); c.arc(x, y, cr * k + 2.6, 0, 7); c.fill(); }
+    prints.put(c, `disc${p} ${cr.toFixed(1)}`, x, y - (lifted ? 3 : 0), w, w, (g) => {
+      g.shadowColor = "rgba(30,8,0,.6)"; g.shadowBlur = cr * 0.3 * dpr; g.shadowOffsetY = cr * 0.16 * dpr; g.fillStyle = q[0]; g.beginPath(); g.arc(0, cr * 0.08, cr * 0.97, 0, 7); g.fill(); g.shadowColor = "transparent";
+      g.fillStyle = linear(g, -cr * 0.6, -cr, cr * 0.6, cr, [0, mix(q[2], "#ffffff", 0.35)], [0.4, q[1]], [1, mix(q[0], "#000000", 0.15)]); g.beginPath(); g.arc(0, 0, cr * 0.97, 0, 7); g.fill();
+      g.fillStyle = linear(g, -cr * 0.6, -cr, cr * 0.6, cr, [0, mix(q[0], "#000000", 0.25)], [1, mix(q[1], "#ffffff", 0.35)]); g.beginPath(); g.arc(0, 0, cr * 0.76, 0, 7); g.fill(); g.fillStyle = "#E7BE62"; g.beginPath(); g.arc(0, 0, cr * 0.7, 0, 7); g.fill(); g.fillStyle = mix(q[0], "#000000", 0.3); g.beginPath(); g.arc(0, 0, cr * 0.64, 0, 7); g.fill(); drawGem(g, GEM[p], 0, 0, cr * 0.62);
+      if (api.look.colourblind && p) { g.strokeStyle = "#ffffff"; g.lineWidth = cr * 0.16; g.beginPath(); g.moveTo(-cr * 0.35, 0); g.lineTo(cr * 0.35, 0); g.stroke(); }
+    }, 0, k);
   }
   /** The board with this turn's moves so far. */
   function play(): r.State { let x = rolled!; for (const m of part) x = r.apply(x, m, r.dieFor(x, m)); return x; }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt); draw(); if ((spin > 0) && !frame) frame = requestAnimationFrame(tick); }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; spin = Math.max(0, spin - dt); draw(); if ((spin > 0) && !frame) frame = requestAnimationFrame(tick); }
   function doRoll() {
     rolled = r.roll(s); part = []; picked = null; hint = null; legal = r.turns(rolled); spin = 0.5; rolls++; api.tone("pluck", 0.7, 0.5); api.sound("shuffle", 0.4); wake();
     timer = window.setTimeout(() => {
@@ -140,7 +171,7 @@ export function start(api: Api): Handle {
   canvas.addEventListener("pointerdown", (e) => {
     if (!mineNow() || api.paused) return;
     const b = canvas.getBoundingClientRect(), x = e.clientX - b.x, y = e.clientY - b.y;
-    if (!rolled) { if (y > by + bh) { doRoll(); } else api.notice("Tap the dice under the board to roll."); return; }
+    if (!rolled) { if (flat ? x > bx + bw + 12 : y > by + bh) { doRoll(); } else api.notice(flat ? "Tap the dice beside the board to roll." : "Tap the dice under the board to roll."); return; }
     const can = nextMoves(), at = spotAt(x, y); if (at === null) return;
     if (picked !== null) { const m = can.find((q) => q[0] === picked && q[1] === at); if (m) { move(m); return; } }
     if (can.some((q) => q[0] === at)) {
@@ -154,10 +185,10 @@ export function start(api: Api): Handle {
   layout(); next();
 
   return {
-    destroy() { d3?.destroy(); cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook: wake,
+    destroy() { d3?.destroy(); cancelAnimationFrame(frame); clearTimeout(timer); clearTimeout(thinking); canvas.remove(); }, resize: layout, relook() { prints.clear(); wake(); },
     demo(): Gesture | null {
       if (!mineNow()) return null;
-      if (!rolled) return [[W / 2, by + bh + 34]];
+      if (!rolled) return [[dx, dy]];
       const can = nextMoves(); if (!can.length) return null;
       const m = picked !== null ? can.find((q) => q[0] === picked) ?? can[0] : can[0];
       const point = (i: number): [number, number] => (i === r.OFF ? [trayX, s.turn === 0 ? by + bh * 0.75 : by + bh * 0.25] : i === r.BAR ? [barX, by + bh / 2] : [colX(i) + pw / 2, isTop(i) ? by + cr + 4 : by + bh - cr - 4]);

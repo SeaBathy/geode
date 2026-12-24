@@ -9,3 +9,7 @@ keystore.properties
 *.keystore
 env.sh
 arcade/src/main/assets/
+
+art/out/
+art/icons/
+art/__pycache__/

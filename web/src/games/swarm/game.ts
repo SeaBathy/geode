@@ -55,6 +55,7 @@ export function start(api: Api): Handle {
   function final(c: number, x: number, y: number) { call(FINAL[c - r.FINAL], FINAL_SAYS[c - r.FINAL]); api.burst(x, y, k.TINT[c - r.FINAL], 2.2); api.reward(k.TINT[c - r.FINAL], 2, x, y); api.chime(12); api.buzz(26); st.shake(0.5); ringAt(s.x, s.y, 7, 4, 0.8, 0.4); }
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       if (ready || over || s.cards.length) return;

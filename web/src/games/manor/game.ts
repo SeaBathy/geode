@@ -1,6 +1,7 @@
 // Gem Manor: touch, movement and drawing. The rules play a whole move at once and hand back its steps; here each
 // step is shown in turn: things burst, special pieces go off, then everything falls. Around the board: boosters to
 // pick before a level, boosters to use during it, and the manor, rebuilt with the stars that levels earn.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { Lives, pay as m_pay, wait, wallet, week } from "../../arcade/lives";
 import { sfx } from "../../arcade/sfx";
@@ -403,7 +404,7 @@ export function start(api: Api): Handle {
   // ---- time -----------------------------------------------------------------------------------
 
   const busy = () => !!cur || queue.length > 0;
-  function wake() { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { last = frameNow(); frame = requestAnimationFrame(step); } }
   const lively = () => !!talk || (intro && (introT < 2.6 || lives.count === 0)) || (rise >= 0 && rise < 1.2) || (!intro && !panel && stars(home) > 0 && !daily && !api.look.calm);
   const moving = () => busy() || pops.length > 0 || flashes.length > 0 || grow.size > 0 || fx.busy || rockets.length > 0 || fliers.length > 0 || squash.size > 0 || sprout.size > 0 || bump.size > 0 || (banner >= 0 && banner < 2.2) || lively() || (hint.length > 0 && !api.look.calm) || shown.some((p) => r.kind(p) > r.PLAIN && r.kind(p) !== r.COL && r.kind(p) !== r.ROW);
   function step(now: number) {

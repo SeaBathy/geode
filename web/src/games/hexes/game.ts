@@ -1,4 +1,5 @@
 // Hex Stack: touch, movement and drawing. The rules finish each move at once; the screen then acts it out in order.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -128,7 +129,7 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
     const real = min(0.04, max(0, now - last) / 1000), calm = api.look.calm, dt = calm ? real * 3 : real; last = now; frame = 0;
     let go = false;

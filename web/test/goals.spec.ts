@@ -56,13 +56,15 @@ test("quests, geodes and gem rush", async ({ page }) => {
   const first = await page.locator(".quest").first().innerText();
   await page.locator(".quest button").first().click(); expect(await page.locator(".quest").first().innerText()).not.toBe(first);
   // Level 10 pays double.
-  await page.evaluate(() => { const g = (window as any).geode; g.arcade.setRun("pour", { level: 10 }, true); g.arcade.update({ rock: { fill: 2, ready: 0, cracked: 0 } }, true); g.play.playGame("pour"); });
+  await page.evaluate(() => { const g = (window as any).geode; g.arcade.setRun("pour", { level: 10 }, true); g.arcade.update({ rock: { fill: 4, ready: 0, cracked: 0 } }, true); g.play.playGame("pour"); });
   await open(page, "pour"); await expect(page.getByText("Gem rush")).toBeVisible();
   while (await gesture(page)) { /* play */ }
-  await expect(page.getByRole("button", { name: "Crack a geode" })).toBeVisible();
+  // The geode waits on the home page.
+  await expect(page.getByText(/ready at home/)).toBeVisible();
   expect(await page.evaluate(() => (window as any).geode.arcade.arcade.value.rock.ready)).toBeGreaterThan(0);
   const total = () => page.evaluate(() => Object.values((window as any).geode.profile.value.gems as Record<string, number>).reduce((a, b) => a + b, 0)), had = await total();
-  await page.getByRole("button", { name: "Crack a geode" }).click(); await page.screenshot({ path: `shots/${test.info().project.name}_rock_1.png`, scale: "css" });
+  await page.getByRole("dialog").getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: /ready to crack/ }).click(); await page.screenshot({ path: `shots/${test.info().project.name}_rock_1.png`, scale: "css" });
   for (let i = 0; i < 3; i++) { await page.getByRole("button", { name: "Crack the geode" }).click(); await page.waitForTimeout(250); if (i === 1) await page.screenshot({ path: `shots/${test.info().project.name}_rock_2.png`, scale: "css" }); }
   await page.screenshot({ path: `shots/${test.info().project.name}_rock_3.png`, scale: "css" });
   expect(await total()).toBeGreaterThan(had + 9);

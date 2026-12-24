@@ -1,4 +1,5 @@
 // Bubble Pop: touch, movement and drawing.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -112,7 +113,7 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = min(0.04, max(0, now - last) / 1000), calm = api.look.calm; last = now; frame = 0; time += dt;
     const was = busy();

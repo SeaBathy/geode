@@ -1,4 +1,5 @@
 // Block Fit: touch, movement and drawing.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -118,7 +119,7 @@ export function start(api: Api): Handle {
     }
   }
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(at: number) {
     const dt = min(0.05, max(0, at - last) / 1000), quick = api.look.calm ? 3 : 1; last = at; frame = 0; time += dt;
     let busy = false;

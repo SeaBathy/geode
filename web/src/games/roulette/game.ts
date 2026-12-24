@@ -1,5 +1,6 @@
 // European roulette with one zero. The winning pocket is drawn from the secure random source the moment you spin,
 // and saved before the wheel starts turning, so closing the app mid-spin can't change it.
+import { frameNow } from "../../arcade/clock";
 import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawChip, hitButton, mid, money, row, START } from "../../arcade/casino";
 import { fairInt } from "../../arcade/fair";
 import { sfx } from "../../arcade/sfx";
@@ -84,9 +85,9 @@ export function start(api: Api): Handle {
     if (k.spin || !total() || total() > k.bank) return; k.bank -= total(); k.last = { ...k.bets };
     k.spin = { n: WHEEL[fairInt(37)], at: Date.now() }; api.save(k); t = 0; result = ""; sfx.stir(); bar(); wake();
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    frame = 0; const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    frame = 0; const dt = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;
     if (k.spin) { t += api.look.calm ? dt * 4 : dt; angle += dt * (3.5 * Math.max(0.05, 1 - t / 5.2)); if (Math.floor(t * 8) !== Math.floor((t - dt) * 8) && t < 4.5) api.tone("click", 1.6 + Math.random() * 0.2, 0.15); if (t >= 5) land(); }
     draw(); if (k.spin) frame = requestAnimationFrame(tick);
   }

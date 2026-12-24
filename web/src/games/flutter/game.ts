@@ -50,6 +50,7 @@ export function start(api: Api): Handle {
   const spot = (x: number, y: number) => st.toHost(x - s.x + view().home, y);
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       if (over) { fall += dt; s.v = Math.min(9, s.v + 22 * dt); wasY = s.y; s.y = Math.min(r.lowAt(s, s.x) - 0.2, s.y + s.v * dt); return; }

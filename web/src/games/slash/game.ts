@@ -51,7 +51,7 @@ export function start(api: Api): Handle {
   };
   // What stands still has a sheet of its own behind the moving picture, so that it need not be copied on every frame.
   const still = document.createElement("canvas"); let laid = ""; still.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; api.host.append(still);
-  const st = stage(api, world); st.canvas.style.position = "relative"; let zoned = -9;
+  const st = stage(api, Object.assign(world, { reach: false })); st.canvas.style.position = "relative"; let zoned = -9;
   const trailing = () => { for (const q of fingers.values()) if (q.down || q.path.length) return true; return false; };
 
   // ---- what happens ---------------------------------------------------------------------------
@@ -148,7 +148,7 @@ export function start(api: Api): Handle {
     }
   }
   function hud(c: C) {
-    const S = api.look.scheme; c.textBaseline = "alphabetic"; c.textAlign = "left"; c.fillStyle = S.text; c.font = `700 ${1.5 + pop * 0.12}px Figtree`; c.fillText(`${s.score}`, 0.6, 1.75);
+    const S = api.look.scheme; c.textBaseline = "alphabetic"; c.textAlign = "left"; c.fillStyle = S.text; c.font = `700 ${1.5 + pop * 0.12}px Figtree`; c.lineJoin = "round"; c.lineWidth = 0.22; c.strokeStyle = "rgba(30,10,45,.75)"; c.strokeText(`${s.score}`, 0.6, 1.75); c.fillText(`${s.score}`, 0.6, 1.75);
     const heart = pic("g5", () => gemCanvas(5, Math.ceil(2.5 * sharp()))), n = Math.max(r.LIVES, s.lives); for (let i = 0; i < n; i++) { const on = i < s.lives, z = on ? 0.62 : 0.45, x = W - 1.1 - (n - 1 - i) * 1.3; c.globalAlpha = on ? 1 : 0.22; c.drawImage(heart, x - z, 1.2 - z, z * 2, z * 2); } c.globalAlpha = 1;
     // What is running, and for how long.
     let x = W - 1.1; const run = (m: Mark, g: number, k: number) => { c.drawImage(sign(g, m), x - 0.6, 2.3, 1.2, 1.2); c.lineCap = "round"; c.lineWidth = 0.14; c.strokeStyle = ramps[g][S.light ? 1 : 2]; c.beginPath(); c.arc(x, 2.9, 0.75, -Math.PI / 2, -Math.PI / 2 + Math.max(0, Math.min(1, k)) * TAU); c.stroke(); x -= 1.8; };

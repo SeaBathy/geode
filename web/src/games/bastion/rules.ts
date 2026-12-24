@@ -10,7 +10,7 @@ export const TIERS = ["Rose", "Sky", "Leaf", "Sun", "Blush", "Twin", "Iron", "Pr
 export const IRON = 6, SHELL = 8, BLIMP = 9, GIANT = 10;
 const INSIDE: [number, number][] = [[-1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [5, 2], [5, 2], [7, 2], [SHELL, 4], [BLIMP, 4]];
 const HP = [1, 1, 1, 1, 1, 1, 1, 1, 10, 200, 700];
-const SPEED = [0.85, 1.15, 1.45, 2.3, 2.55, 1.45, 0.85, 1.8, 1.9, 0.8, 0.5];
+export const SPEED = [0.85, 1.15, 1.45, 2.3, 2.55, 1.45, 0.85, 1.8, 1.9, 0.8, 0.5];
 export const RADIUS = [0.24, 0.25, 0.26, 0.26, 0.27, 0.28, 0.29, 0.3, 0.32, 0.75, 1.05];
 /** Every pop it takes to clear one, which is also the lives it costs if it gets through. */
 export const RBE = HP.map(() => 0);

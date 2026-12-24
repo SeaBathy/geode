@@ -1,8 +1,9 @@
 // Colour Pour. Also the worked example for new games: rules.ts holds pure functions, here are drawing and touch.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
-import { drawGem, ramps } from "../../art";
+import { drawGem, mix, ramps } from "../../art";
 import * as rules from "./rules";
 import type { Tubes } from "./rules";
 
@@ -38,6 +39,8 @@ export function start(api: Api): Handle {
     wake();
   }
 
+  /** A colour seen through round glass: dark at the sides, bright left of the middle. */
+  const liquid = (g: number, x: number) => { const q = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0), m = ramps[g]; q.addColorStop(0, mix(m[0], m[1], 0.45)); q.addColorStop(0.3, mix(m[1], m[2], 0.45)); q.addColorStop(0.55, m[1]); q.addColorStop(1, mix(m[0], m[1], 0.25)); return q; };
   function draw(dt: number) {
     const S = api.look.scheme;
     c.clearRect(0, 0, api.width, api.height);
@@ -45,7 +48,9 @@ export function start(api: Api): Handle {
       lift[i] = (lift[i] ?? 0) + ((i === picked ? 1 : 0) - (lift[i] ?? 0)) * Math.min(1, dt * 18);
       flash[i] = Math.max(0, (flash[i] ?? 0) - dt * 1.6);
       const [x, cy] = at[i], y = cy - lift[i] * w * 0.4, u = w * 0.82, h = u * depth + w * 0.3, top = y - h / 2, r = [w * 0.12, w * 0.12, w * 0.46, w * 0.46];
-      c.save(); c.beginPath(); c.roundRect(x - w / 2, top, w, h, r); c.fillStyle = S.light ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.08)"; c.fill(); c.clip();
+      // Shadow on the bench, then the inside of the glass.
+      c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(x + w * 0.08, cy + h / 2 + w * 0.05, w * 0.52, w * 0.12, 0, 0, 7); c.fill();
+      c.save(); c.beginPath(); c.roundRect(x - w / 2, top, w, h, r); c.fillStyle = S.light ? "rgba(20,50,80,.12)" : "rgba(190,225,255,.11)"; c.fill(); c.clip();
       const units = tube.map((g) => [g, 1] as [number, number]), dark = s.dark?.[i] ?? 0;
       if (flow && flow.b === i) for (let k = 0; k < flow.k; k++) units[units.length - 1 - k][1] = flow.t;
       if (flow && flow.a === i) for (let k = 0; k < flow.k; k++) units.push([flow.c, 1 - flow.t]);
@@ -56,7 +61,10 @@ export function start(api: Api): Handle {
           c.fillStyle = S.light ? "#8B9491" : "#59636B"; c.fillRect(x - w / 2, fy, w, q + 0.7); c.fillStyle = S.light ? "#77807D" : "#4A535A"; c.fillRect(x - w / 2, fy + q - 1.5, w, 2);
           c.fillStyle = "#fff"; c.font = `700 ${u * 0.56}px Figtree`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("?", x, fy + q / 2 + u * 0.03); continue;
         }
-        c.fillStyle = ramps[g][1]; c.fillRect(x - w / 2, fy, w, q + 0.7); c.fillStyle = ramps[g][2]; c.globalAlpha = 0.55; c.fillRect(x - w * 0.36, fy, w * 0.13, q + 0.7); c.globalAlpha = 1;
+        c.fillStyle = liquid(g, x); c.fillRect(x - w / 2, fy, w, q + 0.7);
+        // A curved skin where a colour ends, and a few bubbles caught in it.
+        if (k === units.length - 1 || units[k + 1][0] !== g || k + 1 < dark) { if (q > 2) { c.fillStyle = ramps[g][2]; c.beginPath(); c.ellipse(x, fy + 0.5, w / 2, w * 0.085, 0, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.28)"; c.beginPath(); c.ellipse(x - w * 0.08, fy - w * 0.005, w * 0.3, w * 0.035, 0, 0, 7); c.fill(); } }
+        c.fillStyle = "rgba(255,255,255,.3)"; for (let b = 0; b < 3; b++) { const bx = x + (((i * 7 + k * 5 + b * 11) % 13) / 13 - 0.4) * w * 0.6, by = fy + q * (((i * 3 + k * 7 + b * 5) % 11) / 14 + 0.2); c.beginPath(); c.arc(bx, by, w * (0.018 + (b % 2) * 0.014), 0, 7); c.fill(); }
         if (api.look.colourblind && part > 0.9) drawGem(c, g, x + w * 0.08, fy + q / 2, u * 0.3);
       }
       if (flash[i]) { c.fillStyle = `rgba(255,255,255,${flash[i] * 0.5})`; c.fillRect(x - w, top, w * 2, h); }
@@ -64,11 +72,14 @@ export function start(api: Api): Handle {
       const hot = i === picked || hint?.includes(i);
       c.strokeStyle = hot ? S.accent : full(tube) && !(flow?.b === i) ? ramps[tube[0]][2] : S.light ? "rgba(0,0,0,.4)" : "rgba(255,255,255,.55)"; c.lineWidth = hot ? 4 : 2.5;
       c.beginPath(); c.roundRect(x - w / 2, top, w, h, r); c.stroke();
+      // Light down the glass, and a thick rolled lip.
+      c.fillStyle = "rgba(255,255,255,.34)"; c.beginPath(); c.roundRect(x - w * 0.39, top + w * 0.2, w * 0.1, h - w * 0.75, w * 0.05); c.fill(); c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.roundRect(x + w * 0.31, top + w * 0.2, w * 0.05, h * 0.55, w * 0.03); c.fill();
+      c.fillStyle = S.light ? "#B9CBD8" : "#A9C4D8"; c.beginPath(); c.roundRect(x - w * 0.58, top - w * 0.09, w * 1.16, w * 0.17, w * 0.085); c.fill(); c.fillStyle = "rgba(255,255,255,.75)"; c.beginPath(); c.roundRect(x - w * 0.5, top - w * 0.065, w * 0.72, w * 0.05, w * 0.025); c.fill();
     });
   }
   const moving = () => !!flow || s.tubes.some((_, i) => Math.abs((lift[i] ?? 0) - (i === picked ? 1 : 0)) > 0.01 || (flash[i] ?? 0) > 0);
   let last = 0;
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     if (flow && (flow.t += dt / (api.look.calm ? 0.1 : 0.14 + flow.k * 0.05)) >= 1) { const { b } = flow; flow = null; landed(b); }

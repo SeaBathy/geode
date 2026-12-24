@@ -1,4 +1,5 @@
 // Picture Cross: drawing and touch. Clues and solver are in rules.ts, the drawings in pictures.ts.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { pictures } from "./pictures";
@@ -131,7 +132,7 @@ export function start(api: Api): Handle {
     }
   }
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0; let busy = false;
     for (let q = 0; q < size; q++) {

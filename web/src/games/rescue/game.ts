@@ -1,4 +1,5 @@
 // Word Rescue: guess the hidden word a letter at a time before the crystal cracks apart.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -45,8 +46,8 @@ export async function start(api: Api): Promise<Handle> {
       c.fillStyle = used && !good ? mix(S.soft, S.bottom, 0.5) : S.text; c.font = `700 ${Math.min(20, kw * 0.5)}px Figtree`; c.fillText(L, x - kw * 0.03, y2 + kh / 2);
     }));
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 5); draw(); if ((shake > 0 || popT < 1) && !frame) frame = requestAnimationFrame(tick); }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 5); draw(); if ((shake > 0 || popT < 1) && !frame) frame = requestAnimationFrame(tick); }
   function guess(ch: string) {
     if (over || tried.includes(ch)) return;
     tried += ch; api.save({ tried, extra });

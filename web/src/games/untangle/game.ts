@@ -1,4 +1,5 @@
 // Untangle: drag the gems around until no two strings cross.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem } from "../../art";
 import * as r from "./rules";
@@ -34,9 +35,9 @@ export function start(api: Api): Handle {
       drawGem(c, gem(i), x, y, R * lift * k);
     }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; glow = Math.max(0, glow - dt * 2);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; glow = Math.max(0, glow - dt * 2);
     if (wave >= 0) { wave += dt * 2.5; if (wave > 2.6) wave = -1; }
     draw(); // The rainbow after a win runs for two seconds, not forever behind the results.
     if (((over && t - overAt < 2) || hint >= 0 || glow > 0 || wave >= 0) && !frame) frame = requestAnimationFrame(tick);

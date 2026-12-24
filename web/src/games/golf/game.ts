@@ -53,6 +53,7 @@ export function start(api: Api): Handle {
   function stopped() { slowed = false; if (s.strokes < s.limit) { save(); show(); return; } lose(); }
 
   const st = stage(api, {
+    reach: false,
     width: VIEW_W, height: VIEW_H,
     step(dt) {
       clock += dt; hop = min(1, hop + dt * 3.5); if (sink >= 0) sink += dt;

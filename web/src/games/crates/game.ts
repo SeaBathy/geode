@@ -1,4 +1,6 @@
 // Crate Cave: swipe or tap to walk; walk into a crate to push it. Put every crate on a glowing spot.
+import { frameNow } from "../../arcade/clock";
+import { tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
 import * as r from "./rules";
@@ -19,7 +21,7 @@ export function start(api: Api): Handle {
   function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 8) / L.w, (api.height - 8) / L.h, 76); ox = (api.width - u * L.w) / 2; oy = (api.height - u * L.h) / 2; wake(); }
   function draw() {
     const S = api.look.scheme;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * L.w, u * L.h, api.look.scheme.line, 3);
     for (let i = 0; i < n; i++) {
       const x = ox + (i % L.w) * u, y = oy + Math.floor(i / L.w) * u;
       if (L.wall[i]) { c.fillStyle = S.light ? "#6F6577" : "#2E2638"; c.fillRect(x, y, u + 0.5, u + 0.5); c.fillStyle = S.light ? "#857A8E" : "#3B3247"; c.fillRect(x + 2, y + 2, u - 4, u * 0.35); continue; }
@@ -37,9 +39,9 @@ export function start(api: Api): Handle {
     c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(px, py + u * 0.3, u * 0.28, u * 0.1, 0, 0, 7); c.fill();
     drawGem(c, 0, px, py, u * 0.32);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt;
     // Glide toward the real positions, and walk queued steps.
     const tx = me % L.w, ty = Math.floor(me / L.w), sp = dt * 14; let moving = false;
     const glide = (p: { x: number; y: number }, gx: number, gy: number) => { const dx = gx - p.x, dy = gy - p.y; if (Math.abs(dx) + Math.abs(dy) > 0.01) { moving = true; p.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); p.y += Math.sign(dy) * Math.min(Math.abs(dy), sp); } else { p.x = gx; p.y = gy; } };

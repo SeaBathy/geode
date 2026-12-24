@@ -1,5 +1,7 @@
 // Crystal Bowl: swipe up from the ball to roll it. Where you start sets the line, a longer swipe rolls faster, and a curved swipe hooks.
+import { evenly, frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
+import { type C, Prints, linear, words } from "../../arcade/paint";
 import { drawGem, ramps } from "../../art";
 import { sfx } from "../../arcade/sfx";
 import * as r from "./rules";
@@ -22,15 +24,13 @@ export function start(api: Api): Handle {
     return [W / 2 + x * k, top + (bottom - top) * Math.pow(d, 1.25), k];
   }
   const toLaneX = (sx: number, sy = bottom - 20) => (sc ? sc.laneX(sx, sy) : (sx - W / 2) / near);
+  const prints = new Prints();
+  /** The score screen: ten lit boxes in a steel frame, and the total under them. */
   function board() {
-    const S = api.look.scheme, t = r.totals(s), cell = Math.min(34, (W - 16) / 10.4), x0 = W / 2 - cell * 5;
-    c.textAlign = "center"; c.textBaseline = "middle";
-    for (let k = 0; k < 10; k++) {
-      const x = x0 + k * cell, f = s.frames[k] ?? [];
-      c.fillStyle = k === s.frames.length - 1 && !over ? "rgba(255,215,121,.25)" : S.panel; c.fillRect(x + 1, 6, cell - 2, 40);
-      c.font = "600 10px Figtree"; c.fillStyle = S.soft; c.fillText(f.map((n, i) => r.mark(n, f, i)).join(" "), x + cell / 2, 16);
-      c.font = "700 12px Figtree"; c.fillStyle = S.text; c.fillText(t[k] !== null && t[k] !== undefined ? `${t[k]}` : "", x + cell / 2, 34);
-    }
+    const t = r.totals(s), cell = Math.min(H < 340 ? 30 : 46, (W - 20) / 10), x0 = W / 2 - cell * 5, now = s.frames.length - 1; prints.at(dpr);
+    prints.put(c, `frame${cell.toFixed(1)}`, W / 2, 39, cell * 10 + 22, 90, (g: C) => { const w = cell * 10 + 12; g.fillStyle = "rgba(6,0,28,.6)"; g.beginPath(); g.roundRect(-w / 2, -30, w, 66, 10); g.fill(); g.fillStyle = linear(g, 0, -34, 0, 30, [0, "#F4EAFF"], [0.4, "#9A7CE0"], [1, "#46308C"]); g.beginPath(); g.roundRect(-w / 2, -34, w, 64, 10); g.fill(); g.fillStyle = "#0E0430"; g.beginPath(); g.roundRect(-w / 2 + 4, -30, w - 8, 56, 7); g.fill(); g.textAlign = "center"; g.textBaseline = "middle"; for (let k = 0; k < 10; k++) { const x = (k - 5) * cell; g.fillStyle = linear(g, 0, -28, 0, 24, [0, "#3A2090"], [1, "#22105E"]); g.beginPath(); g.roundRect(x + 1.5, -27, cell - 3, 50, 5); g.fill(); g.fillStyle = "rgba(125,243,255,.2)"; g.fillRect(x + 4, 0, cell - 8, 1.2); } });
+    c.textAlign = "center"; c.textBaseline = "middle"; const z = Math.min(14, cell * 0.42);
+    for (let k = 0; k < 10; k++) { const x = x0 + (k + 0.5) * cell, f = s.frames[k] ?? [], on = k === now && !over; if (on) prints.put(c, "now", x, 37, cell + 4, 58, (g: C) => { g.fillStyle = "rgba(255,205,70,.28)"; g.strokeStyle = "#FFD23F"; g.lineWidth = 2.2; g.beginPath(); g.roundRect(-cell / 2 + 1.5, -25, cell - 3, 50, 5); g.fill(); g.stroke(); }); c.font = `700 ${z}px Figtree`; c.fillStyle = "#7DF3FF"; c.fillText(f.map((n, i) => r.mark(n, f, i)).join(" "), x, 25, cell - 5); c.fillStyle = "#fff"; c.font = `700 ${z + 1}px Figtree`; c.fillText(t[k] !== null && t[k] !== undefined ? `${t[k]}` : "", x, 50, cell - 4); }
   }
   function pin(x: number, y: number, k: number, down: boolean) {
     if (down) return;
@@ -56,7 +56,6 @@ export function start(api: Api): Handle {
     return laneCanvas;
   }
   function draw() {
-    const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     if (sc) {
       const pins3 = roll ? roll.pins : r.SPOTS.map(([x, y], i) => ({ x, y, vx: 0, vy: 0, down: !s.standing[i], gone: !s.standing[i] })), b3 = roll ? roll.ball : { x: ballX, y: r.LANE - 0.15, gone: false };
@@ -73,16 +72,16 @@ export function start(api: Api): Handle {
     }
     if (swipe.length > 1) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.beginPath(); swipe.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
     board();
-    if (flashT > 0) { c.globalAlpha = Math.min(1, flashT * 2); c.font = "800 34px Figtree"; c.fillStyle = flashText === "Strike!" ? "#FFD779" : "#fff"; c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 5; c.strokeText(flashText, W / 2, H * 0.3); c.fillText(flashText, W / 2, H * 0.3); c.globalAlpha = 1; }
-    c.font = "700 20px Figtree"; c.fillStyle = S.text; c.fillText(`${r.total(s)}`, W / 2, 62);
-    if (ready && !roll && !over) { c.font = "600 13px Figtree"; c.fillStyle = S.soft; c.fillText("Swipe up from the ball. Curve the swipe to hook it.", W / 2, H - 16); }
+    if (flashT > 0) { c.globalAlpha = Math.min(1, flashT * 2); c.font = "800 44px Figtree"; c.fillStyle = flashText === "Strike!" ? "#FFD779" : "#fff"; c.lineJoin = "round"; c.strokeStyle = "rgba(20,0,60,.9)"; c.lineWidth = 9; c.strokeText(flashText, W / 2, H * 0.3); c.fillText(flashText, W / 2, H * 0.3); c.globalAlpha = 1; }
+    const cell = Math.min(H < 340 ? 30 : 46, (W - 20) / 10), tx = W / 2 + cell * 5 - 28; prints.put(c, "total", tx, 85, 68, 34, (g: C) => { g.fillStyle = "#9A7CE0"; g.beginPath(); g.roundRect(-31, -16, 62, 32, 9); g.fill(); g.fillStyle = "#0E0430"; g.beginPath(); g.roundRect(-28, -13, 56, 26, 7); g.fill(); }); c.font = "700 19px Figtree"; c.fillStyle = "#FFE27A"; c.fillText(`${r.total(s)}`, tx, 86, 50);
+    if (ready && !roll && !over) { c.font = "700 14px Figtree"; words(c, "Swipe up from the ball.", W / 2, H - 38, "#fff", "rgba(12,0,44,.9)", 5); words(c, "Curve the swipe to hook it.", W / 2, H - 18, "#fff", "rgba(12,0,44,.9)", 5); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flashT = Math.max(0, flashT - dt); frameDt = dt;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; flashT = Math.max(0, flashT - dt); frameDt = dt;
     if (roll && !api.paused) {
-      acc += dt; let moving = true; const hitsBefore = roll.pins.filter((p) => p.down).length;
-      while (acc >= 1 / 120 && moving) { moving = r.step(roll, 1 / 120); acc -= 1 / 120; }
+      acc += evenly(dt, 1 / 120); let moving = true; const hitsBefore = roll.pins.filter((p) => p.down).length;
+      while (acc > 1 / 120 - 1e-6 && moving) { moving = r.step(roll, 1 / 120); acc -= 1 / 120; }
       const hits = roll.pins.filter((p) => p.down).length - hitsBefore;
       if (hits > 0) { sfx.crate(hits > 2); if (hits > 3) api.tone("thud", 1.2, 0.5); api.buzz(4 * hits); }
       if (!roll.ball.gone) { const [x, y] = proj(roll.ball.x, roll.ball.y); trail.push([x, y]); if (trail.length > 40) trail.shift(); }

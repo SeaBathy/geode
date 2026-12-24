@@ -1,4 +1,6 @@
 // Minefield: board, touch and celebrations. The thinking is in rules.ts.
+import { material } from "../../arcade/worlds";
+import { slab, tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import { flag, mineArt } from "./draw";
@@ -51,11 +53,19 @@ export function start(api: Api): Handle {
   const middle = (i: number): [number, number] => [ox + (i % w + 0.5) * q, oy + (Math.floor(i / w) + 0.5) * q];
   const ink = (n: number) => { const g = [0, 0, 1, 2, 3, 4, 6, 5, 7][n]; return api.look.scheme.light ? mix(ramps[g][0], ramps[g][1], 0.35) : mix(ramps[g][2], ramps[g][3], 0.15); };
 
+  /** One steel lid (or the socket under it), drawn once at the size in use, with a rivet in each corner. */
+  const PAD = 6, lids = new Map<string, HTMLCanvasElement>();
+  function lidOf(col: string, up = 1) {
+    const d = Math.min(3, devicePixelRatio || 1), key = `${q} ${col} ${up} ${material()}`; let e = lids.get(key); if (e) return e; if (lids.size > 12) lids.clear();
+    e = document.createElement("canvas"); e.width = e.height = Math.ceil((q + PAD * 2) * d); const g = e.getContext("2d")!; g.scale(d, d); slab(g, PAD + 1, PAD + 1, q - 2, q - 2 - (up ? 2 : 0), Math.min(8, q * 0.18), col, up);
+    if (up && q > 22) for (const a of [0.19, 0.81]) for (const b of [0.19, 0.77]) { const x = PAD + q * a, y = PAD + q * b, z = Math.max(1, q * 0.045); g.fillStyle = "rgba(0,0,0,.38)"; g.beginPath(); g.arc(x, y + z * 0.4, z, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(x, y, z * 0.75, 0, 7); g.fill(); }
+    lids.set(key, e); return e;
+  }
   function draw(now: number) {
     const S = api.look.scheme, calm = api.look.calm, W = api.width, H = api.height;
-    const lid = S.light ? "#93A99F" : mix(S.soft, S.panel, 0.45), shine = mix(lid, "#ffffff", S.light ? 0.4 : 0.25), edge = mix(lid, S.shade, 0.45), floor = S.light ? "#F1F3ED" : mix(S.bottom, S.panel, 0.45), line = mix(floor, S.text, 0.1);
+    const lid = S.light ? "#93A99F" : mix(S.soft, S.panel, 0.45),  floor = S.light ? "#F1F3ED" : mix(S.bottom, S.panel, 0.45);
     c.clearRect(0, 0, W, H);
-    c.fillStyle = floor; c.beginPath(); c.roundRect(ox - 3, oy - 3, q * w + 6, q * h + 6, 8); c.fill();
+    tray(c, ox, oy, q * w, q * h, floor, 7); const plate = lidOf(lid), hole = lidOf(floor, 0);
     c.textAlign = "center"; c.textBaseline = "middle";
     const pressing = touch && !touch.pan && !touch.held && touch.cell >= 0 ? touch.cell : -1, pressed = new Set(pressing < 0 ? [] : open[pressing] ? near[pressing].filter((j) => !open[j] && !flags[j]) : [pressing]);
     for (let i = 0; i < size; i++) {
@@ -63,8 +73,8 @@ export function start(api: Api): Handle {
       if (x < -q || y < -q || x > W + q || y > H + q) continue;
       const age = open[i] ? (calm ? 1 : Math.min(1, Math.max(0, (now - (openAt.get(i) ?? -1e9)) / 190))) : 0;
       if (open[i]) {
-        c.strokeStyle = line; c.lineWidth = 1; c.strokeRect(l + 0.5, t + 0.5, q - 1, q - 1);
-        if (i === s.boom) { c.fillStyle = ramps[2][1]; c.fillRect(l + 1, t + 1, q - 2, q - 2); mineArt(c, x, y, q * 0.34); }
+        c.drawImage(hole, l - PAD, t - PAD, q + PAD * 2, q + PAD * 2);
+        if (i === s.boom) { c.fillStyle = ramps[2][1]; c.beginPath(); c.roundRect(l + 2, t + 2, q - 4, q - 4, 5); c.fill(); mineArt(c, x, y, q * 0.34); }
         else if (count[i] && age > 0) {
           const met = near[i].filter((j) => flags[j]).length === count[i] || near[i].every((j) => open[j] || flags[j]);
           c.globalAlpha = age * (met ? 0.62 : 1); c.fillStyle = ink(count[i]); c.font = `700 ${Math.max(20, q * 0.6)}px Figtree, sans-serif`; c.fillText(`${count[i]}`, x, y + q * 0.04); c.globalAlpha = 1;
@@ -74,9 +84,7 @@ export function start(api: Api): Handle {
         // The lid: whole when closed, shrinking away as the wave reaches it.
         const k = open[i] ? 1 - age * age : 1, e = (q - 2) * k, down = pressed.has(i), r = Math.min(6, q * 0.14);
         c.globalAlpha = open[i] ? 1 - age : 1;
-        c.fillStyle = edge; c.beginPath(); c.roundRect(x - e / 2, y - e / 2, e, e, r); c.fill();
-        c.fillStyle = down ? edge : shine; c.beginPath(); c.roundRect(x - e / 2, y - e / 2, e, e - 3 * k, r); c.fill();
-        c.fillStyle = down ? mix(lid, S.shade, 0.25) : lid; c.beginPath(); c.roundRect(x - e / 2, y - e / 2 + 2 * k, e, e - 5 * k, r); c.fill();
+        const z = (down ? 0.93 : 1) * k * (q + PAD * 2); c.drawImage(plate, x - z / 2, y - z / 2 + (down ? 1.5 : 0), z, z); if (down) { c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.roundRect(x - e / 2, y - e / 2, e, e, r); c.fill(); }
         c.globalAlpha = 1;
         if (gleam) { const g = (now - gleam - (calm ? 0 : (i % w + Math.floor(i / w)) * 38)) / 260; if (g > 0) drawGem(c, i * 7 % 8, x, y, q * 0.36 * Math.min(1, g)); else if (flags[i]) flag(c, x, y, q * 0.32, 1); }
         else if (flags[i]) { const a = calm ? 1 : Math.min(1, (now - (flagAt.get(i) ?? -1e9)) / 180), z = a - 1; flag(c, x, y, q * 0.32, 1 + 2.6 * z * z * z + 1.6 * z * z); }

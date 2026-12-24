@@ -1,5 +1,6 @@
 // Runs a real-time match over a Net: the host steps the game and shares what everyone should see; other phones send
 // their controls and draw what arrives, a little behind and smoothed between updates.
+import { frameNow } from "../arcade/clock";
 import type { Net } from "./session";
 
 export interface NetGame<S, V> {
@@ -37,24 +38,31 @@ export function run<S, V>(net: Net, g: NetGame<S, V>, on: { event(e: any): void;
     const s = g.begin(net.seats.length, net.seed), inputs: any[] = net.seats.map(() => null);
     net.onInput((seat, d) => { inputs[seat] = d; });
     net.onLeave((seat) => { inputs[seat] = null; });
-    let last = performance.now(), acc = 0, shared = 0, finished = false;
-    // The game runs on a timer, not on screen frames, so it keeps going while the host's screen is busy.
-    const timer = window.setInterval(() => {
-      if (stopped) return;
-      const now = performance.now(); let dt = Math.min(0.25, (now - last) / 1000); last = now;
+    let last = performance.now(), acc = 0, shared = 0, finished = false, busy = false, before = g.view(s), after = before;
+    /** Plays the match up to this moment. */
+    const advance = (now: number) => {
+      if (stopped || busy || now <= last) return; busy = true;
+      try { play(now); } finally { busy = false; }
+    };
+    const play = (now: number) => {
+      let dt = Math.min(0.25, (now - last) / 1000); last = now;
       if (paused() && net.solo) dt = 0;
       acc += dt; const ev: any[] = [];
       while (acc >= STEP) {
-        acc -= STEP;
+        acc -= STEP; if (acc < STEP) before = after;
         net.seats.forEach((seat, i) => { if (seat.bot) inputs[i] = g.bot(s, i, STEP); });
-        g.step(s, STEP, inputs, ev);
+        g.step(s, STEP, inputs, ev); if (acc < STEP * 2) after = g.view(s);
       }
       for (const e of ev) { on.event(e); net.event(e); }
       if (now - shared >= SHARE_MS) { shared = now; net.share(g.view(s)); }
       const w = g.winner(s);
       if (w !== -1 && !finished) { finished = true; const v = g.view(s); net.share(v); net.event({ over: w }); window.setTimeout(() => on.done(w, v), 50); }
-    }, 1000 / 60);
-    const r = { view: () => g.view(s), control: (d: any) => { inputs[net.me] = d; }, stop() { stopped = true; clearInterval(timer); net.close(); } };
+    };
+    // The game runs on a timer as well as on screen frames, so it keeps going while the host's screen is busy.
+    const timer = window.setInterval(() => advance(performance.now()), 1000 / 60);
+    /** The host's own screen: the match a moment ago, partway between two steps, so it moves evenly on any screen. */
+    const view = () => { const now = frameNow(); advance(now); return blend(before, after, Math.max(-1, Math.min(1, (acc + (now - last) / 1000) / STEP))) as V; };
+    const r = { view, control: (d: any) => { inputs[net.me] = d; }, stop() { stopped = true; clearInterval(timer); net.close(); } };
     (globalThis as any).geodeMatch = { host: true, solo: net.solo, me: net.me, seats: net.seats.length, view: r.view };
     return r;
   }
@@ -69,7 +77,7 @@ export function run<S, V>(net: Net, g: NetGame<S, V>, on: { event(e: any): void;
   const r = {
     view() {
       if (!got.length) return null; if (got.length === 1) return got[0].v;
-      const at = performance.now() - BEHIND_MS, [a, b] = got.length >= 3 && at < got[1].t ? [got[0], got[1]] : [got.at(-2)!, got.at(-1)!];
+      const at = frameNow() - BEHIND_MS, [a, b] = got.length >= 3 && at < got[1].t ? [got[0], got[1]] : [got.at(-2)!, got.at(-1)!];
       const f = Math.max(0, Math.min(1, (at - a.t) / Math.max(1, b.t - a.t)));
       return blend(a.v, b.v, f);
     },

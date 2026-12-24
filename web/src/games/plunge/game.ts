@@ -149,6 +149,7 @@ export function start(api: Api): Handle {
     }
   }
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) { if (s.over) { end += dt; return; } if (ready) return; if (keyTurn) r.rotate(s, keyTurn * dt * 4.2); out.length = 0; r.step(s, dt, out); for (const o of out) tell(o); out.length = 0; if ((kept += dt) > 4) { kept = 0; api.save(structuredClone(s)); } },
     draw(c, m, dt) {

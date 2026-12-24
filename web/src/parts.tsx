@@ -2,8 +2,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { drawCluster, drawGem, mix, schemeOf } from "./art";
-import { backs, worn } from "./arcade/goods";
+import { backs, scenes, worn } from "./arcade/goods";
 import type { ToolIcon } from "./arcade/types";
+import { schemeOfWorld, worldNow, worlds } from "./arcade/worlds";
 import * as m from "./model";
 
 export const icons = {
@@ -24,9 +25,17 @@ export function Drawn({ w, h, draw, deps }: { w: number; h: number; draw: (c: Ca
   useLayoutEffect(() => { const e = ref.current!, d = dpr(); e.width = w * d; e.height = h * d; const c = e.getContext("2d")!; c.scale(d, d); draw(c); }, [w, h, ...deps]);
   return <canvas ref={ref} style={{ width: `${w}px`, height: `${h}px` }} aria-hidden="true" />;
 }
+export const Cover = ({ id, size }: { id: string; size?: number }) => <img class="cover3d" src={`./covers/${id}.webp`} width={size} height={size} alt="" loading="lazy" decoding="async" draggable={false} />;
 export const Gem = ({ g, size }: { g: number; size: number }) => <Drawn w={size} h={size} deps={[g]} draw={(c) => drawGem(c, g, size / 2, size / 2, size * 0.46)} />;
 export const night = matchMedia("(prefers-color-scheme: dark)");
-export const scheme = () => backs[worn("back")] ?? schemeOf(m.profile.value.settings.backdrop, night.matches);
+/** The first choice in Settings is the crystal cave itself. */
+const plainest = () => m.profile.value.settings.backdrop === "PINE";
+/** The page's own colours: a background from the store, else the one from Settings; the first of those is the crystal cave. */
+export const scheme = () => backs[worn("back")] ?? (plainest() ? worlds.cave : schemeOf(m.profile.value.settings.backdrop, night.matches));
+/** The picture behind the pages, if the background has one. */
+export const scene = () => (worn("back") ? scenes[worn("back")] : plainest() ? "cave" : "");
+/** The colours a game is shown in: its world's, or the page's own if the player turned scenery off. */
+export const schemeFor = (g: Parameters<typeof worldNow>[0]) => { const w = worldNow(g); return w ? schemeOfWorld(w) : scheme(); };
 export function Cluster({ g, stage, w, h }: { g: number; stage: number; w: number; h: number }) { const s = scheme(); return <Drawn w={w} h={h} deps={[g, stage, s]} draw={(c) => drawCluster(c, g, stage, w, h, mix(s.line, s.soft, 0.25), s.line)} />; }
 
 /** Pictures for the buttons games put in the bottom bar. */
@@ -44,9 +53,9 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 export const Page = ({ name, action, children }: { name: string; action?: ComponentChildren; children: ComponentChildren }) => <main class="page"><header><IconButton i="back" label="Back" act={m.back} /><h1>{name}</h1>{action && <><span class="grow" />{action}</>}</header>{children}</main>;
 export const Main = ({ text, detail, act }: { text: string; detail?: string; act: () => void }) => <button class="main" onClick={act}>{text}{detail && <small>{detail}</small>}</button>;
 
-export function Sheet({ label, children }: { label: string; children: ComponentChildren }) {
+export function Sheet({ label, kind = "", children }: { label: string; kind?: string; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.querySelector<HTMLElement>(".main")?.focus({ preventScroll: true }), []);
-  return <div class="cover"><div class="sheet" role="dialog" aria-modal="true" aria-label={label} ref={ref}>{children}</div></div>;
+  return <div class="cover"><div class={`sheet ${kind}`} role="dialog" aria-modal="true" aria-label={label} ref={ref}>{children}</div></div>;
 }
 

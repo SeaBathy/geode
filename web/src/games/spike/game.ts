@@ -49,7 +49,7 @@ export function start(api: Api): Handle {
   function fit() { side = api.width > api.height * 1.5; [H, Y, HAND] = side ? [15.2, 5.75, 13.4] : [19.4, 8.8, 16.3]; world.height = H; }
   // What stands still has a sheet of its own behind the moving picture, so that it need not be copied on every frame.
   const still = document.createElement("canvas"); let laid = ""; still.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; api.host.append(still);
-  fit(); const st = stage(api, world); st.canvas.style.position = "relative";
+  fit(); const st = stage(api, Object.assign(world, { reach: false })); st.canvas.style.position = "relative";
   const spot = (a: number, m = R): [number, number] => [X + Math.cos(a) * m, Y + Math.sin(a) * m], either = () => (Math.random() < 0.5 ? -1 : 1);
 
   // ---- what happens ---------------------------------------------------------------------------

@@ -1,4 +1,6 @@
 // Skyline: tap a square, then a height. Every row and column holds each height once, and the edge numbers count the towers seen.
+import { frameNow } from "../../arcade/clock";
+import { slab } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -37,25 +39,28 @@ export function start(api: Api): Handle {
     }
     for (let i = 0; i < n; i++) {
       const [x, y] = cellXY(i), v = g[i], given = P.given[i] > 0, bad = clash(i);
-      c.fillStyle = i === sel && !over ? mix(S.panel, "#FFD779", 0.3) : S.panel; c.beginPath(); c.roundRect(x + 2, y + 2, u - 4, u - 4, u * 0.1); c.fill();
+      slab(c, x + 2, y + 2, u - 4, u - 4, u * 0.1, i === sel && !over ? mix(S.panel, "#FFD779", 0.3) : S.panel);
       if (i === hint) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.stroke(); }
       if (!v) continue;
       // A little tower, taller for higher numbers.
       const k = 1 + Math.sin(Math.min(1, pop[i]) * Math.PI) * 0.12, th = (u - 10) * (0.25 + 0.75 * (v / N)) * k, tw = u * 0.5, q = ramps[[2, 5, 1, 4, 0, 3][v - 1] ?? 0];
-      c.fillStyle = bad ? "#E0445A" : q[1]; c.beginPath(); c.roundRect(x + (u - tw) / 2, y + u - 5 - th, tw, th, [u * 0.08, u * 0.08, 2, 2]); c.fill();
-      c.fillStyle = "rgba(255,255,255,.22)"; c.fillRect(x + (u - tw) / 2 + 2, y + u - 5 - th + 2, tw * 0.3, th - 4);
-      c.font = `800 ${u * 0.36}px Figtree`; c.fillStyle = "#fff"; c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 3; c.strokeText(`${v}`, x + u / 2, y + u * 0.42); c.fillText(`${v}`, x + u / 2, y + u * 0.42);
+      { const wall = bad ? "#E0445A" : q[1], bx = x + (u - tw) / 2 - u * 0.04, by = y + u - 5 - th, side = u * 0.13, lean = u * 0.09; c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(x + u * 0.54, y + u - 5, tw * 0.66, u * 0.06, 0, 0, 7); c.fill();
+        c.fillStyle = mix(wall, "#000000", 0.38); c.beginPath(); c.moveTo(bx + tw, by); c.lineTo(bx + tw + side, by - lean); c.lineTo(bx + tw + side, y + u - 5 - lean); c.lineTo(bx + tw, y + u - 5); c.fill();
+        c.fillStyle = mix(wall, "#ffffff", 0.45); c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + side, by - lean); c.lineTo(bx + tw + side, by - lean); c.lineTo(bx + tw, by); c.fill();
+        const f = c.createLinearGradient(bx, 0, bx + tw, 0); f.addColorStop(0, mix(wall, "#ffffff", 0.2)); f.addColorStop(1, wall); c.fillStyle = f; c.fillRect(bx, by, tw, th);
+        const ww = tw * 0.2, rows = Math.max(1, Math.floor((th - u * 0.06) / (u * 0.16))); for (let j = 0; j < rows; j++) for (let k2 = 0; k2 < 3; k2++) { c.fillStyle = (i * 7 + j * 3 + k2 * 5) % 4 ? "#FFE9A0" : "rgba(0,0,0,.3)"; c.fillRect(bx + tw * 0.1 + k2 * tw * 0.3, by + u * 0.06 + j * u * 0.16, ww, u * 0.08); } }
+      c.font = `800 ${u * 0.36}px Figtree`; c.fillStyle = "#fff"; c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 4; c.strokeText(`${v}`, x + u / 2, y + u * 0.74); c.fillText(`${v}`, x + u / 2, y + u * 0.74);
       if (given) { c.fillStyle = S.soft; c.beginPath(); c.arc(x + u * 0.16, y + u * 0.16, u * 0.04, 0, 7); c.fill(); }
     }
     // The height buttons and a clear button.
     for (let v = 0; v <= N; v++) {
-      const [x, y] = padXY(v); c.fillStyle = S.panel; c.beginPath(); c.roundRect(x - padU * 0.46, y, padU * 0.92, padU, 8); c.fill();
+      const [x, y] = padXY(v); slab(c, x - padU * 0.46, y, padU * 0.92, padU, 8, S.panel, 1);
       c.font = `700 ${padU * 0.42}px Figtree`; c.fillStyle = S.text; c.fillText(v ? `${v}` : "✕", x, y + padU / 2 + 1);
     }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; let more = false;
     for (let i = 0; i < n; i++) if (pop[i] < 1) { pop[i] = Math.min(1, pop[i] + dt * 5); more = true; }
     if (wave >= 0) { wave += dt * 9; for (let i = 0; i < n; i++) if (Math.abs((i % N) + Math.floor(i / N) - wave) < 0.5 && pop[i] >= 1) pop[i] = 0.01; if (wave > N * 2 + 2) wave = -1; more = true; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);

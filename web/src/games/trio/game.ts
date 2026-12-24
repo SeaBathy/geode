@@ -1,4 +1,5 @@
 // Tile Trio: touch, movement and drawing. The rules answer at once; tiles here fly to wherever the rules have put them.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -116,7 +117,7 @@ export function start(api: Api): Handle {
   const busy = () => sets.length > 0 || view.some((v) => v.go);
   const stuck = () => !over && r.lost(s);
   const asking = () => stuck() && api.chances > 0 && !busy();
-  function wake() { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { last = frameNow(); frame = requestAnimationFrame(step); } }
   const dark = (i: number) => (open.has(i) || s.tray.includes(i) || line.includes(i) ? 0 : 1);
   const moving = () => busy() || flash > 0 || (finale >= 0 && finale < 1) || card !== (asking() ? 1 : 0) || (hint.length > 0 && !api.look.calm) || view.some((v, i) => v.no > 0 || v.hop > 0 || Math.abs(v.shade - dark(i)) > 0.01);
 

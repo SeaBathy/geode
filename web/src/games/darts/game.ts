@@ -1,4 +1,5 @@
 // Darts: touch to aim (the aim sits above your finger), let go to throw. Reach the target score with nine darts.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ramps } from "../../art";
 import { sfx } from "../../arcade/sfx";
@@ -54,9 +55,9 @@ export function start(api: Api): Handle {
     for (let i = 0; i < limit(); i++) { c.fillStyle = i < s.darts.length ? S.panel : ramps[4][1]; c.beginPath(); c.roundRect(W / 2 - (limit() * 12) / 2 + i * 12, cy + R * 1.18 + 16, 7, 18, 3); c.fill(); }
     if (ready && !over && !aim) { c.font = "600 14px Figtree"; c.fillStyle = S.soft; c.fillText("Touch and hold to aim, let go to throw", W / 2, Math.min(H - 14, cy + R * 1.18 + 52)); c.fillText("The aim steadies for a moment, then tires", W / 2, Math.min(H - 14, cy + R * 1.18 + 72)); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; t += dt; ring = Math.max(0, ring - dt * 2);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; t += dt; ring = Math.max(0, ring - dt * 2);
     if (flying) { flying.k = Math.min(1, flying.k + dt * 4); if (flying.k >= 1) landed(); }
     draw(); if ((aim || flying || ring > 0) && !frame) frame = requestAnimationFrame(tick);
   }

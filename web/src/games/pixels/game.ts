@@ -1,4 +1,5 @@
 // Pixel Pop: touch, movement and drawing. The rules advance in ticks; shots, pops and rolling are drawn in between.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -151,7 +152,7 @@ export function start(api: Api): Handle {
   const asking = () => !over && !busy() && api.chances > 0 && stuck;
   let stuck = false;
   const moving = () => busy() || rays.length + pops.length + bits.length + glide.size + kick.size + no.size > 0 || born < 1 || rebuild >= 0 || shake > 0 || drop.some((x) => x > 0.005) || card !== (asking() ? 1 : 0) || (hint >= 0 && !api.look.calm);
-  function wake() { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { last = frameNow(); frame = requestAnimationFrame(step); } }
   const fade = (m: Map<number, number>, v: number) => m.forEach((x, k) => (x - v > 0 ? m.set(k, x - v) : m.delete(k)));
 
   function step(now: number) {

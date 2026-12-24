@@ -51,7 +51,7 @@ export function start(api: Api): Handle {
     draw, sleep: () => (over || ready || s.wave === 0) && timer === 0 && !splints.length && !rings.length && !arcs.length && !notes.length && titleT <= 0 && pickT > 0.4 && shownCoins === s.coins && coinPop <= 0 && (api.look.calm || s.wave > 0),
     paused() { if (!over) { if (s.wave > 0) ready = true; save(); } },
   };
-  const st = stage(api, o);
+  const st = stage(api, Object.assign(o, { reach: false }));
 
   // ---- pictures drawn once -----------------------------------------------------------------------------
 

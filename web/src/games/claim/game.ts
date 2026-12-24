@@ -58,7 +58,7 @@ export function start(api: Api): Handle {
     paused() { thumb = null; if (!over) { ready = true; if (s.t) keep(); } },
   };
   function fit() { side = api.width > api.height * 1.05; if (side ? s.h > s.w * 1.15 : s.w > s.h * 1.15) { r.tilt(s); wave = ash = null; chips = []; rings = []; path = []; } [ox, oy] = side ? [20.5, 0.5] : [0.5, 7.4]; world.width = s.w + (side ? 21 : 1); world.height = s.h + (side ? 1 : 8); }
-  fit(); const st = stage(api, world); shown = r.share(s);
+  fit(); const st = stage(api, Object.assign(world, { reach: false })); shown = r.share(s);
   st.canvas.style.position = "relative";
   /** Shakes the board and everything on it together. */
   const shake = (p: number) => { if (!api.look.calm) { const d = p * p * 10; api.host.animate([0, 1, -0.8, 0.6, -0.4, 0.2, 0].map((k, i) => ({ transform: `translate(${k * d}px, ${(i % 2 ? -0.7 : 0.5) * k * d}px)` })), 320); } };

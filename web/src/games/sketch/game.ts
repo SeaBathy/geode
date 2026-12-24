@@ -1,4 +1,5 @@
 // Sketch Guess: take turns drawing a secret word while everyone else shouts out guesses. One phone, two to eight people.
+import { slab } from "../../arcade/solid";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -80,7 +81,7 @@ export function start(api: Api): Handle {
       for (let p = 0; p < k.players; p++) { if (p === drawer()) continue; const i = n++; buttons.push({ x: 20 + (i % cols) * (bw + 20), y: H * 0.24 + Math.floor(i / cols) * 64, w: bw, h: 54, label: name(p), gem: gemOf(p), act: () => scored(p) }); }
       buttons.push({ x: W / 2 - 110, y: H * 0.24 + Math.ceil(n / cols) * 64 + 10, w: 220, h: 50, label: "Nobody", act: () => scored(-1) });
     }
-    for (const b of buttons) { if (!b.label) continue; c.fillStyle = b.strong ? mix(S.panel, ramps[b.gem ?? 4][1], 0.5) : b.gem !== undefined ? mix(S.panel, ramps[b.gem][1], 0.25) : S.panel; c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 12); c.fill(); c.fillStyle = S.text; c.font = `700 ${b.label.length > 14 ? 14 : 17}px Figtree`; c.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1); }
+    for (const b of buttons) { if (!b.label) continue; slab(c, b.x, b.y, b.w, b.h, 12, b.strong ? mix(S.panel, ramps[b.gem ?? 4][1], 0.5) : b.gem !== undefined ? mix(S.panel, ramps[b.gem][1], 0.25) : S.panel, 1); c.fillStyle = S.text; c.font = `700 ${b.label.length > 14 ? 14 : 17}px Figtree`; c.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1); }
   }
   const point = (e: PointerEvent): [number, number] => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
   const inPad = ([x, y]: [number, number]) => x >= pad.x && x <= pad.x + pad.w && y >= pad.y && y <= pad.y + pad.h;

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.7 (all games)
+
+A new look for the whole app.
+- New game: Queen Match. Swap pieces, set off lances, doves, firework boxes and mirror orbs, and help Queen Marigold restore the five rooms of the Sunwater Palace. 360 levels, with a tide to hold back on some of them. It has three tunes of its own.
+- Smoother on fast screens: about seventy games lost time on every frame, so on a 120 Hz phone they ran slowly or seemed to freeze.
+- Smoother movement: action games and games played together now move by the same amount in every frame, gems are drawn once and copied, card tables no longer freeze for a moment as they open, and a phone that falls behind draws fewer pixels.
+- Background music is recorded ahead instead of being made while you play, which saves battery. The songs are the same.
+- Nineteen rendered worlds behind the games: a crystal cave, a reef, deep space, a meadow, a candy land, a workshop, a neon arcade, a study, a card room and more. Each has its own colours, lettering, buttons and board material, so games no longer look alike. "Scenery in games" in Settings turns them off.
+- A new 3D cover for every game.
+- New home page: a game of the day, kinds of games as sideways rows, and a bar along the bottom for Games, Store, Cave, Gems and Records.
+- New store: a gift every day, one thing a day at a third off, six new backgrounds and three card tables. Still no real money anywhere.
+- Player levels: every gem you find counts, spending never lowers them, and each level has a reward.
+- Redrawn: Fleet Hunt (ships and water), Gem Isles (islands and wooden bridges), Ice Glide, Skyline (tower blocks), Race Home, Canyon Rally, Duel Pack, Twin Snap, Crystal Crew and Nine Boards. Moon Lander, Balloon Rise, Gem Archery, Starhook and others now play in front of real scenery.
+- Redrawn too: Canyon Rally (rendered cars, sand and boulders), Sky Shield (crystal towns), Rock Drift, Gem Gulp, Colour Pour, Gem Drop, Minefield, Darts, Liar's Dice, Dots and Boxes, Count Drill and Crystal Clash.
+- Fixed: a rare drawing error when a frame came early.
+
 ## 1.3.6 (all games)
 
 Clean sound while you play.

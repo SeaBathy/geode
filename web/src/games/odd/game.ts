@@ -1,4 +1,5 @@
 // Odd Gem: find the one gem that is a little different before the time bar runs out. Rules are in rules.ts.
+import { scenic } from "../../arcade/worlds";
 import { stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
@@ -13,6 +14,7 @@ export function start(api: Api): Handle {
   const cell = () => SIDE / s.N, at = (i: number): [number, number] => [(W - SIDE) / 2 + (i % s.N + 0.5) * cell(), TOP + (Math.floor(i / s.N) + 0.5) * cell()];
 
   const st = stage(api, {
+    reach: "down",
     width: W, height: H,
     step(dt) {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 12 * dt; b.life -= dt; } bits = bits.filter((b) => b.life > 0);
@@ -65,7 +67,7 @@ export function start(api: Api): Handle {
   }
   function draw(c: CanvasRenderingContext2D) {
     const S = api.look.scheme;
-    c.fillStyle = S.light ? "#EEF1F4" : "#141B28"; c.fillRect(0, 0, W, H);
+    c.fillStyle = S.light ? "#EEF1F4" : "#141B28"; if (!scenic()) c.fillRect(0, 0, W, H);
     // Time bar.
     const f = s.time / r.MAX; c.fillStyle = S.light ? "rgba(0,0,0,.08)" : "rgba(255,255,255,.08)"; c.beginPath(); c.roundRect(0.6, 2.2, W - 1.2, 0.36, 0.18); c.fill();
     c.fillStyle = f < 0.25 ? "#FF6B7F" : f < 0.5 ? "#FFC24A" : "#4FD8A8"; c.beginPath(); c.roundRect(0.6, 2.2, Math.max(0.36, (W - 1.2) * f), 0.36, 0.18); c.fill();

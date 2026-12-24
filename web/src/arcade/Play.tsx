@@ -4,13 +4,14 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { DIAMOND, ramps } from "../art";
 import { Core } from "../core";
 import * as m from "../model";
-import { Gem, Icon, IconButton, Main, num, plural, scheme, Sheet, toolIcons } from "../parts";
+import { Gem, Icon, IconButton, Main, num, plural, schemeFor, Sheet, toolIcons } from "../parts";
 import * as a from "./arcade";
 import { Fx } from "./fx";
 import { type Event, tokens, track, useToken } from "./goals";
 import { Gallery, LevelMap, Stars } from "./Map";
 import { Filling, RockSheet } from "./Rock";
 import { note, sampleRate, setCharacter, tone } from "./synth";
+import { letter, smallFace, styles, worldNow, worldPicture } from "./worlds";
 import type { Api, End, Gesture, Handle, Meta, Power, Tool } from "./types";
 
 export const fx = new Fx();
@@ -70,7 +71,7 @@ export function Play({ meta }: { meta: Meta }) {
     /** Buttons as the player sees them: counted where the game sets a limit. */
     const jot = () => a.setRun(saveKey, { tally: { key: puzzle, given, hints, day, helped } }), due = () => (hints < free ? 0 : hintPrice(hints - free));
     const show = () => { tools.value = raw.map((x) => {
-      if (x.icon === "hint") { const token = due() > 0 && tokens().hint > 0; return { ...x, label: hints < free ? `Hint ${free - hints}` : hints < most ? (token ? `Hint · token ${tokens().hint}` : "Hint") : "Hint 0", cost: hints < most && !token ? due() : 0, off: x.off || hints >= most, act: () => { if (hints < most && (token || m.wallet() >= due())) x.act(); } }; }
+      if (x.icon === "hint") { const token = due() > 0 && tokens().hint > 0; return { ...x, label: hints < free ? `Hint ${free - hints}` : hints < most ? (token ? `Hint · token ${tokens().hint}` : "Hint") : "Hint 0", cost: hints < most && !token ? due() : 0, off: x.off || hints >= most, act: () => { if (hints >= most) return; if (token || m.wallet() >= due()) x.act(); else { m.play("blocked"); fx.say(`A hint costs ${due()} gems`, innerWidth / 2, innerHeight * 0.8, 4); } } }; }
       const limit = meta.limits?.[x.icon], left = limit === undefined ? Infinity : limit - (uses[x.icon] ?? 0);
       if (x.icon !== "undo" && limit === undefined) return x;
       return { ...x, label: limit === undefined ? x.label : `${x.label} ${Math.max(0, left)}`, off: x.off || left <= 0, act: () => {
@@ -133,7 +134,7 @@ export function Play({ meta }: { meta: Meta }) {
         left.value = own - spent; cost.value = price(spent, own);
         ended.value = { ...e, more: more && { label: more.label, act: revive(more.act) }, undo: back && revive(() => { undone = true; back(); }) };
       },
-      look: { get scheme() { return scheme(); }, get calm() { return fx.effects !== "FULL"; }, get colourblind() { return s().strongColours; } },
+      look: { get scheme() { return schemeFor(meta); }, get calm() { return fx.effects !== "FULL"; }, get colourblind() { return s().strongColours; } },
     };
     fx.effects = m.scene.effects; fx.landed = () => { gems.value++; m.play("gem", 0.5); };
     const size = () => { fx.resize(); const r = counter.current?.getBoundingClientRect(); if (r) { fx.targetX = r.x + r.width / 2; fx.targetY = r.y + r.height / 2; } };
@@ -142,26 +143,27 @@ export function Play({ meta }: { meta: Meta }) {
     running.host = h; running.ended = null; running.end = api.end;
     const watch = new ResizeObserver(() => { size(); if (handle && h.clientWidth) handle.resize?.(); });
     tell({ type: "open", id: meta.id, fresh: !a.arcade.value.runs[k] && !a.arcade.value.seen.includes(meta.id) }); a.touch(meta.id);
-    void document.fonts.load("700 20px Figtree").then(() => a.loadGame(meta.id)).then((f) => (alive ? f(api) : null)).then((x) => { if (!x) return; if (!alive) { x.destroy(); return; } handle = running.handle = x; watch.observe(h); }).catch((e) => { console.error(e); if (alive) failed.value = true; });
+    void Promise.all([document.fonts.load("700 20px Figtree"), letter(worldNow(meta))]).then(() => a.loadGame(meta.id)).then((f) => (alive ? f(api) : null)).then((x) => { if (!x) return; if (!alive) { x.destroy(); return; } handle = running.handle = x; watch.observe(h); }).catch((e) => { console.error(e); if (alive) failed.value = true; });
     const relook = m.onLook(() => { fx.effects = m.scene.effects; handle?.relook?.(); });
     return () => {
       alive = false;
       // Walking away from a lost game means starting afresh next time.
       if (finished) a.setRun(saveKey, { state: undefined });
-      relook(); watch.disconnect(); handle?.destroy(); running.handle = null; running.host = null; fx.clear(); };
+      relook(); watch.disconnect(); handle?.destroy(); running.handle = null; running.host = null; fx.clear(); void letter(null); };
   }, [round.value, variant.value, isDaily, replay.value]);
 
   useEffect(() => { void m.refreshWakeLock(); const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !ended.value) menu.value = !menu.value; }; addEventListener("keydown", k); return () => { removeEventListener("keydown", k); }; }, []);
 
   const mode = a.modeOf(meta, variant.value), old = replay.value > 0 && replay.value < run.level, pieces = a.galleryOf(meta.id);
   const again = () => { menu.value = false; a.setRun(isDaily ? `${key}@daily` : old ? `${key}@again` : key, { state: undefined }, true); round.value++; };
-  const e = ended.value, levels = mode === "levels", covered = map.value || gallery.value || opening.value || menu.value || help.value || !!e;
+  const world = worldNow(meta), e = ended.value, levels = mode === "levels", covered = map.value || gallery.value || opening.value || menu.value || help.value || !!e;
   const quiet = a.arcade.value.quiet, p = power.value, full = !!p && charge.value >= p.need, row = run.row ?? 0;
   const name = isDaily ? "Today" : levels ? `Level ${shownLevel.current}${rush(mode, shownLevel.current) ? "  ·  Gem rush ×2" : ""}` : (meta.variants?.find((x) => x.id === variant.value)?.name ?? "");
   const closeHelp = () => { help.value = false; if (!a.arcade.value.seen.includes(meta.id)) a.update({ seen: [...a.arcade.value.seen, meta.id] }); };
   const next = a.todays(m.today()).find((x) => !a.doneOn(m.today()).includes(x.id));
   return (
-    <main class="play">
+    <main class={`play${world ? ` scenic k-${styles[world][1]}` : ""}`} style={world ? { "--face-font": `w-${styles[world][0]}`, "--fs": styles[world][2], "--small-font": smallFace(world) } : undefined}>
+      {world && <div class="world" style={{ backgroundImage: `url(${worldPicture(world)})` }} aria-hidden="true" />}
       <div class="stage2" inert={covered}>
         <div class="bar2"><IconButton i="pause" label="Pause" act={() => (menu.value = true)} />
           <div class="title"><h1>{meta.title}</h1><small>{[name, score.value !== null && num(score.value), status.value].filter(Boolean).join("  ·  ")}</small></div>
@@ -175,7 +177,7 @@ export function Play({ meta }: { meta: Meta }) {
       <div ref={over} />
       {map.value ? <LevelMap run={key} now={shownLevel.current} close={() => (map.value = false)} pick={(n) => { map.value = menu.value = false; replay.value = n >= run.level ? 0 : n; if (ended.value) round.value++; }} /> : gallery.value && pieces ? <Gallery load={pieces} level={run.level} close={() => (gallery.value = false)} />
         : opening.value ? <RockSheet close={() => (opening.value = false)} /> : help.value ? <Sheet label="How to play"><h2>{meta.title}</h2><ul class="how">{meta.how.map((t) => <li key={t}>{t}</li>)}{tools.value.some((t) => t.icon === "hint") && <li>{hintRule(meta.hints ?? [3, 6])}</li>}</ul><Main text="Play" act={closeHelp} /></Sheet>
-        : e ? <Sheet label="Result"><h2>{e.title ?? (e.won ? (isDaily ? "Cleared for today" : levels ? "Level cleared" : "You win") : "Game over")}</h2>{e.won && levels && <Stars n={stars.value} big />}{e.text && <p>{e.text}</p>}
+        : e ? <Sheet label="Result" kind={`${e.won ? "won" : "over"}${e.picture ? " pictured" : ""}`}>{e.picture && <img class="host" src={e.picture} alt="" />}<h2>{e.title ?? (e.won ? (isDaily ? "Cleared for today" : levels ? "Level cleared" : "You win") : "Game over")}</h2>{e.won && levels && <Stars n={stars.value} big />}{e.text && <p>{e.text}</p>}
           {extra.value > 0 && <p>{old ? "New star" : "Level bonus"}: {extra.value} extra gems</p>}
           {haul.current.some((n) => n) && <div class="haul">{haul.current.map((n, i) => n > 0 && <span key={i} role="img" aria-label={`${n} ${Core.gemTitles[i]}`}><Gem g={i} size={40} /><b>{n}</b></span>)}</div>}
           <div class="figures">{score.value !== null && <span class={record.value ? "best" : ""}><b>{num(score.value)}</b><small>{record.value ? "New best" : "Score"}</small></span>}{mode === "endless" && !record.value && run.best > 0 && <span><b>{num(run.best)}</b><small>Best</small></span>}{e.figures?.map(([l, v]) => <span key={l}><b>{v}</b><small>{l}</small></span>)}</div>

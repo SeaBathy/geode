@@ -56,8 +56,14 @@ export function step(s: State, dt: number, ev: Event[]) {
   if (s.time <= 0 && s.score < s.target) ev.push({ type: "lost" });
 }
 /** A sensible player: drops when the claw points at the best catch for the time it takes. */
-export function want(s: State): boolean {
+export function want(s: State, any = false): boolean {
   if (s.mode !== "swing") return false;
+  // Any catch will do: is something worth having the first thing on this line?
+  if (any) {
+    let first: Thing | null = null, near = 1e9;
+    for (const o of s.things) { const dx = o.x - PIVOT[0], dy = o.y - PIVOT[1], along = dx * Math.sin(s.angle) + dy * Math.cos(s.angle), off = Math.abs(dx * Math.cos(s.angle) - dy * Math.sin(s.angle)); if (!o.gone && along > 0 && along < near && off < (o.r + 0.18) * 0.7) { first = o; near = along; } }
+    return !!first && first.kind !== "blast";
+  }
   let best = -1, bestAngle = 0;
   for (const o of s.things) {
     if (o.gone || o.kind === "blast") continue;

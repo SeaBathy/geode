@@ -1,4 +1,5 @@
 // Four in a Line. The engine is in engine.ts; this is the board, the falling discs and the turns.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
@@ -148,7 +149,7 @@ export function start(api: Api): Handle {
   }
 
   let last = 0;
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.04, Math.max(0, now - last) / 1000); last = now; frame = 0;
     if (pause > 0) pause -= dt;

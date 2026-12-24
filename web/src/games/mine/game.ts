@@ -1,4 +1,5 @@
 // Gem Mine: drawing and touch. What lies in the rock and what it is worth is in rules.ts, the pictures in art.ts.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -216,7 +217,7 @@ export function start(api: Api): Handle {
   }
 
   let last = 0;
-  function wake() { if (!frame && !bye) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !bye) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = min(0.05, max(0, now - last) / 1000); last = now; frame = 0; calmFor += dt; idle = press ? 0 : idle + dt;
     const t = r.top(s); cam = abs(t - cam) < 0.004 ? t : cam + (t - cam) * min(1, dt * (api.look.calm ? 30 : 9));

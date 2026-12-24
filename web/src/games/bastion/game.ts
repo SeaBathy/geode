@@ -26,6 +26,7 @@ export function start(api: Api): Handle {
   const keep = () => { if (!s.live) saved = r.snapshot(s); if (!choosing) api.save(saved); };
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 6 * dt; b.life -= dt; }
@@ -37,7 +38,7 @@ export function start(api: Api): Handle {
       carry += dt * speed;
       while (carry >= RUN && s.live) { carry -= RUN; tick(); }
     },
-    draw,
+    draw(...a) { lead(1); draw(...a); lead(-1); },
     sleep: () => !s.live && !bits.length && !bangs.length && !words.length && leakFlash === 0,
     paused() { if (!choosing && !over) api.save(saved); },
   });
@@ -47,6 +48,11 @@ export function start(api: Api): Handle {
   /** Sounds are kept to a few a second each, so a busy round never turns to noise. */
   const lastSound: Record<string, number> = {};
   const once = (k: string, gap: number, f: () => void) => { const now = performance.now(); if (now - (lastSound[k] ?? 0) < gap) return; lastSound[k] = now; f(); };
+  /** Rounds move sixty times a second; on faster screens everything is drawn a touch further on, where it is about to be. */
+  function lead(way: 1 | -1) {
+    if (!s.live) return; const course = r.COURSES[s.course]; for (const b of s.bubbles) if (b.hp > 0) [b.x, b.y] = r.at(course, way > 0 && b.frozen <= 0 && b.stun <= 0 ? b.d + r.SPEED[b.t] * (b.slow > 0 ? 1 - b.slowK : 1) * carry : b.d);
+    for (const q of s.shots) { q.x += q.vx * carry * way; q.y += q.vy * carry * way; }
+  }
   function tick() {
     const ev: r.Event[] = [];
     r.step(s, RUN, ev);

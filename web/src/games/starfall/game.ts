@@ -60,6 +60,7 @@ export function start(api: Api): Handle {
   }
 
   const st = stage(api, {
+    reach: false,
     width: r.W, height: r.H,
     step(dt) {
       if (ready || over) return;

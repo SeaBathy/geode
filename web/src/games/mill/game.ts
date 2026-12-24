@@ -1,4 +1,5 @@
 // Mill against the computer or a friend. Place your nine, then move along the lines; three in a row takes a piece.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { Board3D, type Piece3 } from "../../arcade/board3d";
@@ -71,8 +72,8 @@ export function start(api: Api): Handle {
     const say = over ? "" : pending ? "Three in a row! Tap a piece to take" : friend ? (s.who === 1 ? "Sapphire to play" : "Ruby to play") : s.who === 2 ? "Thinking…" : s.hand[0] ? "Tap a point to place a gem" : "Tap a gem, then where it goes";
     api.status(say);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; flash = Math.max(0, flash - dt * 1.5); draw(); if ((flash > 0) && !frame) frame = requestAnimationFrame(tick); }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; flash = Math.max(0, flash - dt * 1.5); draw(); if ((flash > 0) && !frame) frame = requestAnimationFrame(tick); }
   function play(m: r.Move) {
     const by = s.who; s = r.play(s, m); k.moves.push(m); from = -1; pending = null; hint = null;
     const [x, y] = at(m.to);

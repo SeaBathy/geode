@@ -1,4 +1,5 @@
 // Number Merge. The rules are in rules.ts; this is drawing, touch and celebration.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -114,7 +115,7 @@ export function start(api: Api): Handle {
   }
 
   let last = 0;
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     if (anim) { anim.t += api.look.calm ? dt * 1.6 : dt; if (anim.t >= MOVE && !anim.landed) land(); if (anim.t >= MOVE + POP) anim = null; }

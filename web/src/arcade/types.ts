@@ -60,6 +60,8 @@ export interface End {
   text?: string;
   /** Up to three figures, such as ["Moves", "24"]. Score is added by the shell if it was set. */
   figures?: [label: string, value: string][];
+  /** A picture that stands on top of the end sheet, such as ./queen/mari_cheer.webp. */
+  picture?: string;
   /** The third star. Say whether this was as good as it gets, if the game can tell; otherwise it goes to a win without undo. */
   perfect?: boolean;
   /** Offers "Undo last move" on a lost game, while there are second chances left. The shell spends one. */
@@ -141,6 +143,8 @@ export interface Api {
 export type Gesture = [x: number, y: number][];
 
 export interface Handle {
+  /** What is on screen beside what the rules say, for the tests. */
+  peek?(): unknown;
   /** Remove listeners, timers, animation frames and GPU resources. */
   destroy(): void;
   /** Host changed size (rotation, window). Lay out again without losing state. */

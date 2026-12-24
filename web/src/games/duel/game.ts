@@ -1,4 +1,5 @@
 // Duel Pack: two people at either end of one phone, five quick duels, first to three. Or one person against the computer.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
 import * as r from "./rules";
@@ -85,11 +86,13 @@ export function start(api: Api): Handle {
   function draw() {
     const S = api.look.scheme;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillStyle = mix(S.panel, ramps[GEM[1]][1], 0.18); c.fillRect(0, 0, W, H / 2); c.fillStyle = mix(S.panel, ramps[GEM[0]][1], 0.18); c.fillRect(0, H / 2, W, H / 2);
-    c.fillStyle = S.line; c.fillRect(0, H / 2 - 1, W, 2);
+    // Two arena halves, each with rays from its own player, and a bright seam between.
+    for (const p of [0, 1]) { const q = ramps[GEM[p]], y0 = p ? 0 : H / 2, oy = p ? 0 : H, g = c.createLinearGradient(0, oy, 0, H / 2); g.addColorStop(0, mix(q[1], "#ffffff", 0.08)); g.addColorStop(1, mix(q[0], "#000000", 0.35)); c.save(); c.beginPath(); c.rect(0, y0, W, H / 2); c.clip(); c.fillStyle = g; c.fillRect(0, y0, W, H / 2);
+      c.fillStyle = "rgba(255,255,255,.07)"; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + (api.look.calm ? 0 : t * 0.05), R = Math.max(W, H); c.beginPath(); c.moveTo(W / 2, oy); c.lineTo(W / 2 + Math.cos(a) * R, oy + Math.sin(a) * R); c.lineTo(W / 2 + Math.cos(a + 0.26) * R, oy + Math.sin(a + 0.26) * R); c.fill(); } c.restore(); }
+    c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(0, H / 2 - 7, W, 14); c.fillStyle = "#FFFFFF"; c.fillRect(0, H / 2 - 2, W, 4);
     // Scores, each on its own side.
-    c.font = "800 22px Figtree"; c.fillStyle = ramps[GEM[0]][2]; c.fillText(`${NAMES[0]}  ${k.wins[0]}`, W / 2, H - 22 - (game() === "count" && phase === "play" ? 70 : 0));
-    c.save(); c.translate(W / 2, 22 + (game() === "count" && phase === "play" ? 70 : 0)); c.rotate(Math.PI); c.fillStyle = ramps[GEM[1]][2]; c.fillText(`${NAMES[1]}  ${k.wins[1]}`, 0, 0); c.restore();
+    c.font = "800 22px Figtree"; c.fillStyle = "#fff"; c.fillText(`${NAMES[0]}  ${k.wins[0]}`, W / 2, H - 22 - (game() === "count" && phase === "play" ? 70 : 0));
+    c.save(); c.translate(W / 2, 22 + (game() === "count" && phase === "play" ? 70 : 0)); c.rotate(Math.PI); c.fillStyle = "#fff"; c.fillText(`${NAMES[1]}  ${k.wins[1]}`, 0, 0); c.restore();
     const g = game();
     if (phase === "intro") {
       say2(TITLE[g][0], 70, 30, S.text);
@@ -114,9 +117,9 @@ export function start(api: Api): Handle {
       if (phase === "result") { c.fillStyle = S.light ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.55)"; c.fillRect(0, H / 2 - 34, W, 68); say2(banner, 0, 20, ramps[GEM[winner]][2]); }
     }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     if (!api.paused && phase === "play") {
       t += dt; const g = game();
       if (g === "snap") { showAt -= dt; if (showAt <= 0) { shown++; showAt = Math.max(0.45, 0.8 - k.round * 0.03); if (seq[shown] === target) sinceTarget = 0; else if (sinceTarget >= 0) { sinceTarget = -1; } if (shown >= seq.length) { shown = -1; begin(); return; } api.tone("pop", 0.8 + seq[shown] * 0.08, 0.3); } if (sinceTarget >= 0) sinceTarget += dt; }

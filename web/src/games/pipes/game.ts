@@ -1,4 +1,6 @@
 // Pipe Turn: tap tiles to turn them until light flows from the crystal to every pipe.
+import { frameNow } from "../../arcade/clock";
+import { slab, tray } from "../../arcade/solid";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -21,7 +23,7 @@ export function start(api: Api): Handle {
   function layout() { dpr = Math.min(devicePixelRatio || 1, 3); canvas.width = api.width * dpr; canvas.height = api.height * dpr; u = Math.min((api.width - 16) / l.w, (api.height - 16) / l.h, 96); ox = (api.width - u * l.w) / 2; oy = (api.height - u * l.h) / 2; wake(); }
   function tile(i: number) {
     const S = api.look.scheme, x = ox + (i % l.w) * u, y = oy + Math.floor(i / l.w) * u, on = lit.has(i), k = glow[i], q = ramps[gem];
-    c.fillStyle = mix(S.panel, S.text, 0.05 + k * 0.1); c.beginPath(); c.roundRect(x + 2, y + 2, u - 4, u - 4, u * 0.14); c.fill();
+    slab(c, x + 2, y + 2, u - 4, u - 4, u * 0.14, mix(S.panel, S.text, 0.05 + k * 0.1));
     if (i === hint) { c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.stroke(); }
     c.save(); c.translate(x + u / 2, y + u / 2); c.rotate(shown[i]);
     const p = l.pipes[i], wide = u * 0.24, line = (colour: string, width: number) => { c.strokeStyle = colour; c.lineWidth = width; c.lineCap = "round"; c.beginPath(); for (let d = 0; d < 4; d++) if (p & (1 << d)) { c.moveTo(0, 0); c.lineTo(Math.sin((d * Math.PI) / 2) * u * 0.5, -Math.cos((d * Math.PI) / 2) * u * 0.5); } c.stroke(); };
@@ -30,10 +32,10 @@ export function start(api: Api): Handle {
     c.restore();
     if (i === l.source) drawGem(c, gem, x + u / 2, y + u / 2, u * 0.28);
   }
-  function draw() { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); for (let i = 0; i < n; i++) tile(i); }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function draw() { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, api.width, api.height); tray(c, ox, oy, u * l.w, u * l.h, api.look.scheme.line, 7); for (let i = 0; i < n; i++) tile(i); }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     for (let i = 0; i < n; i++) {
       const want = ((l.turns[i] + spun[i]) * Math.PI) / 2;
       if (Math.abs(shown[i] - want) > 0.001) { shown[i] += (want - shown[i]) * Math.min(1, dt * (api.look.calm ? 60 : 18)); if (Math.abs(shown[i] - want) < 0.01) shown[i] = want; more = true; }

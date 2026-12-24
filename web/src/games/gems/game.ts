@@ -1,4 +1,5 @@
 // Gem Match: touch, movement and drawing. The rules run ahead one wave at a time and the pieces here chase them.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -177,7 +178,7 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   const moving = () => (phase !== "idle" && phase !== "over") || gone.length + beams.length + flights.length + melt.length > 0 || shake > 0 || tick > 0 || pulse.some((x) => x > 0) || (!!hint && !api.look.calm) || card !== (out() ? 1 : 0) || on.some((v) => v && (v.tw || v.land > 0 || v.born < 1));
 
   function step(at: number) {

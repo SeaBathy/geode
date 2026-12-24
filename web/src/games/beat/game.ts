@@ -2,6 +2,8 @@
 import { STEP, stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { gemCanvas, mix, ramps } from "../../art";
+import { linear, orb, radial, words } from "../../arcade/paint";
+import { scenic } from "../../arcade/worlds";
 import * as r from "./rules";
 import { tunes } from "./tunes";
 
@@ -45,7 +47,7 @@ export function start(api: Api): Handle {
     paused() { press.clear(); if (!over && !ready) { ready = true; r.rewind(s); keep(); } },
   };
   const still = document.createElement("canvas"); let laid = ""; still.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; api.host.append(still);
-  const st = stage(api, world); st.canvas.style.position = "relative";
+  const st = stage(api, Object.assign(world, { reach: false })); st.canvas.style.position = "relative";
 
   // ---- where things are -----------------------------------------------------------------------
 
@@ -101,20 +103,29 @@ export function start(api: Api): Handle {
     if (hurt > 0) { c.globalAlpha = hurt * 0.7; c.strokeStyle = ramps[2][1]; c.lineWidth = 0.6 * hurt; c.strokeRect(-st.left / st.scale, -st.top / st.scale, api.width / st.scale, api.height / st.scale); c.globalAlpha = 1; }
     hud(c, dt); if (s.phase === "pick") choices(c);
   }
-  /** Everything that stands still, on a sheet of its own behind the moving picture: the glow, the bells at rest, the road and the pads. */
+  /** Everything that stands still, on a sheet of its own behind the moving picture: the organ at rest, the glass road, its rails and the pads. */
   function backdrop(g: number, low: number) {
-    const S = api.look.scheme, d = Math.min(devicePixelRatio || 1, 2), k = st.scale * d, base = mix(S.bottom, S.light ? "#ffffff" : "#000000", S.light ? 0.35 : 0.4), c = still.getContext("2d")!; still.width = Math.round(api.width * d); still.height = Math.round(api.height * d); c.setTransform(k, 0, 0, k, st.left * d, st.top * d); c.globalAlpha = S.light ? 0.4 : 0.35; c.drawImage(halo(ramps[g][1]), W / 2 - broad * 0.75, TOP - Math.min(TOP, broad * 0.55), broad * 1.5, Math.min(TOP, broad * 0.55) * 2); c.globalAlpha = 1; for (let i = 0; i < PIPES; i++) bar(c, g, i, 0); for (let l = 0; l < 4; l++) quad(c, l % 2 ? base : mix(base, S.line, 0.22), l, 0, low); c.strokeStyle = S.line; c.lineWidth = 0.05; c.beginPath(); for (let i = 1; i < 4; i++) { c.moveTo(edge(i, 0), yAt(0)); c.lineTo(edge(i, low), yAt(low)); } c.stroke(); for (let l = 0; l < 4; l++) pad1(c, l, 0);
+    const S = api.look.scheme, d = Math.min(devicePixelRatio || 1, 2), k = st.scale * d, c = still.getContext("2d")!; still.width = Math.round(api.width * d); still.height = Math.round(api.height * d); c.setTransform(k, 0, 0, k, st.left * d, st.top * d); const L = st.left / st.scale, T = st.top / st.scale, foot = yAt(low);
+    if (!scenic()) { c.fillStyle = linear(c, 0, -T, 0, H, [0, S.light ? "#5B3A9E" : "#24105C"], [1, "#0B0424"]); c.fillRect(-L, -T, W + L * 2, H + T * 2); }
+    c.fillStyle = radial(c, W / 2, TOP, 0, broad * 0.8, [0, ramps[g][1] + "CC"], [0.5, ramps[g][1] + "44"], [1, ramps[g][1] + "00"]); c.fillRect(W / 2 - broad, Math.max(-T, TOP - broad), broad * 2, broad + 2);
+    // The case of the organ: dark lacquer behind the pipes and a gold ledge under them.
+    const all = side ? Math.min(W * 0.5, broad * 1.4) : 11.4, x0 = W / 2 - all / 2 - 0.25, w = all + 0.5; for (let i = 0; i < PIPES; i++) bar(c, g, i, 0); c.fillStyle = "rgba(6,0,26,.6)"; c.fillRect(x0, TOP + 0.3, w, 0.2); c.fillStyle = linear(c, 0, TOP - 0.28, 0, TOP + 0.34, [0, "#FFF2B8"], [0.35, "#F0B63C"], [1, "#7A4A0C"]); c.beginPath(); c.roundRect(x0, TOP - 0.28, w, 0.62, 0.16); c.fill(); for (let i = 0; i < 13; i++) orb(c, x0 + (w * (i + 0.5)) / 13, TOP + 0.03, 0.12, i % 2 ? "#FF6FC0" : "#5FE6FF");
+    // The road: each lane tinted by its own gem, brighter towards you, with a sheen along the glass.
+    for (let l = 0; l < 4; l++) { const q = ramps[LANE[l]]; quad(c, "#0A0428", l, 0, low); c.save(); c.beginPath(); for (const [e, f] of [[l, 0], [l + 1, 0], [l + 1, low], [l, low]] as const) c.lineTo(edge(e, f), yAt(f)); c.clip(); c.fillStyle = linear(c, 0, TOP, 0, foot, [0, q[0] + "30"], [0.55, q[1] + "55"], [0.86, q[1] + "AA"], [1, q[0] + "88"]); c.fillRect(-L, TOP, W + L * 2, foot - TOP); c.fillStyle = "rgba(255,255,255,.07)"; c.beginPath(); c.lineTo(edge(l + 0.12, 0), TOP); c.lineTo(edge(l + 0.36, 0), TOP); c.lineTo(edge(l + 0.36, low), foot); c.lineTo(edge(l + 0.12, low), foot); c.fill(); c.restore(); }
+    for (let i = 0; i <= 4; i++) for (const [m, col] of i % 4 ? ([[0.12, "rgba(190,150,255,.3)"], [0.045, "rgba(240,225,255,.9)"]] as const) : ([[0.75, "#1A0A44"], [0.5, "#8A78D8"], [0.2, "#F4EEFF"]] as const)) { c.fillStyle = col; c.beginPath(); const a = m / 2, x = (f: number, q: number) => edge(i, f) + (i === 0 ? -0.22 * wide(f) : i === 4 ? 0.22 * wide(f) : 0) + q * a * wide(f); c.lineTo(x(0, -1), TOP); c.lineTo(x(0, 1), TOP); c.lineTo(x(low, 1), foot); c.lineTo(x(low, -1), foot); c.fill(); }
+    for (let l = 0; l < 4; l++) pad1(c, l, 0);
   }
   /** One of the bells: a crystal pipe that leaps and lights up when its note sounds. Low ones are on the left. */
   function bar(c: C, g: number, i: number, k: number) {
-    const S = api.look.scheme, v = S.light ? 1 : 2, all = side ? Math.min(W * 0.5, broad * 1.4) : 11.4, w = all / PIPES, foot = TOP, room = TOP - (side ? 0.5 : 3.1), u = (i / (PIPES - 1)) * 2 - 1, q = ramps[[g, (g + 3) % 8, g, (g + 5) % 8][i % 4]], h = room * (0.48 + 0.34 * u * u + (i % 2) * 0.07) * (1 + (api.look.calm ? 0 : k * 0.14)), x = W / 2 - all / 2 + (i + 0.5) * w, m = w * 0.44, dim = mix(S.bottom, q[1], S.light ? 0.4 : 0.34);
-    c.fillStyle = mix(mix(dim, q[v], 0.2), S.light ? q[1] : q[3], k); c.beginPath(); c.moveTo(x - m, foot); c.lineTo(x - m, foot - h * 0.88); c.lineTo(x, foot - h); c.lineTo(x, foot); c.fill(); c.fillStyle = mix(mix(dim, S.bottom, 0.3), q[v], k); c.beginPath(); c.moveTo(x, foot); c.lineTo(x, foot - h); c.lineTo(x + m, foot - h * 0.88); c.lineTo(x + m, foot); c.fill();
+    const S = api.look.scheme, v = S.light ? 1 : 2, all = side ? Math.min(W * 0.5, broad * 1.4) : 11.4, w = all / PIPES, foot = TOP, room = TOP - (side ? 0.5 : 3.1), u = (i / (PIPES - 1)) * 2 - 1, q = ramps[[g, (g + 3) % 8, g, (g + 5) % 8][i % 4]], h = room * (0.48 + 0.34 * u * u + (i % 2) * 0.07) * (1 + (api.look.calm ? 0 : k * 0.14)), x = W / 2 - all / 2 + (i + 0.5) * w, m = w * 0.44;
+    const lit = Math.min(1, 0.3 + k * 0.7); c.fillStyle = mix(mix(q[0], q[1], 0.55), q[3], lit * 0.75); c.beginPath(); c.moveTo(x - m, foot); c.lineTo(x - m, foot - h * 0.88); c.lineTo(x, foot - h); c.lineTo(x, foot); c.fill(); c.fillStyle = mix(q[0], q[v], lit * 0.6 + k * 0.3); c.beginPath(); c.moveTo(x, foot); c.lineTo(x, foot - h); c.lineTo(x + m, foot - h * 0.88); c.lineTo(x + m, foot); c.fill(); c.fillStyle = "rgba(255,255,255,.55)"; c.fillRect(x - m * 0.72, foot - h * 0.84, m * 0.2, h * 0.6); c.fillStyle = "#F0B63C"; c.fillRect(x - m * 1.08, foot - h * 0.2, m * 2.16, 0.13); c.fillStyle = "#FFF2B8"; c.fillRect(x - m * 1.08, foot - h * 0.2, m * 2.16, 0.045);
     if (k > 0.25) { c.globalAlpha = k * 0.5; c.drawImage(halo(q[2]), x - 1.2, foot - h - 1, 2.4, 2.4); c.globalAlpha = 1; }
   }
   function pad1(c: C, l: number, k: number) {
-    const S = api.look.scheme, v = S.light ? 1 : 2, x = laneX(l, 1), q = ramps[LANE[l]], m = (broad / 4) * 0.44, h = m * 0.56, sink = k ? down[l] * 0.12 : 0, y = LINE + sink; if (k) { c.globalAlpha = k * 0.7; c.drawImage(halo(q[2]), x - m * 2, y - m * 1.8, m * 4, m * 3.6); c.globalAlpha = 1; }
+    const x = laneX(l, 1), q = ramps[LANE[l]], m = (broad / 4) * 0.44, h = m * 0.56, sink = k ? down[l] * 0.12 : 0, y = LINE + sink; if (k) { c.globalAlpha = k * 0.7; c.drawImage(halo(q[2]), x - m * 2, y - m * 1.8, m * 4, m * 3.6); c.globalAlpha = 1; }
     const hex = (z: number, oy: number) => { c.beginPath(); for (const [a, b] of [[-1, 0], [-0.55, -1], [0.55, -1], [1, 0], [0.55, 1], [-0.55, 1]]) c.lineTo(x + a * m * z, y + oy + b * h * z); c.closePath(); };
-    hex(1, 0.22 - sink); c.fillStyle = q[0]; c.fill(); hex(1, 0); c.fillStyle = mix(mix(S.bottom, q[1], 0.45), q[2], k * 0.8); c.fill(); c.lineWidth = 0.1; c.strokeStyle = q[v]; c.stroke(); hex(0.62, 0); c.strokeStyle = mix(q[1], q[3], k); c.lineWidth = 0.07; c.stroke();
+    // A thick steel key with a jewelled face; it sinks when it is held.
+    hex(1.1, 0.42 - sink); c.fillStyle = "rgba(4,0,22,.6)"; c.fill(); hex(1.06, 0.3 - sink); c.fillStyle = "#3A3270"; c.fill(); hex(1.06, 0); c.fillStyle = k ? "#FFFFFF" : linear(c, x - m, y - h, x + m, y + h, [0, "#FFFFFF"], [0.45, "#B9AEE8"], [1, "#5A4E98"]); c.fill(); hex(0.9, 0); c.fillStyle = k ? mix(q[1], q[3], k * 0.8) : linear(c, 0, y - h, 0, y + h, [0, q[2]], [0.45, q[1]], [1, q[0]]); c.fill(); hex(0.55, 0.02); c.fillStyle = mix(q[0], q[3], k * 0.6); c.fill(); c.lineWidth = 0.06; c.strokeStyle = mix(q[2], "#ffffff", 0.3 + k * 0.6); c.stroke(); c.drawImage(gem(LANE[l]), x - h * 0.62, y - h * 0.55, h * 1.24, h * 1.1);
   }
   function notes(c: C, now: number) {
     const S = api.look.scheme, v = S.light ? 1 : 2, fog = s.mod === "fog" ? 0.36 : 0, list = song.notes;
@@ -126,14 +137,14 @@ export function start(api: Api): Handle {
       const x = laneX(q.lane, f), y = yAt(f), z = (broad / 4) * 0.46 * wide(f) * (on ? 1.1 : 1); if (q.kind !== "gem") { c.drawImage(halo(ramps[g][v]), x - z * 1.9, y - z * 1.9, z * 3.8, z * 3.8); }
       // Pairs are joined, so that both are seen.
       const o = list[i + 1]; if (o && o.t === q.t && s.got[i + 1] === -1 && s.got[i] === -1) { c.strokeStyle = S.text; c.lineWidth = 0.12 * wide(f); c.beginPath(); c.moveTo(x, y); c.lineTo(laneX(o.lane, f), y); c.stroke(); }
-      c.drawImage(gem(g), x - z, y - z * 0.86, z * 2, z * 1.72);
+      c.fillStyle = "rgba(4,0,22,.45)"; c.beginPath(); c.ellipse(x, y + z * 0.72, z * 0.85, z * 0.26, 0, 0, TAU); c.fill(); if (q.kind === "gem") { const was = c.globalAlpha; c.globalAlpha = was * 0.55; c.drawImage(halo(ramps[g][v]), x - z * 1.6, y - z * 1.6, z * 3.2, z * 3.2); c.globalAlpha = was; } c.drawImage(gem(g), x - z * 1.08, y - z * 0.94, z * 2.16, z * 1.88);
     } c.globalAlpha = 1;
   }
   function hud(c: C, dt: number) {
-    const S = api.look.scheme, v = S.light ? 1 : 2, k = r.times(s), g = TIER[k - 1], x0 = 0.6, x1 = W - 0.6, t = tune(); c.textAlign = "left"; c.fillStyle = S.text; c.font = "700 1.4px Figtree"; c.fillText(`${s.score}`, x0, 1.6); c.textAlign = "right"; c.font = `700 ${1.35 + jump * 0.12}px Figtree`; c.fillStyle = k > 1 ? ramps[g][S.light ? 0 : 2] : S.soft; c.fillText(`×${k}`, x1, 1.6);
+    const S = api.look.scheme, v = S.light ? 1 : 2, k = r.times(s), g = TIER[k - 1], x0 = 0.6, x1 = W - 0.6, t = tune(); c.textAlign = "left"; c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.font = "700 1.4px Figtree"; words(c, `${s.score}`, x0, 1.6, S.light ? S.text : "#fff", S.light ? "rgba(255,255,255,.7)" : "rgba(12,0,44,.85)", 0.35); c.textAlign = "right"; c.font = `700 ${1.35 + jump * 0.12}px Figtree`; words(c, `×${k}`, x1, 1.6, k > 1 ? ramps[g][S.light ? 0 : 3] : S.soft, S.light ? "rgba(255,255,255,.7)" : "rgba(12,0,44,.85)", 0.35);
     if (s.combo > 4 && s.phase === "play") { c.font = `600 ${Math.max(0.62, 16 / st.scale)}px Figtree`; c.fillStyle = S.soft; c.fillText(`${s.combo} in a row`, side ? x1 : x1 - 2.3, side ? 2.7 : 1.5); }
     // Energy, in ten crystals' worth of bar.
-    const bar = side ? Math.min(W * 0.2, (W - broad) / 2) : W - 1.2, e = Math.max(0, s.energy / 100), hue = s.shine > 0 ? 4 : e > 0.5 ? 1 : e > 0.25 ? 4 : 2; c.fillStyle = S.line; c.beginPath(); c.roundRect(x0, 2.1, bar, 0.36, 0.18); c.fill(); if (e > 0.01) { c.fillStyle = ramps[hue][v]; c.beginPath(); c.roundRect(x0, 2.1, Math.max(0.36, bar * e), 0.36, 0.18); c.fill(); } if (s.shine > 0) { c.fillStyle = "#fff"; c.beginPath(); c.roundRect(x0, 2.22, Math.max(0.1, bar * (s.shine / r.SHINE)), 0.12, 0.06); c.fill(); }
+    const bar = side ? Math.min(W * 0.2, (W - broad) / 2) : W - 1.2, e = Math.max(0, s.energy / 100), hue = s.shine > 0 ? 4 : e > 0.5 ? 1 : e > 0.25 ? 4 : 2; c.fillStyle = "#C9B8FF"; c.beginPath(); c.roundRect(x0 - 0.1, 2, bar + 0.2, 0.56, 0.28); c.fill(); c.fillStyle = "#16083A"; c.beginPath(); c.roundRect(x0, 2.1, bar, 0.36, 0.18); c.fill(); if (e > 0.01) { c.fillStyle = ramps[hue][v]; c.beginPath(); c.roundRect(x0, 2.1, Math.max(0.36, bar * e), 0.36, 0.18); c.fill(); c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(x0 + 0.15, 2.16, Math.max(0.06, bar * e - 0.3), 0.07); } if (s.shine > 0) { c.fillStyle = "#fff"; c.beginPath(); c.roundRect(x0, 2.22, Math.max(0.1, bar * (s.shine / r.SHINE)), 0.12, 0.06); c.fill(); }
     // Where the last taps fell: early on the left, late on the right.
     const mx = W / 2, my = H - 0.55, span = 2.6; c.globalAlpha = 0.9; c.fillStyle = S.line; c.fillRect(mx - span, my - 0.05, span * 2, 0.1); c.fillStyle = S.soft; c.fillRect(mx - 0.05, my - 0.28, 0.1, 0.56); for (const q of ticks) { q.t += dt * 0.35; c.globalAlpha = Math.max(0, 1 - q.t); c.fillStyle = ramps[Math.abs(q.at) < r.WINDOW[0] ? 4 : 5][v]; c.fillRect(mx + (q.at / r.WINDOW[2]) * span - 0.06, my - 0.22, 0.12, 0.44); } c.globalAlpha = 1; c.textAlign = "center";
     c.font = `600 ${Math.max(0.5, 14 / st.scale)}px Figtree`; c.fillStyle = S.soft; c.textAlign = "right"; c.fillText("Early", mx - span - 0.3, my + 0.18); c.textAlign = "left"; c.fillText("Late", mx + span + 0.3, my + 0.18); c.textAlign = "center";
@@ -147,7 +158,7 @@ export function start(api: Api): Handle {
     const S = api.look.scheme, l = cards(), b0 = l[0], flat = b0.flat; c.globalAlpha = 0.82; c.fillStyle = S.bottom; c.fillRect(-st.left / st.scale, TOP, api.width / st.scale, H - TOP + 9); c.globalAlpha = 1; c.textAlign = "center"; c.fillStyle = S.text; c.font = "700 0.95px Figtree"; c.lineWidth = 0.3; c.strokeStyle = S.bottom; c.strokeText("What next?", W / 2, b0.y - 0.6); c.fillText("What next?", W / 2, b0.y - 0.6);
     l.forEach((b, i) => {
       const o = s.next[i], t = tunes.find((x) => x.id === o.tune)!, q = ramps[t.gem], e = api.look.calm ? 1 : 1 - (1 - Math.min(1, Math.max(0, s.p * 4 - 0.6 - i * 0.4))) ** 3, y = b.y + (1 - e) * 2, pay = r.PAY[o.mod], small = Math.max(0.62, 15 / st.scale), gx = flat ? b.x + b.w / 2 : b.x + 1.5, gy = flat ? y + 1.7 : y + b.h / 2, tx = flat ? gx : b.x + 2.9; c.globalAlpha = e;
-      c.fillStyle = S.panel; c.strokeStyle = q[S.light ? 1 : 2]; c.lineWidth = 0.1; c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 0.4); c.fill(); c.stroke(); c.drawImage(gem(t.gem), gx - 1, gy - 1, 2, 2); c.textAlign = flat ? "center" : "left";
+      c.fillStyle = q[0]; c.beginPath(); c.roundRect(b.x, y + 0.18, b.w, b.h, 0.5); c.fill(); c.fillStyle = S.light ? S.panel : mix(S.panel, q[0], 0.35); c.strokeStyle = q[2]; c.lineWidth = 0.12; c.beginPath(); c.roundRect(b.x, y, b.w, b.h, 0.5); c.fill(); c.stroke(); c.drawImage(halo(q[2]), gx - 1.7, gy - 1.7, 3.4, 3.4); c.drawImage(gem(t.gem), gx - 1, gy - 1, 2, 2); c.textAlign = flat ? "center" : "left";
       const put = (text: string, z: number, at: number, tint: string, bold: number) => { c.font = `${bold} ${z}px Figtree`; const m = c.measureText(text).width, room = flat ? b.w - 0.8 : b.w - 3.2; if (m > room) c.font = `${bold} ${(z * room) / m}px Figtree`; c.fillStyle = tint; c.fillText(text, tx, y + at); }, off = flat ? 2.6 : 0;
       put(t.name, 0.88, off + b.h * (flat ? 0.16 : 0.33), S.text, 700); put(t.by === "Geode" ? "Composed for Geode" : t.by, small, off + (flat ? 2.35 : b.h * 0.57), S.soft, 600); put(`${MOD[o.mod]}${pay === 1 ? "" : `  ·  ×${pay}`}`, small, off + (flat ? 3.6 : b.h * 0.82), pay > 1 ? ramps[4][S.light ? 0 : 2] : S.soft, 700);
     }); c.globalAlpha = 1; c.textAlign = "center";

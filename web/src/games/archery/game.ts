@@ -1,4 +1,5 @@
 // Gem Archery: pull back anywhere and let go to shoot at the crystal target. Rules are in rules.ts.
+import { scenic } from "../../arcade/worlds";
 import { stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { ramps } from "../../art";
@@ -13,6 +14,7 @@ export function start(api: Api): Handle {
   let bits: { x: number; y: number; vx: number; vy: number; life: number; g: number }[] = [];
 
   const st = stage(api, {
+    reach: "down",
     width: W, height: H,
     step(dt) {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 6 * dt; b.life -= dt; } bits = bits.filter((b) => b.life > 0);
@@ -44,7 +46,7 @@ export function start(api: Api): Handle {
   function back() {
     const key = `${st.scale} ${api.look.scheme.light}`; if (sky && key === skyKey) return sky; skyKey = key;
     const u = Math.max(8, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); sky = document.createElement("canvas"); sky.width = W * u; sky.height = H * u; const c = sky.getContext("2d")!; c.scale(u, u);
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, api.look.scheme.light ? "#A8D4EE" : "#1B2D4F"); g.addColorStop(1, api.look.scheme.light ? "#E7F2D6" : "#2E4A3A"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, api.look.scheme.light ? "#A8D4EE" : "#1B2D4F"); g.addColorStop(1, api.look.scheme.light ? "#E7F2D6" : "#2E4A3A"); c.fillStyle = g; if (!scenic()) c.fillRect(0, 0, W, H);
     for (const [x, h] of [[1, 3], [4, 4.5], [8, 3.5], [11, 5]]) { c.fillStyle = api.look.scheme.light ? "#9CC6A0" : "#243B2F"; c.beginPath(); c.moveTo(x - 3, H); c.lineTo(x, H - h - 1.5); c.lineTo(x + 3, H); c.fill(); }
     c.fillStyle = api.look.scheme.light ? "#7DAA6B" : "#1B2E22"; c.fillRect(0, 17.3, W, H - 17.3);
     return sky;

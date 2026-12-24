@@ -1,5 +1,6 @@
 // Poker at an oval 3D table with a dealer: Texas Hold'em and Omaha, cash tables of six or nine, a Sit & Go
 // tournament, heads-up, and games with friends on other phones. Computer players each have a style you can read.
+import { frameNow } from "../../arcade/clock";
 import { BUY, buyChips, buyLabel, canBuy, type Button, drawButtons, drawChip, hitButton, mid, money, START } from "../../arcade/casino";
 import { CasinoRoom } from "../../arcade/casino3d";
 import { sfx } from "../../arcade/sfx";
@@ -104,9 +105,9 @@ export function start(api: Api): Handle {
     if (p && v.won.length && !p.won.length) v.won.forEach((w, i) => { if (w > 0) { const [x, y] = seatXY(i, v.seats.length); flies.push({ x0: o.cx, y0: o.cy + o.ry * 0.38, x1: x, y1: y, t: -0.4, dur: 0.6, amount: w, from: -1, to: i }); } });
     lastV = v;
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    frame = 0; const dt = Math.min(0.1, (now - last) / 1000); last = now; const v = view();
+    frame = 0; const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; const v = view();
     if (v) track(v, now); flies.forEach((f) => (f.t += dt)); flies = flies.filter((f) => f.t < f.dur);
     draw(v, now);
     sig = sigOf(v, now); void still; void dt;

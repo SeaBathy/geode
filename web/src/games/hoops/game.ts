@@ -50,6 +50,7 @@ export function start(api: Api): Handle {
   const why = (far: number, side: number) => (abs(side) > 0.32 && abs(side) > abs(far) * 0.8 ? (side < 0 ? "Too far left" : "Too far right") : used > 0 && used < r.lengthFor(r.needed(s.hoops[0].z)) ? "Too short: flick further" : "Too long: flick less");
 
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       clock += dt; net += dt; rattle = max(0, rattle - dt * 3); tipTime = max(0, tipTime - dt); grow = min(1, grow + dt * 5);

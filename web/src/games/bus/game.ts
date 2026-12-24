@@ -1,4 +1,5 @@
 // Bus Bay: touch, movement and drawing. The rules run ahead at once; buses and passengers here act out what they decided.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -211,7 +212,7 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame && !over2) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !over2) { last = frameNow(); frame = requestAnimationFrame(step); } }
   let over2 = false;
   const moving = () => busy() || shift > 0.001 || finale >= 0 || card !== (asking() ? 1 : 0) || (hint >= 0 && !api.look.calm) || cars.some((k) => k.bump > 0 || k.shake > 0 || k.hop > 0 || k.born < 1);
 

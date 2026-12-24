@@ -1,4 +1,5 @@
 // Mancala against the computer or a friend. Tap a pit on your side to sow its gems.
+import { frameNow } from "../../arcade/clock";
 import { runKey, runOf } from "../../arcade/arcade";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix } from "../../art";
@@ -63,9 +64,9 @@ export function start(api: Api): Handle {
     const say = over || done ? "" : friend ? (who === 0 ? "Near side to play" : "Far side to play") : thinking || who === 1 ? "Thinking…" : "Your move";
     if (say !== said) { said = say; api.status(say); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.3, (now - last) / 1000); last = now; frame = 0;
+    const dt = Math.max(0, Math.min(0.3, (now - last) / 1000)); last = now; frame = 0;
     if (sowing) {
       sowing.t += dt;
       while (sowing && sowing.t > (api.look.calm ? 0.02 : 0.11)) {

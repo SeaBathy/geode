@@ -59,6 +59,7 @@ export function start(api: Api): Handle {
   const save = () => { if (s.t > 0 && !s.over) api.save(structuredClone(s)); };
 
   const st = stage(api, {
+    reach: false,
     width: r.W + 0.5, height: r.H,
     step(dt) {
       clock += dt; squash = max(0, squash - dt * 7); wide += (r.width(s) - wide) * min(1, dt * 14);

@@ -5,11 +5,12 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Stage } from "./stage";
+import { Struggle } from "./clock";
 
 export class Stage3D {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
   readonly sun: THREE.DirectionalLight; readonly canvas: HTMLCanvasElement; private ren: THREE.WebGLRenderer;
-  private worldW: number; private worldH: number; private ratio = Math.min(devicePixelRatio || 1, 2); private slow = 0; private frames = 0; private size: [number, number] = [1, 1];
+  private worldW: number; private worldH: number; private ratio = Math.min(devicePixelRatio || 1, 2); private struggle = new Struggle(); private before = 0; private size: [number, number] = [1, 1];
   static make(host: HTMLElement, under: HTMLElement, worldW: number, worldH: number) {
     try { const t = document.createElement("canvas"); const gl = t.getContext("webgl2") || t.getContext("webgl"); (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext(); if (!gl) return null; return new Stage3D(host, under, worldW, worldH); } catch { return null; }
   }
@@ -36,11 +37,10 @@ export class Stage3D {
   place(o: THREE.Object3D, x: number, y: number, z = 0) { o.position.set(x, -y, z); }
   /** Draws, and on a phone that can't keep up, draws fewer pixels and then drops the shadows. */
   render() {
-    const t0 = performance.now(); this.ren.render(this.scene, this.cam); const took = performance.now() - t0;
-    this.slow = this.slow * 0.9 + (took > 14 ? 1 : 0) * 0.1; this.frames++;
-    if (this.frames > 8 && this.slow > 0.5) {
-      this.frames = 0; this.slow = 0;
-      if (this.ratio > 0.75) { this.ratio = Math.max(0.75, this.ratio * 0.65); this.ren.setPixelRatio(this.ratio); this.ren.setSize(this.size[0], this.size[1], false); }
+    // The time from frame to frame: the picture chip works on after render() returns, so timing that alone says nothing.
+    this.ren.render(this.scene, this.cam); const now = performance.now(), gap = (now - this.before) / 1000; this.before = now;
+    if (this.struggle.frame(gap)) {
+      if (this.ratio > 0.75) { this.ratio = Math.max(0.75, this.ratio * 0.75); this.ren.setPixelRatio(this.ratio); this.ren.setSize(this.size[0], this.size[1], false); }
       else if (this.ren.shadowMap.enabled) { this.ren.shadowMap.enabled = false; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true)); }); }
     }
   }

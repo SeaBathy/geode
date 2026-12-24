@@ -1,4 +1,5 @@
 // Sky Bridge: hold to grow a crystal bridge, let go to lay it across. Rules are in rules.ts.
+import { scenic } from "../../arcade/worlds";
 import { stage } from "../../arcade/stage";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
@@ -13,6 +14,7 @@ export function start(api: Api): Handle {
   let bits: { x: number; y: number; vx: number; vy: number; life: number; g: number }[] = [], floats: { x: number; y: number; t: string; age: number; g: number }[] = [];
 
   const st = stage(api, {
+    reach: "down",
     width: W, height: H,
     step(dt) {
       for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 12 * dt; b.life -= dt; } bits = bits.filter((b) => b.life > 0);
@@ -46,7 +48,7 @@ export function start(api: Api): Handle {
   function back() {
     const key = `${st.scale} ${api.look.scheme.light}`; if (sky && key === skyKey) return sky; skyKey = key;
     const u = Math.max(8, Math.round(st.scale * Math.min(2, devicePixelRatio || 1))); sky = document.createElement("canvas"); sky.width = W * u; sky.height = H * u; const c = sky.getContext("2d")!; c.scale(u, u);
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, api.look.scheme.light ? "#9CC9E8" : "#1C2A55"); g.addColorStop(1, api.look.scheme.light ? "#F2D7C2" : "#7A4C7E"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, api.look.scheme.light ? "#9CC9E8" : "#1C2A55"); g.addColorStop(1, api.look.scheme.light ? "#F2D7C2" : "#7A4C7E"); c.fillStyle = g; if (!scenic()) c.fillRect(0, 0, W, H);
     let k = 3; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
     // Stars high up, a soft moon, then clouds.
     if (!api.look.scheme.light) { for (let i = 0; i < 70; i++) { c.globalAlpha = 0.25 + rnd() * 0.6; c.fillStyle = "#fff"; const sz = 0.03 + rnd() * 0.06; c.fillRect(rnd() * W, rnd() * H * 0.55, sz, sz); } }

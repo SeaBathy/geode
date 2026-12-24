@@ -1,5 +1,6 @@
 // The table for every card game: gliding, flipping, dragging, tapping, hints. A game says where each card belongs and
 // what a touch means; the table does the rest. Rules never wait for pictures, so the next touch always counts.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture } from "../../arcade/types";
 import { BACK, Deck, inkOf, radius, suitPath } from "./cards";
 
@@ -135,7 +136,7 @@ export class Table {
 
   // ---- drawing ------------------------------------------------------------------------------
 
-  wake = () => { if (!this.frame) { this.last = performance.now(); this.frame = requestAnimationFrame(this.step); } };
+  wake = () => { if (!this.frame) { this.last = frameNow(); this.frame = requestAnimationFrame(this.step); } };
   private step = (now: number) => {
     const dt = clamp((now - this.last) / 1000, 0, 0.05), landed: [Body, number][] = []; this.last = now; this.frame = 0;
     let more = false;
@@ -204,7 +205,7 @@ export class Table {
     const base = S.light ? ["#3E8E6A", "#2B6B4E"] : ["#1F5A45", "#0E2F24"], pool = g.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.1, W / 2, H / 2, Math.max(W, H) * 0.75);
     pool.addColorStop(0, base[0]); pool.addColorStop(1, base[1]); g.fillStyle = pool; g.fillRect(0, 0, W, H);
     // Fibres: a fine speckle that reads as cloth.
-    const img = g.getImageData(0, 0, e.width, e.height), px = img.data; for (let i = 0; i < px.length; i += 4) { const n = (Math.random() - 0.5) * 14; px[i] += n; px[i + 1] += n; px[i + 2] += n; } g.putImageData(img, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(grain(), "repeat")!; g.fillRect(0, 0, e.width, e.height); g.restore();
     return e;
   }
   private ring(x: number, y: number, h: number) { const { c, w } = this; c.strokeStyle = this.api.look.scheme.light ? "#17695A" : "#FFD779"; c.lineWidth = 3.5; c.beginPath(); c.roundRect(x - 1, y - 1, w + 2, h + 2, radius(w) + 1); c.stroke(); }
@@ -236,4 +237,13 @@ export class Thinker<Q, A> {
   private send() { if (!this.busy && this.next) { const [q, f] = this.next; this.next = null; this.busy = f; this.worker.postMessage(q); } }
   ask(q: Q, then: (a: A) => void) { this.next = [q, then]; this.send(); }
   destroy() { this.worker.terminate(); }
+}
+
+/** Fine light and dark specks to lay over cloth. Made from scratch: reading a painted picture back to speckle it froze the
+ *  game for a moment, and left the picture in slow memory. */
+let specks: HTMLCanvasElement | null = null;
+export function grain() {
+  if (specks) return specks; const n = 256; specks = document.createElement("canvas"); specks.width = specks.height = n; const g = specks.getContext("2d")!, img = g.createImageData(n, n), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const v = (Math.random() - 0.5) * 14; d[i] = d[i + 1] = d[i + 2] = v > 0 ? 255 : 0; d[i + 3] = Math.abs(v) * 1.7; }
+  g.putImageData(img, 0, 0); return specks;
 }

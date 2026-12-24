@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { glossy, Stage3D } from "../../arcade/stage3d";
 import type { Stage } from "../../arcade/stage";
+import { scenic } from "../../arcade/worlds";
 import { ramps } from "../../art";
 import * as r from "./rules";
 
@@ -35,7 +36,7 @@ export class ArcheryScene {
   draw(st: Stage, W: number, H: number, sky: HTMLCanvasElement, s: r.State, pullD: number, ang: number) {
     const key = `${W} ${H} ${st.scale} ${st.left} ${st.top}`; if (key !== this.key) { this.key = key; this.d.fit(st, W, H); }
     if (sky !== this.skyKey) { this.skyKey = sky; const t = new THREE.CanvasTexture(sky); t.colorSpace = THREE.SRGBColorSpace; const m = this.sky.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.map = t; m.needsUpdate = true; }
-    const tx = s.target.x, ty = r.targetY(s), tr = s.target.r;
+    this.sky.visible = !scenic(); const tx = s.target.x, ty = r.targetY(s), tr = s.target.r;
     this.target.scale.set(tr, tr, 1); this.d.place(this.target, tx, ty, 0.3);
     this.stand.scale.y = r.H - ty; this.d.place(this.stand, tx + 0.11, ty + (r.H - ty) / 2, 0.1);
     s.arrows.forEach((a, i) => { const g = this.arrow(i), an = a.flying ? Math.atan2(a.vy, a.vx) : 0.2; g.visible = true; this.d.place(g, a.x, a.y, 0.6); g.rotation.z = -an; });

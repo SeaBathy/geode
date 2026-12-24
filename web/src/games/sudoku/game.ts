@@ -1,4 +1,5 @@
 // Sudoku on one canvas: the board and its number pad. The thinking is in rules.ts.
+import { slab } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { mix, ramps } from "../../art";
 import { data } from "./data";
@@ -92,7 +93,7 @@ export function start(api: Api): Handle {
     keys.forEach(([x, y, w, h], k) => {
       const d = k + 1, n = left(d), on = armed === d, t = Math.min(1, (now - (pressed.get(d) ?? -1e9)) / 160), dip = api.look.calm ? 0 : (1 - t) * 2.5;
       c.globalAlpha = n > 0 ? 1 : 0.35;
-      c.fillStyle = on ? S.accent : S.panel; c.beginPath(); c.roundRect(x + dip, y + dip, w - dip * 2, h - dip * 2, 10); c.fill();
+      slab(c, x + dip, y + dip, w - dip * 2, h - dip * 2, 10, on ? S.accent : S.panel, 1);
       if (!on) { c.strokeStyle = pencil ? S.accent : S.line; c.lineWidth = 1.5; if (pencil) c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]); }
       const f = Math.min(34, h * 0.56, w * 0.6); c.fillStyle = on ? S.onAccent : S.text;
       const tight = h < 58;

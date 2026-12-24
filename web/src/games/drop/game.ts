@@ -1,4 +1,5 @@
 // Gem Drop. Physics at the top (world units, y down), drawing and touch below.
+import { evenly, frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import { type Body, Circle, Edge, Vec2, World } from "planck";
@@ -201,6 +202,14 @@ export function start(api: Api): Handle {
     c.save(); c.translate(x, y); c.save(); c.rotate(a); c.drawImage(u, -v / 2, -v / 2, v, v); c.restore();
     c.drawImage(sprite(k, r, true), -v / 2, -v / 2, v, v); c.restore();
   }
+  /** The jar's far wall: deep blue glass, lighter at the bottom where the light pools. */
+  let back: HTMLCanvasElement | null = null;
+  function inside(w: number, h: number, rr: number) {
+    const e = document.createElement("canvas"); e.width = Math.ceil(w * dpr); e.height = Math.ceil(h * dpr); const g = e.getContext("2d")!; g.scale(dpr, dpr); g.beginPath(); g.roundRect(0, 0, w, h, [0, 0, rr, rr]); g.clip();
+    const a = g.createLinearGradient(0, 0, 0, h); a.addColorStop(0, "rgba(40,70,140,.10)"); a.addColorStop(1, "rgba(60,130,210,.34)"); g.fillStyle = a; g.fillRect(0, 0, w, h);
+    const b = g.createRadialGradient(w / 2, h * 1.05, 0, w / 2, h * 1.05, w * 0.8); b.addColorStop(0, "rgba(130,220,255,.36)"); b.addColorStop(1, "rgba(130,220,255,0)"); g.fillStyle = b; g.fillRect(0, 0, w, h);
+    const d = g.createLinearGradient(0, 0, w, 0); d.addColorStop(0, "rgba(5,10,40,.5)"); d.addColorStop(0.1, "rgba(5,10,40,0)"); d.addColorStop(0.9, "rgba(5,10,40,0)"); d.addColorStop(1, "rgba(5,10,40,.5)"); g.fillStyle = d; g.fillRect(0, 0, w, h); return e;
+  }
   function draw(dt: number) {
     const S = api.look.scheme, w = api.width, ink = S.light ? "0,0,0" : "255,255,255", mix = left / STEP;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, api.height);
@@ -220,6 +229,7 @@ export function start(api: Api): Handle {
     // The glass.
     const x0 = ox, x1 = ox + W * s, y0 = oy + LINE * s, y1 = oy + FLOOR * s, rr = 0.24 * s;
     c.beginPath(); c.roundRect(x0, y0 - 0.3 * s, x1 - x0, y1 - y0 + 0.3 * s, [0, 0, rr, rr]); c.fillStyle = `rgba(${ink},.07)`; c.fill();
+    if (!S.light) { if (!back || back.width !== Math.ceil((x1 - x0) * dpr)) back = inside(x1 - x0, y1 - y0 + 0.3 * s, rr); c.drawImage(back, x0, y0 - 0.3 * s, x1 - x0, y1 - y0 + 0.3 * s); }
 
     if (!over) {
       const r = R[hand], [gx] = toScreen(shown, 0), gy = oy + HOLD * s;
@@ -252,19 +262,24 @@ export function start(api: Api): Handle {
       c.strokeStyle = red; c.lineWidth = 7; c.beginPath(); c.moveTo(m - half * t, y0); c.lineTo(m + half * t, y0); c.stroke();
       c.font = "700 20px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.lineWidth = 6; c.strokeStyle = S.bottom; c.strokeText("Too full", m, y0 - 18); c.fillStyle = red; c.fillText("Too full", m, y0 - 18);
     }
-    c.strokeStyle = S.light ? "rgba(40,60,55,.65)" : "rgba(255,255,255,.7)"; c.lineWidth = 4; c.lineJoin = "round";
+    const jar = () => { c.beginPath(); c.moveTo(x0 - 2, y0 - 0.3 * s); c.lineTo(x0 - 2, y1 - rr); c.arcTo(x0 - 2, y1 + 2, x0 + rr, y1 + 2, rr); c.lineTo(x1 - rr, y1 + 2); c.arcTo(x1 + 2, y1 + 2, x1 + 2, y1 - rr, rr); c.lineTo(x1 + 2, y0 - 0.3 * s); c.stroke(); };
+    // Thick glass: a pale wall, a bright edge on it, and long streaks of light in front of the gems.
+    c.lineJoin = "round"; c.lineCap = "round"; c.strokeStyle = S.light ? "rgba(60,110,140,.35)" : "rgba(150,205,255,.34)"; c.lineWidth = 9; jar();
+    c.fillStyle = "rgba(255,255,255,.13)"; c.beginPath(); c.roundRect(x0 + 0.14 * s, y0 + 0.25 * s, 0.13 * s, (y1 - y0) * 0.62, 0.065 * s); c.fill(); c.beginPath(); c.roundRect(x0 + 0.34 * s, y0 + 0.25 * s, 0.045 * s, (y1 - y0) * 0.4, 0.02 * s); c.fill(); c.beginPath(); c.roundRect(x1 - 0.2 * s, y0 + 0.5 * s, 0.06 * s, (y1 - y0) * 0.5, 0.03 * s); c.fill();
+    for (const lx of [x0 - 9, x1 - 9]) { c.fillStyle = S.light ? "#8FB4C8" : "#A8CDEA"; c.beginPath(); c.roundRect(lx, y0 - 0.3 * s - 6, 18, 10, 5); c.fill(); c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.roundRect(lx + 3, y0 - 0.3 * s - 4.5, 10, 3, 1.5); c.fill(); }
+    c.strokeStyle = S.light ? "rgba(40,60,55,.65)" : "rgba(235,248,255,.85)"; c.lineWidth = 2;
     c.beginPath(); c.moveTo(x0 - 2, y0 - 0.3 * s); c.lineTo(x0 - 2, y1 - rr); c.arcTo(x0 - 2, y1 + 2, x0 + rr, y1 + 2, rr); c.lineTo(x1 - rr, y1 + 2); c.arcTo(x1 + 2, y1 + 2, x1 + 2, y1 - rr, rr); c.lineTo(x1 + 2, y0 - 0.3 * s); c.stroke();
   }
 
   let last = 0;
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(run); } }
   function run(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     if (!over) {
       shown += (aim - shown) * Math.min(1, dt * 40); if (Math.abs(aim - shown) < 0.01) shown = aim;
       if (!held && (wait -= dt) <= 0) { held = true; clampAim(); }
       if (dropping && held && shown === aim) drop();
-      if (!asleep() || late > 0 || crowded()) { left += dt; while (left >= STEP && !over) { left -= STEP; tick(); } } else left = 0;
+      if (!asleep() || late > 0 || crowded()) { left += evenly(dt, STEP); while (left > STEP - 1e-6 && !over) { left -= STEP; tick(); } } else left = 0;
     }
     const rest = asleep();
     if (rest && unsaved && !over && late === 0) { unsaved = false; save(); }

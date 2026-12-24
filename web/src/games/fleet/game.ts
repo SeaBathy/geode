@@ -1,6 +1,8 @@
 // Fleet Hunt: find and sink the computer's hidden fleet before it sinks yours. Rules are in rules.ts.
+import { frameNow } from "../../arcade/clock";
+import { slab, tray } from "../../arcade/solid";
 import type { Api, Gesture, Handle } from "../../arcade/types";
-import { drawGem, mix, ramps } from "../../art";
+import { drawGem } from "../../art";
 import * as r from "./rules";
 
 type Skill = "easy" | "medium" | "hard";
@@ -26,20 +28,31 @@ export function start(api: Api): Handle {
     else { const u = Math.min((W - 20) / 10, (H * 0.6) / 10); big = { x: (W - u * 10) / 2, y: 30, u }; const v = Math.min((W - 20) / 10 * 0.55, (H - big.y - u * 10 - 60) / 10); small = { x: (W - v * 10) / 2, y: big.y + u * 10 + 40, u: v }; }
     shuffleBox = { x: small.x, y: small.y + small.u * 10 + 8, w: small.u * 10, h: 40 }; wake();
   }
+  /** A warship seen from above: pointed bow, deck, bridge and gun turrets. */
+  function boat(x: number, y: number, w: number, h: number, u: number, down: boolean) {
+    const flat = w >= h, L = Math.max(w, h) - u * 0.16, B = u * 0.68; c.save(); c.translate(x + w / 2, y + h / 2); if (!flat) c.rotate(-Math.PI / 2);
+    const hull = (g: number) => { c.beginPath(); c.moveTo(L / 2 - g, 0); c.quadraticCurveTo(L / 2 - u * 0.35, -B / 2 + g, L / 2 - u * 0.75, -B / 2 + g); c.lineTo(-L / 2 + u * 0.18, -B / 2 + g); c.quadraticCurveTo(-L / 2 + g, -B / 2 + g, -L / 2 + g, 0); c.quadraticCurveTo(-L / 2 + g, B / 2 - g, -L / 2 + u * 0.18, B / 2 - g); c.lineTo(L / 2 - u * 0.75, B / 2 - g); c.quadraticCurveTo(L / 2 - u * 0.35, B / 2 - g, L / 2 - g, 0); };
+    c.save(); c.translate(flat ? 0 : -u * 0.07, u * 0.09); c.fillStyle = "rgba(0,25,50,.42)"; hull(0); c.fill(); c.restore();
+    const g = c.createLinearGradient(0, -B / 2, 0, B / 2); g.addColorStop(0, down ? "#5A3B3B" : "#DCE4EA"); g.addColorStop(1, down ? "#2C1D1F" : "#76879A"); c.fillStyle = g; hull(0); c.fill(); c.fillStyle = down ? "#40292B" : "#A97F52"; hull(u * 0.11); c.fill();
+    const n = Math.max(1, Math.round(L / u)); for (let i = 0; i < n; i++) { const px = -L / 2 + u * 0.5 + i * u * 0.96; if (px > L / 2 - u * 0.45) continue; const mid = i === Math.floor((n - 1) / 2); c.fillStyle = down ? "#241719" : mid ? "#F1F4F6" : "#66788A"; c.beginPath(); if (mid) c.roundRect(px - u * 0.24, -u * 0.17, u * 0.48, u * 0.34, u * 0.07); else c.arc(px, 0, u * 0.15, 0, 7); c.fill(); if (mid) { c.fillStyle = down ? "#180F10" : "#D0304E"; c.beginPath(); c.arc(px, 0, u * 0.09, 0, 7); c.fill(); } else { c.strokeStyle = c.fillStyle; c.lineWidth = u * 0.07; c.beginPath(); c.moveTo(px, 0); c.lineTo(px + u * 0.34, 0); c.stroke(); } }
+    c.restore();
+  }
   function sea(at: { x: number; y: number; u: number }, s: r.Sea, show: boolean, label: string) {
     const S = api.look.scheme, { x, y, u } = at;
-    c.fillStyle = S.light ? "#BFD9E8" : "#123247"; c.beginPath(); c.roundRect(x - 3, y - 3, u * 10 + 6, u * 10 + 6, 8); c.fill();
-    c.strokeStyle = S.light ? "rgba(20,60,90,.2)" : "rgba(160,210,240,.14)"; c.lineWidth = 1;
+    tray(c, x, y, u * 10, u * 10, "#8A5A34", Math.min(9, x - 1)); slab(c, x, y, u * 10, u * 10, 5, "#2389C4");
+    c.save(); c.beginPath(); c.rect(x, y, u * 10, u * 10); c.clip(); c.strokeStyle = "rgba(255,255,255,.16)"; c.lineWidth = Math.max(1.2, u * 0.06); c.lineCap = "round";
+    for (let i = 0; i < 44; i++) { const wx = x + ((i * 0.618034) % 1) * u * 10, wy = y + ((i * 0.381966 + (i % 7) * 0.13) % 1) * u * 10; c.beginPath(); c.arc(wx - u * 0.16, wy, u * 0.16, Math.PI * 1.15, Math.PI * 1.85); c.arc(wx + u * 0.16, wy, u * 0.16, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } c.restore();
+    c.strokeStyle = "rgba(255,255,255,.2)"; c.lineWidth = 1;
     for (let i = 0; i <= 10; i++) { c.beginPath(); c.moveTo(x, y + i * u); c.lineTo(x + u * 10, y + i * u); c.moveTo(x + i * u, y); c.lineTo(x + i * u, y + u * 10); c.stroke(); }
     c.fillStyle = S.soft; c.font = "600 14px Figtree"; c.textAlign = "left"; c.textBaseline = "bottom"; c.fillText(label, x, y - 6);
     for (const ship of s.ships) {
       const down = r.sunk(s, ship); if (!show && !down) continue;
       const a = ship.cells[0], b = ship.cells[ship.cells.length - 1], x0 = x + (a % 10) * u, y0 = y + Math.floor(a / 10) * u, x1 = x + (b % 10 + 1) * u, y1 = y + (Math.floor(b / 10) + 1) * u;
-      c.fillStyle = down ? mix(ramps[2][0], "#333", 0.4) : S.light ? "#6F8797" : "#7E96A8"; c.beginPath(); c.roundRect(x0 + u * 0.12, y0 + u * 0.12, x1 - x0 - u * 0.24, y1 - y0 - u * 0.24, u * 0.4); c.fill();
+      boat(x0, y0, x1 - x0, y1 - y0, u, down);
     }
     for (const i of s.shots) {
       const cx = x + (i % 10 + 0.5) * u, cy = y + (Math.floor(i / 10) + 0.5) * u;
-      if (r.hit(s, i)) drawGem(c, 2, cx, cy, u * 0.3); else { c.fillStyle = S.light ? "rgba(20,60,90,.45)" : "rgba(200,230,250,.5)"; c.beginPath(); c.arc(cx, cy, u * 0.12, 0, 7); c.fill(); }
+      if (r.hit(s, i)) drawGem(c, 2, cx, cy, u * 0.3); else { c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = Math.max(1.5, u * 0.08); c.beginPath(); c.arc(cx, cy, u * 0.24, 0, 7); c.stroke(); c.fillStyle = "#fff"; c.beginPath(); c.arc(cx, cy, u * 0.09, 0, 7); c.fill(); }
     }
   }
   function draw() {
@@ -48,13 +61,13 @@ export function start(api: Api): Handle {
     const left = (s: r.Sea) => s.ships.filter((x) => !r.sunk(s, x)).length;
     sea(big, theirs, over, `Their sea  ·  ${left(theirs)} ships left`); sea(small, mine, true, `Your fleet  ·  ${left(mine)} left`);
     if (splash) { const at = splash.big ? big : small, cx = at.x + (splash.i % 10 + 0.5) * at.u, cy = at.y + (Math.floor(splash.i / 10) + 0.5) * at.u, k = splash.t / 0.5; c.strokeStyle = splash.hit ? "#FF8C69" : "#fff"; c.globalAlpha = 1 - k; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, at.u * (0.3 + k * 0.9), 0, 7); c.stroke(); c.globalAlpha = 1; }
-    if (!started() && !over) { c.beginPath(); c.roundRect(shuffleBox.x, shuffleBox.y, shuffleBox.w, shuffleBox.h, 12); c.fillStyle = S.panel; c.fill(); c.fillStyle = S.text; c.font = "700 15px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Move my ships", shuffleBox.x + shuffleBox.w / 2, shuffleBox.y + shuffleBox.h / 2); }
+    if (!started() && !over) { slab(c, shuffleBox.x, shuffleBox.y, shuffleBox.w, shuffleBox.h, 12, S.panel, 1); c.fillStyle = S.text; c.font = "700 15px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Move my ships", shuffleBox.x + shuffleBox.w / 2, shuffleBox.y + shuffleBox.h / 2); }
     const say = over ? "" : thinking ? "They are aiming…" : "Tap their sea to fire";
     if (say !== said) { said = say; api.status(say); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     if (splash) { splash.t += dt; if (splash.t > 0.5) splash = null; }
     draw(); if ((splash) && !frame) frame = requestAnimationFrame(tick);
   }

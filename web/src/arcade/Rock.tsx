@@ -1,4 +1,5 @@
 // A geode to crack: three taps, then whatever is inside.
+import { levelNow, waiting } from "./rewards";
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { drawCluster, mix } from "../art";
@@ -28,7 +29,8 @@ export function drawRock(c: CanvasRenderingContext2D, n: number, glow: string) {
 export function Filling() {
   const r = rock();
   const full = r.ready >= HOLD;
-  return <span class="filling" role="img" aria-label={full ? `${HOLD} geodes waiting on the home screen` : `${r.fill} of ${FILL} towards the next geode${r.ready ? `, ${r.ready} waiting on the home screen` : ""}`}><Drawn w={30} h={30} deps={[scheme(), r.ready]} draw={(c) => { c.clearRect(0, 0, 30, 30); c.scale(0.3, 0.3); drawRock(c, r.ready ? 3 : 0, r.ready ? "#FFF3C8" : "#fff"); }} />{full ? <small>Geode pouch full: open them from home</small> : Array.from({ length: FILL }, (_, i) => <i key={i} class={i < r.fill ? "on" : ""} />)}{!full && r.ready > 0 && <small>{r.ready} ready at home</small>}</span>;
+  const lv = levelNow(), due = waiting();
+  return <><span class="filling" role="img" aria-label={full ? `${HOLD} geodes waiting on the home screen` : `${r.fill} of ${FILL} towards the next geode${r.ready ? `, ${r.ready} waiting on the home screen` : ""}`}><Drawn w={30} h={30} deps={[scheme(), r.ready]} draw={(c) => { c.clearRect(0, 0, 30, 30); c.scale(0.3, 0.3); drawRock(c, r.ready ? 3 : 0, r.ready ? "#FFF3C8" : "#fff"); }} />{full ? <small>Geode pouch full: open them from home</small> : Array.from({ length: FILL }, (_, i) => <i key={i} class={i < r.fill ? "on" : ""} />)}{!full && r.ready > 0 && <small>{r.ready} ready at home</small>}</span><span class="lvl" role="img" aria-label={due ? `Level ${lv.level}, reward waiting on the home page` : `Level ${lv.level}, ${lv.have} of ${lv.need} gems`}><b>{lv.level}</b><i><em style={{ width: `${(lv.have / lv.need) * 100}%` }} /></i>{due ? <small>Level up! Reward at home</small> : <small>{lv.need - lv.have} to level {lv.level + 1}</small>}</span></>;
 }
 
 const unowned = () => goods.filter((g) => !owns(key(g))).map(key);

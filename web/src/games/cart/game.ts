@@ -232,6 +232,7 @@ export function start(api: Api): Handle {
     }
   }
   const st = stage(api, {
+    reach: false,
     width: W, height: H,
     step(dt) {
       if (s.over) { end += dt; return; }

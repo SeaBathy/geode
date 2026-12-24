@@ -1,4 +1,5 @@
 // Gem Gulp, together: each phone steers its own blob around one shared arena. Or practise against computer players.
+import { frameNow } from "../../arcade/clock";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, ramps } from "../../art";
 import { lobby } from "../../net/lobby";
@@ -18,7 +19,26 @@ export function start(api: Api): Handle {
   function layout() { W = api.width; H = api.height; dpr = Math.min(devicePixelRatio || 1, 2.5); canvas.width = W * dpr; canvas.height = H * dpr; sprites.clear(); }
   /** Small gems drawn once each, then copied: there can be a couple of hundred on screen. */
   const sprites = new Map<number, HTMLCanvasElement>();
-  function sprite(g: number) { let s = sprites.get(g); if (!s) { s = document.createElement("canvas"); s.width = s.height = Math.ceil(28 * dpr); const q = s.getContext("2d")!; q.scale(dpr, dpr); drawGem(q, g, 14, 14, 11); sprites.set(g, s); } return s; }
+  function sprite(g: number) { let s = sprites.get(g); if (!s) { s = document.createElement("canvas"); s.width = s.height = Math.ceil(36 * dpr); const q = s.getContext("2d")!; q.scale(dpr, dpr); const k = q.createRadialGradient(18, 18, 4, 18, 18, 18); k.addColorStop(0, ramps[g][1] + "AA"); k.addColorStop(1, ramps[g][1] + "00"); q.fillStyle = k; q.fillRect(0, 0, 36, 36); drawGem(q, g, 18, 18, 11); sprites.set(g, s); } return s; }
+  const looks: { x: number; y: number; dx: number; dy: number; rad: number; blink: number }[] = [], TILE = 12;
+  const kept2 = new Map<string, HTMLCanvasElement>();
+  const once = (key: string, px: number, paint: (q: CanvasRenderingContext2D) => void) => { let e = kept2.get(key); if (!e) { e = document.createElement("canvas"); e.width = e.height = px; paint(e.getContext("2d")!); kept2.set(key, e); } return e; };
+  /** The pool's floor: drifting light and faint cells, the same on all four sides so tiles meet. */
+  const floor = () => once("floor", 480, (q) => {
+    q.scale(40, 40); q.fillStyle = "#121A45"; q.fillRect(0, 0, TILE, TILE); let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const around = (f: () => void) => { for (const ox of [-TILE, 0, TILE]) for (const oy of [-TILE, 0, TILE]) { q.save(); q.translate(ox, oy); f(); q.restore(); } };
+    for (let i = 0; i < 9; i++) { const x = rnd() * TILE, y = rnd() * TILE, s = 2 + rnd() * 3, col = ["70,60,190", "30,110,190", "120,50,170"][i % 3]; around(() => { const g = q.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, `rgba(${col},.34)`); g.addColorStop(1, `rgba(${col},0)`); q.fillStyle = g; q.fillRect(x - s, y - s, s * 2, s * 2); }); }
+    for (let i = 0; i < 26; i++) { const x = rnd() * TILE, y = rnd() * TILE, s = 0.12 + rnd() * 0.5; around(() => { q.strokeStyle = "rgba(160,190,255,.13)"; q.lineWidth = 0.04; q.beginPath(); q.arc(x, y, s, 0, 7); q.stroke(); q.fillStyle = "rgba(160,190,255,.04)"; q.fill(); q.strokeStyle = "rgba(220,235,255,.22)"; q.beginPath(); q.arc(x, y, s * 0.75, 3.5, 4.5); q.stroke(); }); }
+  });
+  /** A lump of jelly with its gem glowing inside. */
+  const jelly = (g: number) => once(`jelly ${g}`, 400, (q) => {
+    const m = ramps[g]; q.translate(200, 200); q.scale(160, 160);
+    let k = q.createRadialGradient(0, 0, 0.9, 0, 0, 1.24); k.addColorStop(0, m[1] + "88"); k.addColorStop(1, m[1] + "00"); q.fillStyle = k; q.beginPath(); q.arc(0, 0, 1.24, 0, 7); q.fill();
+    k = q.createRadialGradient(-0.25, -0.35, 0.1, 0, 0, 1); k.addColorStop(0, m[2]); k.addColorStop(0.55, m[1]); k.addColorStop(0.88, m[0]); k.addColorStop(1, m[2]); q.fillStyle = k; q.beginPath(); q.arc(0, 0, 1, 0, 7); q.fill();
+    q.globalAlpha = 0.3; drawGem(q, g, 0, 0.06, 0.62); q.globalAlpha = 1;
+    k = q.createRadialGradient(0, 0.75, 0, 0, 0.75, 0.75); k.addColorStop(0, "rgba(255,255,255,.34)"); k.addColorStop(1, "rgba(255,255,255,0)"); q.save(); q.beginPath(); q.arc(0, 0, 0.97, 0, 7); q.clip(); q.fillStyle = k; q.fillRect(-1, 0, 2, 1); q.restore();
+    q.fillStyle = "rgba(255,255,255,.6)"; q.beginPath(); q.ellipse(-0.42, -0.62, 0.3, 0.13, -0.6, 0, 7); q.fill(); q.beginPath(); q.arc(-0.74, -0.32, 0.06, 0, 7); q.fill();
+  });
   const dashBtn = () => ({ x: W - 84, y: H - 84, r: 38 });
 
   lob.result.then((n) => {
@@ -42,46 +62,55 @@ export function start(api: Api): Handle {
 
   function draw(dt: number) {
     const v = match?.view(); if (!v || !net) return;
-    const S = api.look.scheme, me = v.b[net.me], alive = me?.[3] === 1, mx = me?.[0] ?? 0, my = me?.[1] ?? 0, mr = r.radius(me?.[2] ?? r.START);
+    const me = v.b[net.me], alive = me?.[3] === 1, mx = me?.[0] ?? 0, my = me?.[1] ?? 0, mr = r.radius(me?.[2] ?? r.START);
     // Sounds of growing, kept on this phone: no need to send them.
     if (me) { if (me[2] > lastMass + 8) { lastMass = me[2]; api.tone("chirp", 0.8 + Math.min(1, me[2] / 200), 0.25); } else if (me[2] < lastMass) lastMass = me[2]; if (alive && !wasAlive) api.tone("rise", 1, 0.4); wasAlive = alive; }
     if (v.t !== lastT && v.t <= 10 && v.t > 0) api.tone("click", 1.6, 0.4); lastT = v.t;
     const zoom = Math.min(W, H) / (16 + mr * 7);
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = S.light ? "#E8EEF4" : "#0C1220"; c.fillRect(0, 0, W, H);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = "#070B22"; c.fillRect(0, 0, W, H);
     c.save(); c.translate(W / 2, H / 2); c.scale(zoom, zoom); c.translate(-mx, -my);
-    c.fillStyle = S.light ? "#F7FAFD" : "#111A2C"; c.beginPath(); c.arc(0, 0, r.ARENA, 0, 7); c.fill();
-    c.strokeStyle = S.light ? "rgba(30,60,120,.08)" : "rgba(120,170,255,.06)"; c.lineWidth = 0.08;
-    for (let g = -r.ARENA; g <= r.ARENA; g += 4) { c.beginPath(); c.moveTo(g, -r.ARENA); c.lineTo(g, r.ARENA); c.moveTo(-r.ARENA, g); c.lineTo(r.ARENA, g); c.stroke(); }
-    c.strokeStyle = "#FF8A9B"; c.lineWidth = 0.4; c.beginPath(); c.arc(0, 0, r.ARENA, 0, 7); c.stroke();
+    // The pool: one painted tile laid over what is on screen, inside a glowing rim.
     const sw = (W / 2) / zoom + 2, sh = (H / 2) / zoom + 2;
-    for (const [x, y, g] of v.p) { if (Math.abs(x - mx) > sw || Math.abs(y - my) > sh) continue; c.drawImage(sprite(g), x - 0.45, y - 0.45, 0.9, 0.9); }
+    c.save(); c.beginPath(); c.arc(0, 0, r.ARENA, 0, 7); c.clip(); const F = floor();
+    for (let gx = Math.floor((mx - sw) / TILE) * TILE; gx < mx + sw; gx += TILE) for (let gy = Math.floor((my - sh) / TILE) * TILE; gy < my + sh; gy += TILE) c.drawImage(F, gx, gy, TILE + 0.02, TILE + 0.02);
+    c.restore();
+    for (const [w, a] of [[2.6, 0.12], [1.3, 0.25], [0.4, 1]]) { c.strokeStyle = `rgba(255,110,160,${a})`; c.lineWidth = w; c.beginPath(); c.arc(0, 0, r.ARENA, 0, 7); c.stroke(); }
+    v.p.forEach(([x, y, g], i) => { if (Math.abs(x - mx) > sw || Math.abs(y - my) > sh) return; const q = 0.62 + Math.sin(t * 2.4 + i) * 0.06; c.drawImage(sprite(g), x - q, y - q + Math.sin(t * 1.7 + i * 2) * 0.07, q * 2, q * 2); });
     // Blobs, smallest on top so you can see who's about to be swallowed.
     const order = v.b.map((b, i) => [b, i] as const).filter(([b]) => b[3]).sort((a, b) => b[0][2] - a[0][2]);
     for (const [b, i] of order) {
-      const [x, y, m] = b, rad = r.radius(m), q = ramps[net.seats[i].gem];
-      const gr = c.createRadialGradient(x - rad * 0.3, y - rad * 0.35, rad * 0.1, x, y, rad); gr.addColorStop(0, q[3] ?? q[2]); gr.addColorStop(0.55, q[1]); gr.addColorStop(1, q[0]);
-      c.fillStyle = gr; c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill();
-      if (i === net.me) { c.strokeStyle = "#fff"; c.lineWidth = Math.max(0.12, rad * 0.06); c.stroke(); }
-      drawGem(c, net.seats[i].gem, x, y, rad * 0.42);
-      c.fillStyle = "#fff"; c.font = `700 ${Math.max(0.7, rad * 0.32)}px Figtree`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${Math.round(m)}`, x, y + rad * 0.72);
+      const [x, y, m] = b, L = (looks[i] ??= { x, y, dx: 0, dy: 0, rad: r.radius(m), blink: i }), hop = Math.hypot(x - L.x, y - L.y), ease = Math.min(1, dt * 7);
+      L.rad += (r.radius(m) - L.rad) * Math.min(1, dt * 9); if (hop > 3) L.rad = r.radius(m);
+      if (dt > 0 && hop < 3) { L.dx += ((x - L.x) / dt / 9 - L.dx) * ease; L.dy += ((y - L.y) / dt / 9 - L.dy) * ease; } L.x = x; L.y = y;
+      const rad = L.rad, go = Math.min(1, Math.hypot(L.dx, L.dy)), a = Math.atan2(L.dy, L.dx), wob = api.look.calm ? 0 : Math.sin(t * 6 + i * 2) * 0.025; if (Math.abs(x - mx) > sw + rad || Math.abs(y - my) > sh + rad) continue;
+      // Soft jelly: stretched the way it is going, and never quite still.
+      c.save(); c.translate(x, y); c.rotate(a); c.scale(1 + go * 0.07 + wob, 1 - go * 0.06 - wob); c.rotate(-a);
+      const J = jelly(net.seats[i].gem), z = rad * 1.25; c.drawImage(J, -z, -z, z * 2, z * 2); c.restore();
+      if (i === net.me) { c.strokeStyle = "rgba(255,255,255,.95)"; c.lineWidth = Math.max(0.09, rad * 0.045); c.beginPath(); c.arc(x, y, rad * 1.09, 0, 7); c.stroke(); }
+      // Eyes that look where it is heading, wide open when something bigger is close.
+      const scared = v.b.some((o, k) => k !== i && o[3] && o[2] > m * 1.15 && Math.hypot(o[0] - x, o[1] - y) < r.radius(o[2]) + rad + 3), shut = (t * 0.6 + i * 1.7) % 3 < 0.07, ew = rad * (scared ? 0.23 : 0.19), lx = Math.cos(a) * go * ew * 0.42, ly = Math.sin(a) * go * ew * 0.42;
+      for (const e of [-1, 1]) { const ex = x + e * rad * 0.29 + lx * 0.8, ey = y - rad * 0.16 + ly * 0.8; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(ex, ey, ew, shut ? ew * 0.12 : ew * 1.15, 0, 0, 7); c.fill(); if (!shut) { c.fillStyle = "#1A1233"; c.beginPath(); c.arc(ex + lx, ey + ly, ew * (scared ? 0.42 : 0.56), 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(ex + lx - ew * 0.18, ey + ly - ew * 0.22, ew * 0.18, 0, 7); c.fill(); } }
+      c.fillStyle = "#1A1233"; c.beginPath(); if (scared) c.ellipse(x + lx, y + rad * 0.26 + ly, rad * 0.09, rad * 0.12, 0, 0, 7); else c.arc(x + lx, y + rad * 0.16 + ly, rad * 0.17, 0.15, Math.PI - 0.15); c.fill();
+      c.textAlign = "center"; c.textBaseline = "middle"; c.font = `800 ${Math.max(0.6, rad * 0.3)}px Figtree`; c.lineJoin = "round"; c.lineWidth = Math.max(0.12, rad * 0.07); c.strokeStyle = "rgba(16,8,40,.7)"; c.strokeText(`${Math.round(m)}`, x, y + rad * 0.62); c.fillStyle = "#fff"; c.fillText(`${Math.round(m)}`, x, y + rad * 0.62);
     }
     c.restore();
     // The time, the leaders, and the dash button.
-    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = S.text; c.font = "800 22px Figtree"; c.fillText(`${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`, W / 2, 24);
-    const ranks = v.b.map((b, i) => [b[2], i]).sort((a, b) => b[0] - a[0]).slice(0, 4);
-    c.textAlign = "left"; c.font = "700 13px Figtree"; ranks.forEach(([m, i], k) => { c.fillStyle = ramps[net!.seats[i].gem][2]; c.fillText(`${k + 1}. ${i === net!.me ? "You" : net!.seats[i].name.replace(" (computer)", "")} ${Math.round(m)}`, 10, 22 + k * 18); });
+    const hurry = v.t <= 10 && v.t > 0, glass = (x: number, y: number, w: number, h: number) => { c.fillStyle = "rgba(16,12,48,.72)"; c.beginPath(); c.roundRect(x, y, w, h, 12); c.fill(); c.strokeStyle = "rgba(170,150,255,.35)"; c.lineWidth = 1.5; c.stroke(); };
+    glass(W / 2 - 42, 8, 84, 36); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = hurry ? "#FF8AA5" : "#fff"; c.font = "800 22px Figtree"; c.fillText(`${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`, W / 2, 27);
+    const ranks = v.b.map((b, i) => [b[2], i]).sort((a, b) => b[0] - a[0]).slice(0, 4), top = Math.max(1, ranks[0][0]);
+    glass(8, 8, 116, 12 + ranks.length * 20); c.font = "700 12px Figtree";
+    ranks.forEach(([m, i], k) => { const y = 24 + k * 20; c.fillStyle = ramps[net!.seats[i].gem][1]; c.globalAlpha = 0.45; c.beginPath(); c.roundRect(12, y - 8, Math.max(16, (108 * m) / top), 16, 7); c.fill(); c.globalAlpha = 1; c.drawImage(sprite(net!.seats[i].gem), 12, y - 9, 18, 18); c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(i === net!.me ? "You" : net!.seats[i].name.replace(" (computer)", ""), 32, y + 0.5, 56); c.textAlign = "right"; c.fillText(`${Math.round(m)}`, 118, y + 0.5); });
     const d = dashBtn(), ready = alive && (me?.[2] ?? 0) >= r.START + 4;
-    c.globalAlpha = ready ? 0.9 : 0.35; c.fillStyle = S.panel; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); c.fillStyle = S.text; c.font = "800 15px Figtree"; c.textAlign = "center"; c.fillText("Dash", d.x, d.y + 1); c.globalAlpha = 1;
+    c.globalAlpha = ready ? 1 : 0.4; c.fillStyle = "#3B1D9A"; c.beginPath(); c.arc(d.x, d.y + 4, d.r, 0, 7); c.fill(); c.fillStyle = "#7A4DF0"; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.ellipse(d.x, d.y - d.r * 0.45, d.r * 0.66, d.r * 0.36, 0, 0, 7); c.fill(); c.fillStyle = "#fff"; c.font = "800 16px Figtree"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Dash", d.x, d.y + 2); c.globalAlpha = 1;
     if (!alive && !over) { c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(0, H * 0.4, W, 60); c.fillStyle = "#fff"; c.font = "800 20px Figtree"; c.fillText("Swallowed! Back in a moment", W / 2, H * 0.4 + 30); }
-    else if (t < 4 && !over) { c.fillStyle = S.soft; c.font = "600 14px Figtree"; c.fillText("Touch and hold to steer: your blob heads for your finger", W / 2, H - 150); }
-    void dt;
+    else if (t < 4 && !over) { c.fillStyle = "#DCD4FF"; c.font = "600 14px Figtree"; c.fillText("Touch and hold to steer: your blob heads for your finger", W / 2, H - 150); }
   }
   function send() {
     if (!match) return; const dx = finger ? finger.x - W / 2 : 0, dy = finger ? finger.y - H / 2 : 0, k = Math.min(1, Math.hypot(dx, dy) / 80) / (Math.hypot(dx, dy) || 1);
     match.control({ dx: dx * k, dy: dy * k, dash: dashAsk }); dashAsk = false;
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
-  function tick(now: number) { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
+  function tick(now: number) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     // Paused: look again now and then instead of drawing every frame.
     if (api.paused && match && !over) { frame = window.setTimeout(() => { frame = 0; wake(); }, 250) as unknown as number; return; } t += dt; send(); draw(dt); if ((match && !over) && !frame) frame = requestAnimationFrame(tick); }
   const pointers = new Map<number, { x: number; y: number }>();

@@ -1,4 +1,5 @@
 // Five Dice: roll up to three times, keep what you like, then fill a box on the card.
+import { frameNow } from "../../arcade/clock";
 import { Dice3D } from "../../arcade/dice3d";
 import type { Api, Gesture, Handle } from "../../arcade/types";
 import { drawGem, mix, ramps } from "../../art";
@@ -59,9 +60,9 @@ export function start(api: Api): Handle {
     c.textAlign = "left"; c.font = "600 14px Figtree"; c.fillStyle = up >= r.BONUS_AT ? S.accent : S.soft; c.fillText(up >= r.BONUS_AT ? `Bonus +${r.BONUS}` : `Bonus at ${r.BONUS_AT}: ${up}`, b6.x + 10, y);
     c.textAlign = "right"; c.font = "700 18px Figtree"; c.fillStyle = S.text; c.fillText(`${r.total(s.card)}${s.card.extra ? `  (+${s.card.extra})` : ""}`, b12.x + b12.w - 10, y);
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0; let more = false;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0; let more = false;
     spin = spin.map((t, i) => { if (t <= 0) return 0; const n = Math.max(0, t - dt); if (n === 0) { api.sound("select", 0.5 + i * 0.05); } more = true; return n; });
     if (flashT > 0) { flashT = Math.max(0, flashT - dt * 1.5); more = true; }
     draw(); if ((more) && !frame) frame = requestAnimationFrame(tick);

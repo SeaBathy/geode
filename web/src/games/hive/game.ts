@@ -1,4 +1,6 @@
 // Letter Hive: make words from seven letters; every word needs the one in the middle.
+import { frameNow } from "../../arcade/clock";
+import { slab } from "../../arcade/solid";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -56,7 +58,7 @@ export async function start(api: Api): Promise<Handle> {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     // Progress towards the goal.
     const bw = Math.min(W - 40, 420), bx = (W - bw) / 2, k = Math.min(1, counted() / p.goal);
-    c.fillStyle = S.panel; c.beginPath(); c.roundRect(bx, 12, bw, 10, 5); c.fill(); c.fillStyle = ramps[gem][2]; c.beginPath(); c.roundRect(bx, 12, Math.max(10, bw * k), 10, 5); c.fill();
+    slab(c, bx, 12, bw, 10, 5, S.panel, 1); c.fillStyle = ramps[gem][2]; c.beginPath(); c.roundRect(bx, 12, Math.max(10, bw * k), 10, 5); c.fill();
     c.font = "600 14px Figtree"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillStyle = S.soft; c.fillText(`${counted()} of ${p.goal} words`, bx, 36);
     c.textAlign = "right"; c.fillText(`${score()} points`, bx + bw, 36);
     // What is being typed, with the middle letter in its colour.
@@ -80,9 +82,9 @@ export async function start(api: Api): Promise<Handle> {
     for (const w of [...s.found].reverse()) { const t = w.toUpperCase(), tw = c.measureText(t).width + 18; if (lx + tw > W - 10) { lx = 16; ly += 26; } if (ly > H - 10) break; const pang = points(w, p.letters) > w.length; c.fillStyle = pang ? ramps[4][2] : S.soft; c.fillText(t, lx, ly); lx += tw; }
     if (hintWord && !s.found.includes(hintWord)) { c.textAlign = "center"; c.fillStyle = S.accent; c.font = "700 15px Figtree"; c.fillText(`Try a word starting ${hintWord.slice(0, 2).toUpperCase()}, ${hintWord.length} letters`, W / 2, cy - R * 2.6); }
   }
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(tick); } }
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; frame = 0;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; frame = 0;
     shake = Math.max(0, shake - dt * 3); popT = Math.min(1, popT + dt * 7); noteT = Math.max(0, noteT - dt);
     draw(); if ((shake > 0 || popT < 1 || noteT > 0) && !frame) frame = requestAnimationFrame(tick);
   }

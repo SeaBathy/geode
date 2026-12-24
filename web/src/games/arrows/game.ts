@@ -1,4 +1,5 @@
 // Arrow Escape: drawing and touch. Boards come from rules.ts.
+import { frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -102,7 +103,7 @@ export function start(api: Api): Handle {
     leaving.forEach((q, i) => { const s = pace(q.t), end = tracks[i].sum.at(-1)!; if (s < end - 1) arrow(i, s, Math.min(end, s + tracks[i].body), 0.12); });
   }
 
-  function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame) { last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; frame = 0;
     if (intro < 1) intro = Math.min(1, intro + dt / 0.55);

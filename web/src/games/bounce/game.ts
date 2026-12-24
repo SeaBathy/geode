@@ -1,4 +1,5 @@
 // Ball Burst: touch, movement and drawing.
+import { evenly, frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -142,14 +143,14 @@ export function start(api: Api): Handle {
   // ---- time -----------------------------------------------------------------------------------
 
   const covered = () => !!api.host.closest("[inert]");
-  function wake() { if (!frame && !dead) { clearTimeout(timer); last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { clearTimeout(timer); last = frameNow(); frame = requestAnimationFrame(step); } }
   function step(now: number) {
     const dt = min(0.1, max(0, now - last) / 1000), calm = api.look.calm; last = now; frame = 0;
     // With a sheet open the balls hang in the air.
     if (v && covered()) { draw(); clearTimeout(timer); timer = window.setTimeout(wake, 150); return; }
     if (v) {
       clock += dt; const rate = max(SPEEDS[fast], SPEEDS[hurry]) * (clock > 12 ? 3 : clock > 7 ? 1.6 : 1);
-      struck = 0; bursts = 0; acc += dt * rate; while (acc >= r.TICK && v && !v.over) { v.step(); acc -= r.TICK; if (finale >= 0) break; }
+      struck = 0; bursts = 0; acc += evenly(dt, r.TICK) * rate; while (acc > r.TICK - 1e-6 && v && !v.over) { v.step(); acc -= r.TICK; if (finale >= 0) break; }
       if (struck && now - sounded > 85) { sounded = now; notes++; api.chime(min(12, 1 + min(8, floor(sqrt(v.hits) / 2)) + [0, 2, 1, 3][notes % 4])); }
       if (endless && v.hits !== shown && now % 250 < 60) { shown = v.hits; api.score(s.hits + v.hits); }
       if (finale >= 0) v.over = true; else if (v.over) landed();

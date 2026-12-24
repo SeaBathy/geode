@@ -1,4 +1,5 @@
 // Gem Hole: touch, movement and drawing.
+import { evenly, frameNow } from "../../arcade/clock";
 import { Juice } from "../../arcade/juice";
 import { sfx } from "../../arcade/sfx";
 import type { Api, Gesture, Handle } from "../../arcade/types";
@@ -46,7 +47,7 @@ export function start(api: Api): Handle {
   const zoom = () => 1.5 - 0.5 * min(1, t.stage / 5);
   function camera(k: number) {
     const aw = (wide ? vh : vw) / u / 2, ah = (wide ? vw : vh) / u / 2, to = (v: number, half: number, size: number) => (half * 2 >= size ? size / 2 : min(size - half, max(half, v)));
-    cx += (to(t.x, aw, r.W) - cx) * k; cy += (to(t.y, ah, r.H) - cy) * k; cx = to(cx, aw, r.W); cy = to(cy, ah, r.H);
+    const [sx, sy] = hole(); cx += (to(sx, aw, r.W) - cx) * k; cy += (to(sy, ah, r.H) - cy) * k; cx = to(cx, aw, r.W); cy = to(cy, ah, r.H);
   }
   function look() {
     const make = (z: number, f: (b: CanvasRenderingContext2D) => void) => { const e = document.createElement("canvas"); e.width = e.height = ceil(z); f(e.getContext("2d")!); return e; };
@@ -89,7 +90,7 @@ export function start(api: Api): Handle {
   function button() { const w = min(270, api.width - 60); return { x: api.width / 2 - w / 2, y: api.height / 2 - 4, w, h: 54 }; }
 
   function draw() {
-    const S = api.look.scheme, calm = api.look.calm, [hx, hy] = P(t.x, t.y), R = shownR * u * (1 + 0.07 * sin(gulp * PI));
+    const S = api.look.scheme, calm = api.look.calm, [hx, hy] = P(...hole()), R = shownR * u * (1 + 0.07 * sin(gulp * PI));
     c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, api.width, api.height); c.save(); c.beginPath(); c.roundRect(left, top, vw, vh, 12); c.clip(); ground();
     c.fillStyle = "rgba(0,0,0,.22)"; c.beginPath(); c.arc(hx, hy + u * 0.04, R + u * 0.2, 0, 7); c.fill(); c.drawImage(pit, hx - R, hy - R, R * 2, R * 2);
     // Tipping over the rim first, then out of sight below it.
@@ -124,11 +125,13 @@ export function start(api: Api): Handle {
 
   // ---- time -----------------------------------------------------------------------------------
 
-  function wake() { if (!frame && !dead) { clearTimeout(timer); last = performance.now(); frame = requestAnimationFrame(step); } }
+  function wake() { if (!frame && !dead) { clearTimeout(timer); last = frameNow(); frame = requestAnimationFrame(step); } }
+  /** Where the hole is drawn: between its last two steps, so that it glides on fast screens too. */
+  let ox = t.x, oy = t.y; const hole = (): [number, number] => { const f = Math.min(1, acc / r.TICK), far = hypot(t.x - ox, t.y - oy) > 1; return far ? [t.x, t.y] : [ox + (t.x - ox) * f, oy + (t.y - oy) * f]; };
   function step(now: number) {
     const dt = min(0.1, max(0, now - last) / 1000), calm = api.look.calm; last = now; frame = 0; time += dt;
     if (covered() && !over && !waiting && !late && finale < 0) { waiting = true; pointer = -1; save(); }
-    if (!waiting && !late && finale < 0) { acc += dt; while (acc >= r.TICK && !t.done) { acc -= r.TICK; t.step(); } if (t.done) acc = 0; }
+    if (!waiting && !late && finale < 0) { acc += evenly(dt, r.TICK / 2); while (acc > r.TICK - 1e-6 && !t.done) { acc -= r.TICK; ox = t.x; oy = t.y; t.step(); } if (t.done) acc = 0; }
     if (!waiting && t.time <= 5 && t.time > 0 && ceil(t.time) < second) { second = ceil(t.time); api.sound("select", 0.4); }
     const slow = 1 - exp(-dt * 6), want = t.R * (finale >= 0 ? 1 + 0.5 * min(1, finale * 2) : 1);
     shownR += (want - shownR) * min(1, dt * 11); const zu = full * zoom(); u += (zu - u) * (calm ? 1 : slow); if (Math.abs(zu - u) < 0.02) u = zu; camera(calm ? 1 : 1 - exp(-dt * 9));
@@ -145,7 +148,7 @@ export function start(api: Api): Handle {
 
   function note(big: number) { const now = performance.now(); if (now - sounded < 70) return; sounded = now; api.sound("deselect", 0.55); api.chime(min(12, 1 + floor(streak / 2.5) + big)); }
   function tell(e: r.Event) {
-    const [hx, hy] = P(t.x, t.y);
+    const [hx, hy] = P(...hole());
     if (e.t === "in") {
       const k = e.item.k, size = L.kinds[k].r, now = performance.now(); streak = now - streakAt < 1300 ? streak + 1 : 0; streakAt = now; eaten++; gulp = 1; hint = hint === e.item ? null : hint;
       falls.push({ k, dx: e.dx, dy: e.dy, a: e.item.a, spin: (e.dx > 0 ? 1 : -1) * (0.6 + (eaten % 3) * 0.5), t: 0 }); note(size > 1 ? 4 : size > 0.6 ? 2 : 0); api.buzz(size > 0.7 ? 18 : 5);

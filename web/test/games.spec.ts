@@ -20,8 +20,15 @@ const glance = (page: Page, name: string) => page.screenshot({ path: `shots/${te
 async function open(page: Page, id: string) {
   await page.goto(`./?t=${Math.random()}#play-${id}`);
   const go = page.getByRole("dialog").getByRole("button", { name: "Play", exact: true });
-  await page.waitForFunction(() => (window as any).geode?.play.running.handle, undefined, { timeout: 20_000 });
+  // Asked by a timer, not by drawn frames: after a reload a software renderer can draw nothing for ten seconds while the game is long ready.
+  await page.waitForFunction(() => (window as any).geode?.play.running.handle, undefined, { timeout: 20_000, polling: 100 });
   if (await go.isVisible()) await go.click();
+}
+/** Turns the phone. A game hears of its new size with the next frame, and a software renderer can hold that back for over a second. */
+async function turn(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
+  await page.waitForTimeout(500);
 }
 /** Performs one suggested gesture. False if the game had nothing to suggest for a while. */
 async function step(page: Page) {
@@ -104,8 +111,8 @@ for (const id of games) test.describe(id, () => {
     await pic(page, `${id}_30`);
     await step(page); await page.waitForTimeout(600);
     const v = page.viewportSize()!;
-    await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); await step(page); await page.waitForTimeout(400); await pic(page, `${id}_wide`);
-    await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(500); await step(page); await page.waitForTimeout(400); await pic(page, `${id}_small`);
+    await turn(page, 844, 390); await step(page); await page.waitForTimeout(400); await pic(page, `${id}_wide`);
+    await turn(page, 320, 568); await step(page); await page.waitForTimeout(400); await pic(page, `${id}_small`);
     await page.setViewportSize(v);
     await page.evaluate(() => (window as any).geode.change({ backdrop: "PAPER", strongColours: true, effects: "OFF" })); await page.waitForTimeout(500); await pic(page, `${id}_paper`);
   });

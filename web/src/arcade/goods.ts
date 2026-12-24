@@ -1,8 +1,9 @@
 // What gems buy: looks only. Every game plays the same without them.
 import { canvas, mix, ramps, type Scheme, shardCanvas } from "../art";
 import { arcade, update } from "./arcade";
+import { worlds } from "./worlds";
 
-export type Slot = "back" | "burst" | "cards";
+export type Slot = "back" | "burst" | "cards" | "table";
 export interface Good { id: string; slot: Slot; name: string; cost: number }
 
 const look = (top: string, bottom: string, panel: string, line: string, text: string, soft: string, accent: string, onAccent: string, shade: string, light = false): Scheme => ({ top, bottom, panel, line, text, soft, accent, onAccent, shade, light });
@@ -16,10 +17,14 @@ export const backs: Record<string, Scheme> = {
   sky: look("#D8E8F4", "#C0D8EA", "#EDF5FB", "#A0BFD6", "#1C3040", "#466074", "#1F6FA8", "#F4FAFF", "#44607A", true),
   aurora: look("#123A44", "#1B1440", "#1D4A58", "#3A6E86", "#F0FFFA", "#A6D2CC", "#8CFFC8", "#06301F", "#080C20"),
 };
+for (const [id, w] of [["snow", "ice"], ["canyon", "canyon"], ["arcade", "neon"], ["study", "study"], ["library", "library"], ["chart", "seachart"]]) backs[id] = worlds[w];
 /** Dark, middle and light of each card back. */
 export const cardBacks: Record<string, [string, string, string]> = { "": ["#2B2470", "#4F4BB8", "#8E9BF0"], crimson: ["#5A1024", "#B02A48", "#F08A9C"], forest: ["#0F3D2A", "#2A8A5C", "#8AE0B0"], gold: ["#6A4208", "#C88A1E", "#FFD98A"], night: ["#0E1220", "#2E3650", "#7C88B0"], lagoon: ["#0A3E4A", "#1E8CA0", "#8CE8F0"] };
+/** The rendered place behind each background. */
+export const scenes: Record<string, string> = { ocean: "reef", midnight: "space", plum: "dusk", ember: "ember", moss: "garden", blossom: "candy", sky: "meadow", aurora: "cave", snow: "ice", canyon: "canyon", arcade: "neon", study: "study", library: "library", chart: "seachart" };
 export const goods: Good[] = [
-  ...([["ocean", "Ocean", 200], ["midnight", "Midnight", 200], ["plum", "Plum", 250], ["ember", "Ember", 250], ["moss", "Moss", 300], ["blossom", "Blossom", 350], ["sky", "Clear sky", 350]] as const).map(([id, name, cost]) => ({ id, slot: "back" as const, name, cost })),
+  ...([["navy", "Navy table", 300], ["plum", "Plum table", 400], ["onyx", "Onyx table", 700]] as const).map(([id, name, cost]) => ({ id, slot: "table" as const, name, cost })),
+  ...([["ocean", "Ocean", 200], ["midnight", "Midnight", 200], ["plum", "Plum", 250], ["ember", "Ember", 250], ["moss", "Moss", 300], ["blossom", "Blossom", 350], ["sky", "Clear sky", 350], ["study", "Walnut study", 450], ["library", "Library", 500], ["snow", "Snowfield", 550], ["chart", "Sea chart", 600], ["canyon", "Red canyon", 700], ["arcade", "Neon arcade", 900]] as const).map(([id, name, cost]) => ({ id, slot: "back" as const, name, cost })),
   ...([["stars", "Stars", 250], ["petals", "Petals", 300], ["bubbles", "Bubbles", 350], ["confetti", "Confetti", 400], ["hearts", "Hearts", 500], ["leaves", "Autumn leaves", 500]] as const).map(([id, name, cost]) => ({ id, slot: "burst" as const, name, cost })),
   ...([["crimson", "Crimson", 150], ["forest", "Forest", 150], ["lagoon", "Lagoon", 200], ["night", "Night", 200], ["gold", "Gold", 450]] as const).map(([id, name, cost]) => ({ id, slot: "cards" as const, name, cost })),
 ];
